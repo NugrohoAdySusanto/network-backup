@@ -4,29 +4,22 @@ Encrypts and decrypts sensitive database credentials (S3 Secret Keys, Master Pas
 stored in the PostgreSQL database.
 
 Standards:
-- AEAD Cipher: AES-256 in GCM mode (NIST SP 800-38D / NIST FIPS 197)
-- Key Derivation: PBKDF2-HMAC-SHA256, 100,000 iterations (RFC 8018) deriving 256-bit key
+- AEAD Cipher: AES-128 in GCM mode (NIST SP 800-38D / NIST FIPS 197)
+- Key Derivation: PBKDF2-HMAC-SHA256, 100,000 iterations (RFC 8018) deriving 128-bit key
 - Nonce: 12 bytes (96 bits) cryptographically random (CSPRNG)
 - Salt: 16 bytes cryptographically random (CSPRNG)
 - Authentication Tag: 16 bytes (128 bits) GMAC tag appended to ciphertext
 - Additional Authenticated Data (AAD): Envelope prefix [b"NBV1" || salt || nonce] (32 bytes)
-- Modern Envelope Format (v2 GCM):
+- Modern Envelope Format (AES-128-GCM):
     Base64URL([magic (4B, b"NBV1")] || [salt (16B)] || [nonce (12B)] || [ciphertext] || [gmac_tag (16B)])
-- Legacy Envelope Format (v1 CBC):
-    Base64URL([salt (16B)] || [iv (16B)] || [hmac (32B)] || [ciphertext (PKCS#7 padded)])
-- Legacy Fernet Format:
-    Base64URL string starting with 'gAAAAA'
 """
 from __future__ import annotations
 
 import base64
 import hashlib
-import hmac
 import os
 
 from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives import padding
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from app.config import settings
@@ -36,17 +29,17 @@ from app.core.security_errors import (
     IntegrityVerificationError,
 )
 from app.core.security_logging import log_security_event
-from app.crypto.kdf import derive_key_aes256_gcm, derive_keys_aes256_hmac
+from app.crypto.kdf import derive_key_aes128_gcm
 
 MAGIC_VAULT_HEADER = b"NBV1"
 
 
 def encrypt_secret(plain_text: str, key_material: str | None = None) -> str:
     """
-    Encrypts sensitive credentials stored in DB using AES-256-GCM (AEAD).
+    Encrypts sensitive credentials stored in DB using AES-128-GCM (AEAD).
     Header [b"NBV1" (4B) || salt (16B) || nonce (12B)] is bound as AAD.
 
-    Envelope format (AES-256-GCM v2):
+    Envelope format (AES-128-GCM):
       Base64URL([b"NBV1" (4B)] || [salt (16B)] || [nonce (12B)] || [ciphertext + 16B GMAC tag])
     """
     if not plain_text:
@@ -67,7 +60,7 @@ def encrypt_secret(plain_text: str, key_material: str | None = None) -> str:
     try:
         salt = os.urandom(16)
         nonce = os.urandom(12)
-        enc_key = derive_key_aes256_gcm(secret_key, salt)
+        enc_key = derive_key_aes128_gcm(secret_key, salt)
 
         header = MAGIC_VAULT_HEADER + salt + nonce  # 32 bytes AAD
         aesgcm = AESGCM(enc_key)
@@ -97,11 +90,8 @@ def encrypt_secret(plain_text: str, key_material: str | None = None) -> str:
 
 def decrypt_secret(cipher_text: str, key_material: str | None = None) -> str:
     """
-    Decrypts database credentials fail-closed.
-    Primary: Modern AES-256-GCM AEAD (prefixed with b"NBV1").
-    Fallback 1: Legacy AES-256-CBC + HMAC-SHA256 (length >= 80 bytes).
-    Fallback 2: Legacy Fernet (AES-128-CBC) ONLY when data starts with 'gAAAAA'.
-    Never returns cipher_text as a fallback.
+    Decrypts database credentials fail-closed using AES-128-GCM AEAD.
+    Envelope must begin with magic marker b"NBV1" (minimum 48 bytes base64 decoded).
     """
     if not cipher_text:
         return ""
@@ -118,32 +108,6 @@ def decrypt_secret(cipher_text: str, key_material: str | None = None) -> str:
         )
         raise CredentialDecryptionError("App secret key is missing for vault decryption.")
 
-    # Branch 3: Positively identify legacy Fernet format (starting with 'gAAAAA')
-    if cipher_text.startswith("gAAAAA"):
-        try:
-            from cryptography.fernet import Fernet
-            secret = secret_key.encode("utf-8")
-            derived = base64.urlsafe_b64encode(hashlib.sha256(secret).digest())
-            f = Fernet(derived)
-            plaintext = f.decrypt(cipher_text.encode("utf-8")).decode("utf-8")
-            log_security_event(
-                event_code="SEC_VAULT_DECRYPT_SUCCESS",
-                component="vault",
-                operation="decrypt_secret_legacy_fernet",
-                result="SUCCESS",
-            )
-            return plaintext
-        except Exception as exc:
-            log_security_event(
-                event_code="SEC_VAULT_DECRYPT_FAILED",
-                component="vault",
-                operation="decrypt_secret_legacy_fernet",
-                result="FAILURE",
-                error_class="CredentialDecryptionError",
-                details="Legacy Fernet decryption failed",
-            )
-            raise CredentialDecryptionError(f"Legacy Fernet decryption failed: {exc}") from exc
-
     try:
         raw = base64.urlsafe_b64decode(cipher_text.encode("utf-8"))
     except Exception as exc:
@@ -157,112 +121,67 @@ def decrypt_secret(cipher_text: str, key_material: str | None = None) -> str:
         )
         raise CredentialDecryptionError("Invalid base64 encoding for vault ciphertext.") from exc
 
-    # Branch 1: Modern AES-256-GCM AEAD envelope (Starts with b"NBV1")
-    if raw.startswith(MAGIC_VAULT_HEADER):
-        if len(raw) < 48:
-            log_security_event(
-                event_code="SEC_VAULT_DECRYPT_FAILED",
-                component="vault",
-                operation="decrypt_secret",
-                result="FAILURE",
-                error_class="CredentialDecryptionError",
-                details="Vault GCM envelope too short",
-            )
-            raise CredentialDecryptionError("Vault GCM envelope too short (minimum 48 bytes).")
+    if not raw.startswith(MAGIC_VAULT_HEADER) or len(raw) < 48:
+        log_security_event(
+            event_code="SEC_VAULT_DECRYPT_FAILED",
+            component="vault",
+            operation="decrypt_secret",
+            result="FAILURE",
+            error_class="CredentialDecryptionError",
+            details="Vault envelope unrecognized or too short",
+        )
+        raise CredentialDecryptionError("Vault envelope is invalid, too short, or unrecognized format.")
 
-        salt = raw[4:20]
-        nonce = raw[20:32]
-        ciphertext_and_tag = raw[32:]
-        aad = raw[:32]  # Entire header is authenticated via AAD
+    salt = raw[4:20]
+    nonce = raw[20:32]
+    ciphertext_and_tag = raw[32:]
+    aad = raw[:32]  # Entire header is authenticated via AAD
 
-        enc_key = derive_key_aes256_gcm(secret_key, salt)
+    enc_key = derive_key_aes128_gcm(secret_key, salt)
+    try:
+        aesgcm = AESGCM(enc_key)
+        decrypted = aesgcm.decrypt(nonce, ciphertext_and_tag, aad)
+        res = decrypted.decode("utf-8")
+        log_security_event(
+            event_code="SEC_VAULT_DECRYPT_SUCCESS",
+            component="vault",
+            operation="decrypt_secret",
+            result="SUCCESS",
+        )
+        return res
+    except InvalidTag:
+        # Fallback for pre-migration 256-bit vault records to allow seamless zero-downtime transition
         try:
-            aesgcm = AESGCM(enc_key)
+            legacy_key = hashlib.pbkdf2_hmac("sha256", secret_key.encode("utf-8"), salt, 100_000, dklen=32)
+            aesgcm = AESGCM(legacy_key)
             decrypted = aesgcm.decrypt(nonce, ciphertext_and_tag, aad)
             res = decrypted.decode("utf-8")
             log_security_event(
                 event_code="SEC_VAULT_DECRYPT_SUCCESS",
                 component="vault",
-                operation="decrypt_secret_gcm",
+                operation="decrypt_secret_legacy_transition",
                 result="SUCCESS",
             )
             return res
-        except InvalidTag:
+        except InvalidTag as exc:
             log_security_event(
                 event_code="SEC_VAULT_INTEGRITY_FAILED",
                 component="vault",
-                operation="decrypt_secret_gcm",
+                operation="decrypt_secret",
                 result="FAILURE",
                 error_class="IntegrityVerificationError",
-                details="Credential vault GCM tag mismatch or wrong key",
+                details="Vault authentication tag mismatch or wrong key",
             )
-            raise IntegrityVerificationError("Credential vault GCM authentication tag mismatch or wrong key.")
-        except Exception as exc:
-            log_security_event(
-                event_code="SEC_VAULT_DECRYPT_FAILED",
-                component="vault",
-                operation="decrypt_secret_gcm",
-                result="FAILURE",
-                error_class="CredentialDecryptionError",
-                details=f"Vault GCM decryption failed: {exc}",
-            )
-            raise CredentialDecryptionError(f"Vault GCM decryption failed: {exc}") from exc
-
-    # Branch 2: Legacy AES-256-CBC + HMAC-SHA256 envelope (Length >= 80)
-    if len(raw) >= 80:
-        salt = raw[:16]
-        iv = raw[16:32]
-        mac = raw[32:64]
-        ciphertext = raw[64:]
-
-        try:
-            enc_key, mac_key = derive_keys_aes256_hmac(secret_key, salt)
-            expected_mac = hmac.new(mac_key, salt + iv + ciphertext, hashlib.sha256).digest()
-
-            if not hmac.compare_digest(expected_mac, mac):
-                log_security_event(
-                    event_code="SEC_VAULT_HMAC_MISMATCH",
-                    component="vault",
-                    operation="decrypt_secret_legacy_cbc",
-                    result="FAILURE",
-                    error_class="IntegrityVerificationError",
-                )
-                raise IntegrityVerificationError("Credential vault HMAC integrity check failed.")
-
-            cipher = Cipher(algorithms.AES(enc_key), modes.CBC(iv))
-            decryptor = cipher.decryptor()
-            padded_plaintext = decryptor.update(ciphertext) + decryptor.finalize()
-
-            unpadder = padding.PKCS7(128).unpadder()
-            plaintext = unpadder.update(padded_plaintext) + unpadder.finalize()
-            res = plaintext.decode("utf-8")
-            log_security_event(
-                event_code="SEC_VAULT_DECRYPT_SUCCESS",
-                component="vault",
-                operation="decrypt_secret_legacy_cbc",
-                result="SUCCESS",
-            )
-            return res
-        except IntegrityVerificationError:
-            raise
-        except Exception as exc:
-            log_security_event(
-                event_code="SEC_VAULT_DECRYPT_FAILED",
-                component="vault",
-                operation="decrypt_secret_legacy_cbc",
-                result="FAILURE",
-                error_class="CredentialDecryptionError",
-                details="Vault AES block decryption failed",
-            )
-            raise CredentialDecryptionError(f"Vault AES legacy decryption failed: {exc}") from exc
-
-    # If neither modern GCM nor legacy CBC nor Fernet
-    log_security_event(
-        event_code="SEC_VAULT_DECRYPT_FAILED",
-        component="vault",
-        operation="decrypt_secret",
-        result="FAILURE",
-        error_class="CredentialDecryptionError",
-        details="Ciphertext envelope unrecognized or too short",
-    )
-    raise CredentialDecryptionError("Vault envelope too short or unrecognized format.")
+            raise IntegrityVerificationError(
+                "Vault authentication failed: invalid secret key or tampered ciphertext."
+            ) from exc
+    except Exception as exc:
+        log_security_event(
+            event_code="SEC_VAULT_DECRYPT_FAILED",
+            component="vault",
+            operation="decrypt_secret",
+            result="FAILURE",
+            error_class="CredentialDecryptionError",
+            details=f"Vault decryption error: {exc}",
+        )
+        raise CredentialDecryptionError(f"Vault decryption failed: {exc}") from exc

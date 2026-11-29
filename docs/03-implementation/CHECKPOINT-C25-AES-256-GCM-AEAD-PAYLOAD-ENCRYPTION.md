@@ -1,4 +1,7 @@
-# CHECKPOINT C25 — v2.1 Cryptographic Modernization: Unified AES-256-GCM (AEAD) with Simplified Direct-DEK Payload
+# CHECKPOINT C25 — Catatan Transisi AES-256-GCM AEAD (Sudah Digantikan oleh C26 AES-128-GCM)
+
+> [!NOTE]
+> **Catatan Sejarah (Digantikan oleh C26):** Rancangan sementara AES-256-GCM dan format `NBG2`/`NBZ1` pada checkpoint C25 ini telah disederhanakan dan digantikan sepenuhnya oleh standar final **AES-128-GCM AEAD** (format bersih `Salt 16B + IV 12B + Ciphertext + Tag GMAC 16B` dengan kompresi `zlib` standar serta penurunan kunci file via `SHA-256`). Lihat **[CHECKPOINT C26](CHECKPOINT-C26-STANDARDISASI-AES-128-GCM.md)** dan **[Spesifikasi Enkripsi Backup S3](../03-design/enkripsi-backup-s3.md)** untuk kode aktif saat ini.
 
 **Execution Date:** 2026-11-11  
 **Status:** COMPLETE (All Targeted Standalone & Storage Repository Crypto Unit Tests Passing 100%)  

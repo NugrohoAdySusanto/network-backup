@@ -1,308 +1,283 @@
 # Prompt Video Canva AI: Alur & Perhitungan Enkripsi Konfigurasi Network Device ke Ceph S3
 
-Dokumen ini dirancang sebagai **prompt siap pakai (*copy-paste*)** untuk **Canva AI** (Canva Magic Design / Canva Video Generator / Magic Write) agar menghasilkan video penjelasan teknis berbahasa Indonesia dengan **tempo santai, jelas, dan tidak terburu-buru** mengenai alur (*flow*), rumus, serta cara perhitungan enkripsi file konfigurasi perangkat jaringan ke Ceph S3 pada sistem **NetBackup**.
+Dokumen ini berisi **prompt siap pakai (*copy-paste*)** untuk **Canva AI** (Canva Magic Design / Canva Video Generator / Magic Write) untuk menghasilkan video penjelasan berbahasa Indonesia dengan **bahasa sederhana yang mudah dipahami orang awam dalam sekali baca**, tempo santai, dan tanpa pengandaian yang membingungkan.
 
 > [!TIP]
 > **Cara Pemakaian di Canva AI:**
-> 1. Untuk membuat **draf video utuh otomatis** dengan tempo lambat & mudah dipahami, salin seluruh isi **Bagian A (Master Prompt Siap Tempel)** ke Canva AI.
-> 2. Untuk menyusun/mengedit video per slide agar penjelasannya lebih leluasa, gunakan **Bagian B (Detail 12 Scene Santai: ~6–7 Menit)** satu per satu.
-> 3. Sumber kebenaran teknis dokumen ini diverifikasi langsung dari kode produksi ([`backup_execution_service.py`](../../backend/app/services/backup_execution_service.py), [`s3_service.py`](../../backend/app/services/s3_service.py), [`vault_crypto.py`](../../backend/app/crypto/vault_crypto.py), [`manifest_crypto.py`](../../backend/app/crypto/manifest_crypto.py), [`payload_crypto.py`](../../backend/app/crypto/payload_crypto.py), [`kdf.py`](../../backend/app/crypto/kdf.py)) serta [`enkripsi-backup-s3.md`](enkripsi-backup-s3.md) dan [`rumus-perhitungan-enkripsi-s3.md`](rumus-perhitungan-enkripsi-s3.md).
+> 1. Untuk membuat **draf video otomatis lengkap**, salin isi **Bagian A (Master Prompt Siap Tempel)** ke Canva AI.
+> 2. Untuk menyusun slide satu per satu secara rinci, gunakan panduan **Bagian B (12 Scene Santai: ~6–7 Menit)**.
+> 3. Seluruh angka, rumus, dan alur sudah diselaraskan dengan kode produksi ([`backup_execution_service.py`](../../backend/app/services/backup_execution_service.py), [`s3_service.py`](../../backend/app/services/s3_service.py), [`vault_crypto.py`](../../backend/app/crypto/vault_crypto.py), [`manifest_crypto.py`](../../backend/app/crypto/manifest_crypto.py), [`payload_crypto.py`](../../backend/app/crypto/payload_crypto.py), [`kdf.py`](../../backend/app/crypto/kdf.py)) serta [`enkripsi-backup-s3.md`](enkripsi-backup-s3.md) dan [`rumus-perhitungan-enkripsi-s3.md`](rumus-perhitungan-enkripsi-s3.md).
 
 ---
 
-## BAGIAN A — Master Prompt Siap Tempel ke Canva AI (Tempo Santai & Terukur)
+## BAGIAN A — Master Prompt Siap Tempel ke Canva AI (Bahasa Sederhana & Tempo Santai)
 
 Salin blok teks di bawah ini langsung ke Canva AI:
 
 ```text
-Buatkan video edukasi teknis animasi modern (rasio 16:9, durasi 6–7 menit, 12 Scene) dalam BAHASA INDONESIA berjudul:
-"Alur & Cara Menghitung Enkripsi Konfigurasi Perangkat Jaringan ke Ceph S3 (AES-256-GCM AEAD)"
+Buatkan video edukasi teknologi animasi modern (rasio 16:9, durasi 6–7 menit, 12 Scene) dalam BAHASA INDONESIA yang sederhana dan mudah dimengerti orang awam dalam sekali tonton (TANPA pengandaian/metafora aneh) berjudul:
+"Alur & Cara Menghitung Enkripsi Backup Konfigurasi Jaringan ke Ceph S3 (AES-128-GCM)"
 
-ATURAN TEMPO, PACING, & KETERBACAAN (WAJIB DIPATUHI):
-- Jangan terburu-buru. Buat durasi tiap scene minimal 25–40 detik agar audiens punya cukup waktu membaca rumus dan angka.
-- Kecepatan voiceover: tenang, artikulatif, dan santai (~120 kata per menit).
-- Berikan jeda hening 1,5–2 detik setelah menyebut setiap rumus atau angka penting sebelum masuk ke langkah berikutnya.
-- Animasi teks & rumus: tampilkan BARIS DEMI BARIS secara bertahap mengikuti suara narator (jangan memunculkan seluruh rumus sekaligus dalam satu layar penuh).
-- Transisi antar scene: gunakan transisi halus (Dissolve / Slide lembut 0,7 detik), hindari potongan cepat atau efek kilat berlebihan.
+ATURAN TEMPO & KETERBACAAN (WAJIB DIPATUHI):
+- Tempo santai (~120 kata per menit). Tiap scene berdurasi 25–40 detik agar penonton bisa membaca teks dan angka dengan nyaman.
+- Berikan jeda 1,5 detik setelah menyebut setiap rumus atau angka penting.
+- Tampilkan poin & rumus BARIS DEMI BARIS mengikuti narator.
+- Gunakan bahasa lugas dan langsung menjelaskan apa yang dilakukan sistem komputer.
 
 Gaya Visual & Desain:
-- Tema: Dark Tech / Cybersecurity Explainer (latar biru dongker gelap #0A0F18 dan kartu panel #111A28).
-- Warna aksen: Biru Cyan (#38BDF8) untuk alur data/kunci, Hijau Emerald (#10B981) untuk kompresi/validasi lulus, Kuning Amber (#F59E0B) untuk rumus/tag, dan Merah Rose (#F43F5E) untuk error Fail-Closed.
-- Tipografi: Judul bold bersih (Plus Jakarta Sans / Sans-serif) dan font monospace (Space Mono / Consolas) berukuran besar untuk setiap rumus matematika, ukuran byte, serta blok data.
+- Tema: Dark Tech / Cybersecurity Explainer (latar biru gelap #0A0F18, kartu #111A28).
+- Aksen Warna: Biru (#38BDF8) untuk data & kunci, Hijau (#10B981) untuk kompresi & verifikasi lulus, Kuning (#F59E0B) untuk rumus & tag GMAC, Merah (#F43F5E) untuk penolakan keamanan (Fail-Closed).
+- Font judul: Sans-serif bersih; font rumus/kode: Monospace besar dan jelas.
 
-Struktur Materi Video (12 Scene — Santai & Bertahap):
-1. Intro & Masalah Keamanan (25 detik): Mengapa config router/switch (IP, VLAN, password, SNMP) tidak boleh disimpan plaintext di S3. Kenalkan arsitektur 3 Titik AES-256-GCM AEAD: Vault DB ("NBV1") -> Manifest S3 ("NBM1") -> Payload S3 ("NBG2").
-2. Flow End-to-End Backup ke S3 (30 detik): Tampilkan satu per satu 6 langkah: Driver CLI -> Backup Service (SHA-256) -> Vault DB (NBV1) -> Manifest S3 (NBM1) -> Payload Crypto (NBG2) -> Upload HTTPS ke Ceph S3.
-3. Rumus 1 — Hash SHA-256 Pre-Enkripsi (30 detik):
-   - object_sha256 = Hex(SHA-256(raw_bytes)) -> cek keutuhan biner saat restore
-   - content_sha256 = Hex(SHA-256(UTF8(normalize_config(collected.text)))) -> cek deduplikasi
-   - Panjang output = 256 bit = 32 byte = 64 karakter heksadesimal.
-4. Rumus 2 — Pembukaan KEK via PBKDF2-HMAC-SHA256 (35 detik):
-   - Proses 2 tingkat: (a) APP_SECRET membuka Master Password di Vault ("NBV1"), lalu (b) Master Password membuka DEK 256-bit di Manifest ("NBM1").
-   - Rumus: K_derived = PBKDF2-HMAC-SHA256(P, Salt_16B, c = 100.000, dklen = 32B) = U_1 ⊕ U_2 ⊕ ... ⊕ U_100.000
-   - Total komputasi (kunci ≤ 64B) = 2 × 100.000 = 200.000 pemanggilan SHA-256; AAD = 32 byte.
-   - DEK disimpan sementara di memori (_cached_dek) agar tidak dihitung ulang tiap file.
-5. Rumus 3 & 4 — Direct-DEK & Kompresi NBZ1 (30 detik):
-   - Level Payload memakai Direct-DEK: K_DEK = bytes.fromhex(dek_64hex) = 32 byte (256-bit), 0 putaran PBKDF2, ruang kunci 2^256.
-   - Kompresi: M_comp = b"NBZ1" || DEFLATE_L6(raw_bytes); |M_comp| = 4 + |DEFLATE_L6(raw_bytes)| byte; Rasio = (|M_comp| / |raw_bytes|) × 100%.
-6. Rumus 5A — Inisialisasi AES-256-GCM (35 detik):
-   - Nonce N = CSPRNG(12B = 96 bit); Header AAD A = b"NBG2" || N (16B = 128 bit)
-   - Counter awal J0 = N || 0x00000001; Subkey Hash H = AES_K_DEK(0^128).
-7. Rumus 5B — Enkripsi Stream Counter Mode GCTR (35 detik):
-   - Jumlah blok n = ceil(|M_comp| / 16) tanpa padding PKCS#7
-   - Counter ke-i: CB_i = inc32^i(J0)
-   - C_i = P_i ⊕ AES_K_DEK(CB_i) dan blok akhir parsial memakai MSB(|P_n*|), sehingga |C| = |M_comp|.
-8. Rumus 5C — Autentikasi GHASH GF(2^128) & Tag GMAC 16B (35 detik):
-   - Susunan input: X_input = A || C || 0^u || [|A|_bit]_64 || [|C|_bit]_64 (m = 1 + n + 1 blok)
-   - Iterasi: Y_i = (Y_{i-1} ⊕ X_i) · H mod (x^128 + x^7 + x^2 + x + 1)
-   - Tag GMAC: T = MSB_128(Y_m ⊕ AES_K_DEK(J0)) = 16 byte (128 bit).
-9. Rumus 6 — Susunan & Ukuran Total Amplop S3 NBG2 (30 detik):
-   - Format pita byte: [NBG2 4B] || [Nonce 12B] || [Ciphertext C] || [Tag GMAC 16B]
-   - Overhead tetap = 4 (NBG2) + 12 (Nonce) + 4 (NBZ1) + 16 (Tag) = 36 byte
-   - Total Ukuran di S3 = 36 + |DEFLATE_L6(raw_bytes)| byte (batas cek header minimum = 32 byte).
-10. Studi Kasus Bagian 1 — Hitung Kompresi & Blok GCTR untuk File 10.240 Byte (40 detik):
-    - Input |raw_bytes| = 10.240 B -> hasil DEFLATE = 2.560 B
-    - Langkah 1: |M_comp| = 4 + 2.560 = 2.564 B (Rasio 25,04%)
-    - Langkah 2: n = ceil(2.564 / 16) = 161 blok (160 blok × 16B + 1 blok akhir 4B).
-11. Studi Kasus Bagian 2 — Hitung Blok GHASH & Ukuran Akhir di S3 (40 detik):
-    - Langkah 3: Pad nol sementara u = (161 × 16) - 2.564 = 12 B (96 bit); m = 1 (AAD) + 161 (Ciphertext) + 1 (Length) = 163 blok
-    - Langkah 4: Ukuran akhir di Ceph S3 = 36 + 2.560 = 2.596 B (4B NBG2 + 12B Nonce + 2.564B Ciphertext + 16B Tag GMAC).
-12. Alur Restore & Pertahanan Fail-Closed (40 detik):
-    - Tampilkan 4 gerbang validasi wajib saat restore: (1) ≥ 32B & "NBG2", (2) T_hitung == T_S3, (3) GCTR decrypt + dekompresi "NBZ1", (4) SHA-256 == object_sha256 di DB.
-    - Simulasi visual: ubah 1 bit di Ciphertext atau Nonce/AAD -> Tag GMAC gagal (InvalidTag / IntegrityVerificationError) -> akses ditolak seketika (Fail-Closed).
+Struktur Materi Video (12 Scene):
+1. Intro & Masalah Keamanan (25 detik): Mengapa teks konfigurasi router/switch (IP, VLAN, password, SNMP) wajib dikunci sebelum disimpan di Ceph S3. Kenalkan 3 titik keamanan AES-128-GCM: Vault Database ("NBV1") -> Manifest S3 ("NBM1") -> File Konfigurasi S3.
+2. Alur Lengkap Backup ke S3 (30 detik): 6 langkah urut: Tarik teks konfigurasi -> Hitung SHA-256 -> Kompresi zlib -> Buat Salt 16B & Kunci Berkas K_file -> Kunci & segel via AES-128-GCM (IV 12B + Tag 16B) -> Upload ke Ceph S3.
+3. Rumus 1 — Sidik Jari SHA-256 (30 detik):
+   - object_sha256 = Hex(SHA-256(raw_bytes)) -> memeriksa keutuhan isi asli saat pemulihan.
+   - content_sha256 = Hex(SHA-256(normalize_config(text))) -> mencegah unggah file kembar (deduplikasi).
+   - Output selalu 256 bit = 32 byte = 64 karakter hex.
+4. Rumus 2 — Pembukaan Kunci Vault & Manifest (35 detik):
+   - APP_SECRET (.env) membuka Master Password di Vault ("NBV1"), lalu Master Password membuka kunci DEK 128-bit di Manifest ("NBM1").
+   - Rumus: K_derived = PBKDF2-HMAC-SHA256(Password, Salt_16B, 100.000 putaran, 16 Byte) -> 200.000 operasi hash SHA-256 untuk melambatkan tebakan paksa.
+   - DEK 128-bit disimpan sementara di memori (_cached_dek) agar efisien.
+5. Rumus 3 & 4 — Kompresi zlib & Pembuatan Kunci Berkas K_file (35 detik):
+   - Kompresi dulu sebelum enkripsi (Compress-then-Encrypt): P_comp = zlib.compress(raw_bytes, level=6), menyusutkan ukuran 70–85% + checksum Adler-32 (4B).
+   - Bangkitkan Salt acak S = os.urandom(16) (16 byte dari noise hardware kernel Linux ChaCha20 DRBG).
+   - Hitung Kunci Berkas 128-bit (16 byte): K_file = SHA-256(K_master || Salt)[0..15]. Cepat di CPU dan selalu unik tiap file.
+6. Rumus 5A — Inisialisasi AES-128-GCM & IV 12 Byte (30 detik):
+   - Bangkitkan IV acak 12 byte (96 bit) sesuai standar NIST SP 800-38D: IV = os.urandom(12).
+   - Counter awal J0 = IV || 0x00000001 (16 byte); Hash Subkey H = AES-128_K_file(0^128).
+7. Rumus 5B — Enkripsi 10 Putaran AES-128 & Counter Mode GCTR (35 detik):
+   - Jumlah blok n = ceil(|P_comp| / 16) tanpa pengganjal blok (no PKCS#7 padding).
+   - Tiap blok counter dienkripsi 10 putaran AES-128 lalu di-XOR dengan data: C_i = P_i XOR AES-128(K_file, CB_i).
+   - Ukuran Ciphertext sama persis dengan data terkompresi: |C| = |P_comp|.
+8. Rumus 5C — Segel Keutuhan GHASH GF(2^128) & Tag GMAC 16B (35 detik):
+   - Susun input autentikasi dari Ciphertext + panjang bit: m = n + 1 blok.
+   - Perkalian berantai Galois: Y_i = (Y_{i-1} XOR X_i) · H mod (x^128 + x^7 + x^2 + x + 1).
+   - Tag GMAC (16 Byte): T = Y_m XOR AES-128(K_file, J0). Menjaga Salt, IV, Ciphertext, dan Tag sekaligus.
+9. Rumus 6 — Bentuk Akhir File di Ceph S3 (30 detik):
+   - Gabungkan urut: [Salt 16B] || [IV 12B] || [Ciphertext M Byte] || [Tag GMAC 16B].
+   - Total tambahan ukuran (overhead) tetap hanya 44 Byte (16 + 12 + 16), ukuran minimal file valid = 44 Byte.
+10. Studi Kasus Bagian 1 — Hitung Kompresi & Blok GCTR (Sampel Router Asli 2.964 Byte) (40 detik):
+    - Data asli 2.964 Byte dikompresi zlib menjadi 439 Byte (menyusut 85,19%).
+    - Blok Counter GCTR: n = ceil(439 / 16) = 28 blok (27 blok penuh × 16B + 1 blok sisa 7B, tanpa padding).
+11. Studi Kasus Bagian 2 — Hitung Blok GHASH & Total Ukuran di Ceph S3 (40 detik):
+    - Blok sisa 7B digenapkan sementara di RAM dengan 9B nol -> m = 28 blok Ciphertext + 1 blok Length = 29 blok GHASH.
+    - Total file tersimpan di S3 = 16 (Salt) + 12 (IV) + 439 (Ciphertext) + 16 (Tag) = 483 Byte.
+    - Hemat ruang penyimpanan akhir = (1 - 483 / 2.964) × 100% = 83,70%.
+12. Alur Pemulihan (Restore) & Pemeriksaan Dua Lapis (Fail-Closed) (40 detik):
+    - Gerbang 1: Cek Tag GMAC 16B. Jika Salt, IV, Ciphertext, Tag diubah 1 bit saja atau kunci salah -> langsung tolak (InvalidTag).
+    - Gerbang 2: Dekripsi -> dekompresi zlib -> hitung ulang SHA-256 dan cocokkan dengan database (object_sha256) sebelum file dikirim ke admin.
 
-Gunakan voiceover Bahasa Indonesia yang tenang, ramah edukasi, dan beri jeda antar poin.
+Gunakan suara narator Bahasa Indonesia yang tenang, jelas, dan mudah diikuti.
 ```
 
 ---
 
-## BAGIAN B — Panduan Detail 12 Scene (Pacing Santai: ~6 Menit 45 Detik)
+## BAGIAN B — Panduan Detail 12 Scene (~6 Menit 45 Detik)
 
-Gunakan bagian ini untuk menyusun tiap slide di Canva secara presisi agar ritme penyampaian nyaman diikuti audiens.
-
----
-
-### Scene 1 — Pembuka: Mengapa Backup Harus Dienkripsi? (0:00 – 0:25 | 25 detik)
-- **Aturan Visual:** Munculkan teks dan 3 kartu titik kriptografi satu per satu setiap ~5 detik.
-- **Judul Layar:** `Mengamankan Konfigurasi Jaringan Sebelum Masuk Ceph S3`
-- **Teks Layar:**
-  - Data sensitif di config: IP Address, VLAN, SNMP Community, Password/Secret.
-  - Solusi NetBackup — **3 Titik AES-256-GCM (AEAD)**:
-    1. `Database Vault (NBV1)` — mengamankan kredensial di PostgreSQL
-    2. `Repository Manifest (NBM1)` — membungkus DEK di Ceph S3
-    3. `At-Rest Payload (NBG2)` — mengamankan file konfigurasi di Ceph S3
-- **Narasi (Voiceover — santai ~120 kpm):**
-  > "File konfigurasi router dan switch menyimpan informasi penting seperti topologi IP, VLAN, hingga kata sandi akses. *(jeda 1,5 dtk)* Agar tetap aman saat disimpan di Ceph S3, sistem NetBackup melindungi data lewat arsitektur tiga titik berbasis AES-256-GCM AEAD."
+Gunakan rincian di bawah ini jika ingin menyusun slide Canva secara manual satu per satu:
 
 ---
 
-### Scene 2 — Peta Alur Lengkap (*Flow*) Backup ke Ceph S3 (0:25 – 0:55 | 30 detik)
-- **Aturan Visual:** Flowchart horizontal 6 langkah; nyalakan highlight langkah 1 ke 6 satu per satu mengikuti kalimat narator.
-- **Judul Layar:** `Alur End-to-End Enkripsi File Konfigurasi ke Ceph S3`
-- **Langkah di Layar:**
-  1. `Driver CLI` &rarr; Ambil konfigurasi (`collected.text` / `raw_bytes`)
-  2. `Backup Service` &rarr; Hitung `object_sha256` & `content_sha256`
-  3. `Vault DB (NBV1)` &rarr; Dekripsi `Master Password`
-  4. `Manifest S3 (NBM1)` &rarr; Verifikasi & buka `DEK 256-bit`
-  5. `Payload Crypto (NBG2)` &rarr; Kompresi `NBZ1` + Enkripsi `AES-256-GCM`
-  6. `Ceph RGW S3` &rarr; Upload objek biner via HTTPS/TLS
-- **Narasi (Voiceover):**
-  > "Mari kita lihat alur lengkapnya secara berurutan. *(jeda 1 dtk)* Pertama, driver mengambil teks konfigurasi dari perangkat. Kedua, sistem menghitung hash SHA-256. *(jeda 1 dtk)* Ketiga dan keempat, master password dibuka dari Vault untuk mengambil kunci DEK 256-bit dari Manifest. *(jeda 1 dtk)* Terakhir, file dikompresi, dienkripsi, lalu dikirim ke Ceph S3."
+### Scene 1 — Pembuka: Mengapa Data Backup Harus Dikunci? (0:00 – 0:25 | 25 detik)
+* **Judul Layar:** `Mengamankan Konfigurasi Jaringan Sebelum Disimpan di Ceph S3`
+* **Teks Layar:**
+  * Isi file konfigurasi: Alamat IP, VLAN, kata sandi perangkat, dan kunci VPN.
+  * Sistem **AES-128-GCM** melindungi 3 titik penyimpanan:
+    1. `Vault Database (NBV1)` — Mengunci kata sandi S3 di PostgreSQL.
+    2. `Manifest S3 (NBM1)` — Mengunci kunci utama repositori (`DEK`) di Ceph S3.
+    3. `File Konfigurasi S3` — Memampatkan & mengunci file backup router di Ceph S3.
+* **Narasi:**
+  > "File konfigurasi router dan switch berisi informasi rahasia seperti alamat IP internal dan kata sandi akses perangkat. *(jeda 1,5 detik)* Agar tidak bisa dibaca oleh pihak luar jika server penyimpanan diakses orang lain, NetBackup mengamankan data di tiga titik menggunakan standar enkripsi AES-128-GCM."
 
 ---
 
-### Scene 3 — Tahap 1: Cara Menghitung Hash Integritas `SHA-256` (0:55 – 1:25 | 30 detik)
-- **Aturan Visual:** Tampilkan baris rumus ke-1 dulu (tahan 10 detik), lalu munculkan baris rumus ke-2 dan ukuran outputnya.
-- **Judul Layar:** `Tahap 1: Menghitung Hash Integritas & Deduplikasi (SHA-256)`
-- **Rumus di Layar (Monospace):**
+### Scene 2 — Peta Alur Backup ke Ceph S3 (0:25 – 0:55 | 30 detik)
+* **Judul Layar:** `6 Langkah Pengamanan File Konfigurasi ke Ceph S3`
+* **Langkah di Layar:**
+  1. `Ambil Teks` &rarr; Tarik konfigurasi asli dari router via SSH (`Plaintext`).
+  2. `Hitung SHA-256` &rarr; Cek apakah isi berubah dan simpan sidik jari ke database.
+  3. `Kompresi zlib` &rarr; Perkecil ukuran teks 70%–85%.
+  4. `Salt & Kunci Berkas` &rarr; Buat Salt 16 byte dan hitung kunci unik `K_file`.
+  5. `Enkripsi AES-128-GCM` &rarr; Buat IV 12 byte, kunci data, dan buat Tag GMAC 16 byte.
+  6. `Simpan ke Ceph S3` &rarr; Gabungkan semua bagian dan unggah lewat HTTPS.
+* **Narasi:**
+  > "Berikut enam langkah pengamanan saat backup berjalan. *(jeda 1 detik)* Sistem mengambil teks konfigurasi router, menghitung nilai SHA-256, lalu mengecilkan ukurannya dengan kompresi zlib. *(jeda 1 detik)* Setelah itu, sistem membuat Salt acak dan kunci khusus berkas, lalu mengunci data beserta segel pengaman Tag GMAC menggunakan AES-128-GCM sebelum dikirim ke Ceph S3."
+
+---
+
+### Scene 3 — Tahap 1: Sidik Jari Data `SHA-256` (0:55 – 1:25 | 30 detik)
+* **Judul Layar:** `Tahap 1: Menghitung Sidik Jari Asli & Cek Perubahan (SHA-256)`
+* **Rumus di Layar:**
   ```text
-  raw_bytes      = collected.text.encode(encoding)
   object_sha256  = Hex( SHA-256( raw_bytes ) )
-  content_sha256 = Hex( SHA-256( UTF8( normalize_config(collected.text) ) ) )
+  content_sha256 = Hex( SHA-256( UTF8( normalize_config(text) ) ) )
 
-  Panjang Digest = 256 bit = 32 byte = 64 karakter heksadesimal
+  Panjang Hasil  = 256 bit = 32 Byte = 64 karakter heksadesimal
   ```
-- **Narasi (Voiceover):**
-  > "Sebelum enkripsi dimulai, sistem menghitung dua sidik jari SHA-256 sepanjang 32 byte atau 64 karakter hex. *(jeda 1,5 dtk)* Object SHA-256 dihitung dari byte mentah untuk memeriksa keutuhan file saat di-restore nanti. *(jeda 1,5 dtk)* Sedangkan Content SHA-256 dihitung setelah teks dinormalisasi agar backup identik tidak disimpan berulang."
+* **Narasi:**
+  > "Sebelum dikunci, teks konfigurasi dihitung nilai hash SHA-256 sepanjang 64 karakter. *(jeda 1,5 detik)* Object SHA-256 berguna mengecek bahwa file tidak rusak saat dipulihkan nanti. *(jeda 1,5 detik)* Content SHA-256 berguna mengecek apakah konfigurasi berubah dibanding backup kemarin, sehingga file yang sama tidak perlu diunggah berulang kali."
 
 ---
 
-### Scene 4 — Tahap 2: Cara Menghitung KDF `PBKDF2-HMAC-SHA256` (1:25 – 2:00 | 35 detik)
-- **Aturan Visual:** Tunjukkan alur 2 langkah `APP_SECRET -> Vault (NBV1) -> Master Password -> Manifest (NBM1) -> DEK 256-bit`, lalu munculkan rumus PBKDF2 bertahap.
-- **Judul Layar:** `Tahap 2: Pembukaan DEK via PBKDF2-HMAC-SHA256 (Vault & Manifest)`
-- **Rumus di Layar (Monospace):**
+### Scene 4 — Tahap 2: Pembukaan Kunci Vault & Manifest via `PBKDF2` (1:25 – 2:00 | 35 detik)
+* **Judul Layar:** `Tahap 2: Membuka Kunci Repositori (Vault NBV1 & Manifest NBM1)`
+* **Rumus di Layar:**
   ```text
   Alur Kunci:
-    Vault (NBV1)    : APP_SECRET       --[PBKDF2]--> Master Password
-    Manifest (NBM1) : Master Password  --[PBKDF2]--> DEK 256-bit
+    1. Vault (NBV1)    : APP_SECRET (.env)   --[PBKDF2 100k]--> Master Password
+    2. Manifest (NBM1) : Master Password     --[PBKDF2 100k]--> DEK 128-bit (16 Byte)
 
-  Rumus KDF (derive_key_aes256_gcm):
-    K_derived = PBKDF2-HMAC-SHA256(P, Salt_16B, c = 100.000, dklen = 32B)
-    K_derived = U_1 ⊕ U_2 ⊕ ... ⊕ U_100.000
-
-  Beban Komputasi (kunci ≤ 64B) = 2 × 100.000 = 200.000 operasi SHA-256
-  Header AAD (NBV1 & NBM1)      = Magic(4B) || Salt(16B) || Nonce(12B) = 32 Byte
+  Rumus KDF:
+    K_derived = PBKDF2-HMAC-SHA256(Password, Salt_16B, 100.000 putaran, 16 Byte)
+    Beban Hash = 2 × 100.000 = 200.000 operasi SHA-256
+    Header AAD = Magic(4B) || Salt(16B) || IV(12B) = 32 Byte
   ```
-- **Narasi (Voiceover):**
-  > "Untuk membuka kunci enkripsi utama atau DEK, sistem bekerja dalam dua tingkat: Vault memakai APP_SECRET untuk membuka Master Password, lalu Master Password membuka Manifest di S3. *(jeda 1,5 dtk)* Keduanya menggunakan PBKDF2-HMAC-SHA256 sebanyak seratus ribu putaran—sekitar dua ratus ribu operasi SHA-256—untuk memperlambat serangan brute-force. *(jeda 1,5 dtk)* Setelah terbuka, DEK di-cache di memori pada `_cached_dek` agar proses ini tidak perlu diulang pada setiap file."
+* **Narasi:**
+  > "Untuk mendapatkan kunci utama repositori atau DEK 128-bit, sistem menggunakan mekanisme PBKDF2 sebanyak seratus ribu putaran. *(jeda 1,5 detik)* Pengulangan ini sengaja dilakukan agar tebakan kata sandi secara paksa menjadi sangat lambat. Setelah terbuka, DEK disimpan sementara di memori agar proses backup banyak perangkat tetap cepat."
 
 ---
 
-### Scene 5 — Tahap 3: `Direct-DEK` & Kompresi `NBZ1` (2:00 – 2:30 | 30 detik)
-- **Aturan Visual:** Bagi layar jadi panel kiri (*Resolusi Kunci*) dan kanan (*Kompresi NBZ1*); tampilkan animasi ukuran teks menyusut saat melewati `DEFLATE Level 6`.
-- **Judul Layar:** `Tahap 3: Resolusi Direct-DEK (0 Putaran KDF) & Kompresi NBZ1`
-- **Rumus di Layar (Monospace):**
+### Scene 5 — Tahap 3: Kompresi `zlib`, `Salt 16B`, dan Kunci File `K_file` (2:00 – 2:35 | 35 detik)
+* **Judul Layar:** `Tahap 3: Kompresi zlib, Salt Acak 16B & Kunci Berkas K_file`
+* **Rumus di Layar:**
   ```text
-  1. Resolusi Kunci Payload (Direct-DEK — payload_crypto.py):
-     K_DEK = bytes.fromhex(dek_64hex)  -->  32 Byte (256-bit), 0 putaran PBKDF2
-     Ruang Kunci = 2^256 ≈ 1,158 × 10^77 kombinasi
+  1. Kompresi Sebelum Enkripsi (zlib Level 6 + Adler-32):
+     P_comp = zlib.compress(raw_bytes, level=6)
+     Rasio  = (|P_comp| / |raw_bytes|) × 100%
 
-  2. Kompresi Sebelum Enkripsi:
-     M_comp   = b"NBZ1" || DEFLATE_L6(raw_bytes)
-     |M_comp| = 4 + |DEFLATE_L6(raw_bytes)| byte
-     R_comp   = (|M_comp| / |raw_bytes|) × 100%
+  2. Salt Acak & Kunci Khusus Berkas (16 Byte = 128 bit):
+     Salt   = os.urandom(16)                      [16 Byte acak OS]
+     K_file = SHA-256(K_master || Salt)[0..15]    [16 Byte kunci unik file ini]
   ```
-- **Narasi (Voiceover):**
-  > "Masuk ke tahap enkripsi payload, kunci DEK sepanjang 64 karakter hex langsung diubah menjadi 32 byte tanpa putaran PBKDF2 lagi. Ini mempercepat CPU sambil tetap mempertahankan kekuatan 2 pangkat 256. *(jeda 1,5 dtk)* Berikutnya, teks konfigurasi dikompresi dengan zlib level 6 dan diberi awalan penanda NBZ1 sepanjang 4 byte agar ukuran data jauh lebih ramping sebelum disandikan."
+* **Narasi:**
+  > "Pertama, file konfigurasi dimampatkan dengan zlib level 6 sebelum dienkripsi, menyusutkan ukurannya hingga 85 persen. *(jeda 1,5 detik)* Selanjutnya, sistem mengambil 16 byte angka acak murni bernama Salt, lalu menggabungkannya dengan kunci utama dan dihitung lewat SHA-256 untuk menghasilkan kunci 16 byte khusus bagi file tersebut."
 
 ---
 
-### Scene 6 — Tahap 4A: Inisialisasi `AES-256-GCM` & Header `AAD 16B` (2:30 – 3:05 | 35 detik)
-- **Aturan Visual:** Munculkan 4 kotak variabel (`N`, `A`, `J0`, `H`) satu per satu dari atas ke bawah dengan jeda 2 detik tiap kotak.
-- **Judul Layar:** `Tahap 4A: Pembentukan Nonce, Header AAD 16B, J0 & Subkey H`
-- **Rumus di Layar (Monospace):**
+### Scene 6 — Tahap 4A: Inisialisasi `IV 12 Byte` & Persiapan Mesin `AES-128-GCM` (2:35 – 3:05 | 30 detik)
+* **Judul Layar:** `Tahap 4A: Pembentukan IV 12 Byte, Counter J0 & Subkey H`
+* **Rumus di Layar:**
   ```text
-  1) Nonce Acak CSPRNG :  N  = os.urandom(12)       [12 Byte = 96 bit]
-  2) Header AAD        :  A  = b"NBG2" || N         [4 + 12 = 16 Byte = 128 bit]
-  3) Counter Awal GCM  :  J0 = N || 0x00000001      [96 + 32 = 128 bit]
-  4) Hash Subkey GHASH :  H  = AES_K_DEK(0^128)     [Blok nol dienkripsi AES-256]
+  1) IV Acak (96-bit) :  IV = os.urandom(12)              [12 Byte NIST SP 800-38D]
+  2) Counter Awal     :  J0 = IV || 0x00000001            [16 Byte]
+  3) Subkey Pengali   :  H  = AES-128(K_file, 16B Nol)    [Untuk hitung Tag GMAC]
   ```
-- **Narasi (Voiceover):**
-  > "Kini mesin AES-256-GCM menyiapkan empat nilai awal. *(jeda 1 dtk)* Pertama, membangkitkan Nonce acak 12 byte agar setiap hasil enkripsi selalu unik. Kedua, menggabungkan magic marker NBG2 dan Nonce menjadi Header AAD 16 byte. *(jeda 1,5 dtk)* Ketiga, membentuk counter awal J0 untuk penutup tag, dan keempat menghitung subkey H dengan mengenkripsi blok nol menggunakan DEK."
+* **Narasi:**
+  > "Mesin AES-128-GCM lalu mengambil 12 byte angka acak sebagai IV, sehingga hasil enkripsi selalu berbeda walaupun teks aslinya sama. *(jeda 1,5 detik)* Dari IV dibentuk counter awal J0, serta subkey H untuk menghitung segel pengaman Tag GMAC."
 
 ---
 
-### Scene 7 — Tahap 4B: Cara Menghitung Enkripsi Stream `GCTR` (3:05 – 3:40 | 35 detik)
-- **Aturan Visual:** Animasi blok `M_comp` dipecah per 16 byte, lalu blok `CB_1, CB_2, ...` di-AES-kan dan di-XOR (`⊕`) dengan blok plaintext menjadi `C_1, C_2, ...`.
-- **Judul Layar:** `Tahap 4B: Enkripsi Counter Mode (GCTR) Tanpa Padding`
-- **Rumus di Layar (Monospace):**
+### Scene 7 — Tahap 4B: Enkripsi 10 Putaran `AES-128-GCM` (`GCTR`) (3:05 – 3:40 | 35 detik)
+* **Judul Layar:** `Tahap 4B: Enkripsi Mode Counter (GCTR) — 10 Putaran AES-128`
+* **Rumus di Layar:**
   ```text
   Jumlah Blok Counter:
-    n = ⌈ |M_comp| / 16 ⌉   (pembulatan ke atas per 16 byte / 128 bit)
+    n = ⌈ |P_comp| / 16 ⌉   (pembulatan ke atas tiap 16 byte)
 
-  Counter & Enkripsi per Blok:
-    CB_i = inc32^i(J0),     untuk i = 1, 2, ..., n
-    C_i  = P_i ⊕ AES_K_DEK(CB_i)
-    C_n* = P_n* ⊕ MSB_{|P_n*|}( AES_K_DEK(CB_n) )   [bila blok akhir < 16B]
+  Perhitungan per Blok (i = 1, 2, ..., n):
+    CB_i = inc32^i(J0)
+    C_i  = P_i ⊕ AES-128(K_file, CB_i)   [10 putaran FIPS 197]
 
-  Ukuran Ciphertext = |C| = |M_comp|   (0 byte padding PKCS#7!)
+  Ukuran Ciphertext |C| = |P_comp|  (Tidak perlu padding tambahan)
   ```
-- **Narasi (Voiceover):**
-  > "Untuk mengenkripsi data, mode counter GCTR membagi data terkompresi menjadi n blok berukuran masing-masing 16 byte. *(jeda 1,5 dtk)* Setiap blok counter dinaikkan nilainya, dienkripsi dengan AES-256, lalu di-XOR dengan blok data asli. *(jeda 1,5 dtk)* Karena berupa cipher stream, blok terakhir yang kurang dari 16 byte tidak perlu ditambah padding PKCS7—sehingga ukuran ciphertext persis sama dengan inputnya."
+* **Narasi:**
+  > "Data terkompresi dibagi menjadi blok-blok 16 byte. *(jeda 1,5 detik)* Setiap nomor counter masuk ke 10 putaran AES-128 untuk menghasilkan deretan byte acak, lalu digabungkan dengan operasi XOR terhadap data asli. Karena bekerja per aliran, panjang ciphertext sama persis dengan data input tanpa perlu padding."
 
 ---
 
-### Scene 8 — Tahap 4C: Cara Menghitung Autentikasi `GHASH` & `Tag GMAC` (3:40 – 4:15 | 35 detik)
-- **Aturan Visual:** Tunjukkan rantai perkalian `Y_0 -> Y_1 -> ... -> Y_m` dan blok akhir `⊕ AES(J0)` menghasilkan `Tag GMAC 16B`.
-- **Judul Layar:** `Tahap 4C: Perhitungan Integritas GHASH pada GF(2^128) & Tag GMAC`
-- **Rumus di Layar (Monospace):**
+### Scene 8 — Tahap 4C: Perhitungan Segel Keutuhan `GHASH` & `Tag GMAC 16B` (3:40 – 4:15 | 35 detik)
+* **Judul Layar:** `Tahap 4C: Segel Keutuhan Data GHASH & Tag GMAC (16 Byte)`
+* **Rumus di Layar:**
   ```text
-  Susunan Input Autentikasi (kelipatan 16 byte di memori):
-    X_input = A || C || 0^u || [|A|_bit]_64 || [|C|_bit]_64
-    Jumlah Blok GHASH: m = 1 (AAD) + n (Ciphertext) + 1 (Length) = n + 2 blok
+  Susunan Input Autentikasi (AAD kosong -> fokus penuh pada Ciphertext):
+    X_input = C || 0^u || [0]_64 || [|C|_bit]_64
+    Total Blok GHASH: m = n (blok Ciphertext genap) + 1 (blok panjang bit)
 
-  Iterasi Galois Field GF(2^128):
+  Perkalian Medan Galois GF(2^128):
     Y_0 = 0^128
     Y_i = (Y_{i-1} ⊕ X_i) · H   mod (x^128 + x^7 + x^2 + x + 1)
 
-  Finalisasi Tag Autentikasi GMAC (16 Byte):
-    T = MSB_128( Y_m ⊕ AES_K_DEK(J0) )
+  Tag Pengaman GMAC (16 Byte):
+    T = Y_m ⊕ AES-128(K_file, J0)
   ```
-- **Narasi (Voiceover):**
-  > "Secara paralel, sistem menghitung bukti keaslian data bernama tag GMAC. *(jeda 1 dtk)* Header AAD, ciphertext, padding nol sementara di memori, dan informasi panjang bit disusun menjadi total n plus 2 blok. *(jeda 1,5 dtk)* Seluruh blok dikalikan berantai dengan subkey H dalam medan Galois GF dua pangkat 128, lalu di-XOR dengan enkripsi counter J0 untuk menghasilkan Tag GMAC sepanjang 16 byte."
+* **Narasi:**
+  > "Bersamaan dengan itu, mesin menghitung segel pengaman bernama Tag GMAC sepanjang 16 byte melalui perkalian polinomial Galois. *(jeda 1,5 detik)* Tag ini mengikat keutuhan seluruh ciphertext dan parameter kunci, sehingga perubahan sekecil 1 bit pun pasti akan ketahuan."
 
 ---
 
-### Scene 9 — Tahap 5: Susunan & Rumus Ukuran Amplop S3 (`NBG2`) (4:15 – 4:45 | 30 detik)
-- **Aturan Visual:** Pita byte horizontal berwarna dengan label ukuran jelas di bawah tiap segmen; munculkan rumus penjumlahan `4 + 12 + 4 + 16 = 36 Byte`.
-- **Judul Layar:** `Susunan Final & Rumus Ukuran File di Ceph S3 (NBG2)`
-- **Rumus di Layar (Monospace):**
+### Scene 9 — Tahap 5: Susunan File Final di Ceph S3 (Overhead 44 Byte) (4:15 – 4:45 | 30 detik)
+* **Judul Layar:** `Susunan Akhir Berkas Backup di Ceph S3 (Overhead Tetap 44 Byte)`
+* **Rumus di Layar:**
   ```text
-  Envelope_S3 = [NBG2 4B] || [Nonce 12B] || [Ciphertext C] || [Tag GMAC 16B]
+  Bentuk File di S3 = [Salt 16B] || [IV 12B] || [Ciphertext M Byte] || [Tag GMAC 16B]
 
-  Overhead Tetap = 4 (NBG2) + 12 (Nonce) + 4 (NBZ1) + 16 (GMAC) = 36 Byte
-  |Envelope_S3|  = 36 + |DEFLATE_L6(raw_bytes)| Byte
-
-  Batas Minimum Validasi Header Dekripsi = 4 + 12 + 0 + 16 = 32 Byte
+  Overhead Tetap = 16 (Salt) + 12 (IV) + 16 (Tag GMAC) = 44 Byte
+  Total Ukuran   = M + 44 Byte
+  Ukuran Minimal = 44 Byte
   ```
-- **Narasi (Voiceover):**
-  > "Keempat bagian kemudian digabung menjadi amplop biner NBG2 dan dikirim ke Ceph S3 lewat HTTPS. *(jeda 1,5 dtk)* Jika dijumlahkan, seluruh overhead tetap dari magic NBG2, nonce, penanda kompresi NBZ1, dan tag GMAC hanya 36 byte saja di luar data hasil kompresi."
+* **Narasi:**
+  > "Keempat bagian kemudian digabung berurutan: 16 byte Salt di depan, diikuti 12 byte IV, bagian tengah Ciphertext, dan 16 byte Tag GMAC di bagian belakang. *(jeda 1,5 detik)* Total tambahan ukuran komponen keamanannya hanya 44 byte."
 
 ---
 
-### Scene 10 — Studi Kasus (Bagian 1): Hitung Kompresi & Blok `GCTR` (4:45 – 5:25 | 40 detik)
-- **Aturan Visual:** Tampilkan langkah 1 dan langkah 2 saja agar huruf besar dan audiens mudah menghitung bersama.
-- **Judul Layar:** `Contoh Hitungan Nyata (1/2): File Router 10.240 Byte`
-- **Hitungan di Layar (Monospace — muncul bertahap):**
+### Scene 10 — Studi Kasus Bagian 1: Hitung Kompresi & Blok `GCTR` (4:45 – 5:25 | 40 detik)
+* **Judul Layar:** `Contoh Hitungan Nyata (1/2): Sampel Konfigurasi Router 2.964 Byte`
+* **Hitungan di Layar:**
   ```text
-  Diketahui:
-    Ukuran File Asli      |raw_bytes|       = 10.240 Byte (10 KiB)
-    Setelah Kompresi      |DEFLATE_L6(raw)| =  2.560 Byte
+  Diketahui (Data Uji Nyata Server):
+    Ukuran Konfigurasi Asli = 2.964 Byte (2,89 KB)
+    Setelah Kompresi zlib   =   439 Byte (0,43 KB)  -> Menyusut 85,19%
 
-  Langkah 1 — Hitung Payload Terkompresi (NBZ1):
-    |M_comp| = 4 + 2.560 = 2.564 Byte
-    Rasio    = (2.564 / 10.240) × 100% = 25,04%
-
-  Langkah 2 — Hitung Jumlah Blok Counter (GCTR):
-    n = ⌈ 2.564 / 16 ⌉ = 161 blok
-      ↳ 2.564 ÷ 16 = 160 sisa 4
-      ↳ 160 blok penuh (16B) + 1 blok akhir (4B), tanpa padding!
+  Hitung Jumlah Blok Counter AES-128 (GCTR):
+    n = ⌈ 439 / 16 ⌉ = 28 blok
+      ↳ 439 ÷ 16 = 27 sisa 7
+      ↳ Terdiri dari 27 blok penuh (16B) + 1 blok sisa (7B)
   ```
-- **Narasi (Voiceover):**
-  > "Sekarang mari kita praktikkan perhitungannya langkah demi langkah. *(jeda 1 dtk)* Misalkan file konfigurasi router berukuran 10.240 byte, lalu setelah dikompresi zlib menjadi 2.560 byte. *(jeda 1,5 dtk)* Langkah pertama, tambahkan 4 byte penanda NBZ1 sehingga payload menjadi 2.564 byte, atau hemat sekitar 75 persen. *(jeda 2 dtk)* Langkah kedua, bagi 2.564 dengan 16 byte per blok, hasilnya 160 sisa 4. Maka dibutuhkan tepat 161 blok GCTR."
+* **Narasi:**
+  > "Mari kita hitung dengan angka nyata dari pengujian server. *(jeda 1 detik)* File konfigurasi router asli berukuran 2.964 byte, setelah dimampatkan dengan zlib menyusut menjadi hanya 439 byte. *(jeda 2 detik)* Jika dibagi 16 byte per blok, 439 dibagi 16 menghasilkan 27 blok penuh dengan sisa 7 byte. Jadi mesin membutuhkan 28 blok GCTR."
 
 ---
 
-### Scene 11 — Studi Kasus (Bagian 2): Hitung Blok `GHASH` & Total S3 (5:25 – 6:05 | 40 detik)
-- **Aturan Visual:** Lanjutkan dari angka `161 blok` di Scene 10; tampilkan langkah 3 dan 4 dengan sorotan warna pada angka akhir `2.596 Byte`.
-- **Judul Layar:** `Contoh Hitungan Nyata (2/2): Blok GHASH & Total Ukuran di S3`
-- **Hitungan di Layar (Monospace — muncul bertahap):**
+### Scene 11 — Studi Kasus Bagian 2: Hitung Blok `GHASH` & Total di Ceph S3 (5:25 – 6:05 | 40 detik)
+* **Judul Layar:** `Contoh Hitungan Nyata (2/2): Blok GHASH & Total Ukuran di Ceph S3`
+* **Hitungan di Layar:**
   ```text
-  Langkah 3 — Hitung Blok Perkalian GHASH:
-    Ukuran tergenapkan = 161 blok × 16 Byte = 2.576 Byte
-    Padding nol sementara u = 2.576 - 2.564 = 12 Byte (96 bit)
-    Total Blok GHASH m = 1 (AAD 16B) + 161 (Ciphertext) + 1 (Length Block)
-                       = 163 blok perkalian GF(2^128)
+  Hitung Blok GHASH (Medan Galois):
+    Blok sisa 7B digenapkan sementara di RAM (pad 9B nol)
+    m = 28 (Ciphertext) + 1 (Length Block 16B) = 29 blok perkalian
 
-  Langkah 4 — Hitung Ukuran Akhir File di Ceph S3:
-    |Envelope_S3| = 4 (NBG2) + 12 (Nonce) + 2.564 (C) + 16 (GMAC Tag)
-                  = 36 + 2.560 = 2.596 Byte
+  Hitung Ukuran Akhir File di Ceph S3:
+    Total S3 = 16 (Salt) + 12 (IV) + 439 (Ciphertext) + 16 (Tag GMAC)
+             = 483 Byte (0,47 KB)
+
+  Penghematan Ruang Akhir = (1 - 483 / 2.964) × 100% = 83,70%
   ```
-- **Narasi (Voiceover):**
-  > "Kita lanjut ke langkah ketiga untuk menghitung blok autentikasi GHASH. *(jeda 1 dtk)* Karena blok terakhir berisi 4 byte, di memori ditambahkan 12 byte nol sementara agar genap 161 blok penuh, ditambah 1 blok AAD di awal dan 1 blok panjang bit di akhir—total menjadi 163 blok perkalian. *(jeda 2 dtk)* Langkah keempat, jumlahkan seluruh komponen: 4 byte header, 12 byte nonce, 2.564 byte ciphertext, dan 16 byte tag GMAC. Ukuran akhir yang tersimpan aman di Ceph S3 adalah 2.596 byte."
+* **Narasi:**
+  > "Di tahap GHASH, 28 blok ciphertext ditambah 1 blok panjang data menghasilkan total 29 blok perkalian. *(jeda 1,5 detik)* Jika seluruh bagian file dijumlahkan, 16 byte Salt, 12 byte IV, 439 byte ciphertext, dan 16 byte Tag GMAC menghasilkan ukuran akhir 483 byte. *(jeda 1,5 detik)* Meski sudah diamankan AES-128-GCM, ruang simpan di S3 tetap hemat 83,70 persen."
 
 ---
 
-### Scene 12 — Alur Restore, Prinsip *Fail-Closed* & Penutup (6:05 – 6:45 | 40 detik)
-- **Aturan Visual:** Layar terbelah 2 kolom: Kiri hijau (*Restore Valid*), Kanan merah (*Simulasi Manipulasi 1 Bit -> Ditolak*).
-- **Judul Layar:** `Verifikasi Restore & Keamanan Fail-Closed`
-- **Teks & Rumus Validasi di Layar (Monospace):**
+### Scene 12 — Alur Pemulihan (*Restore*) & Validasi Dua Lapis (*Fail-Closed*) (6:05 – 6:45 | 40 detik)
+* **Judul Layar:** `Pemulihan Data & Validasi Dua Lapis (Tag GMAC + SHA-256)`
+* **Teks di Layar:**
   ```text
-  4 Syarat Wajib Saat Restore / Download:
-    1. |Data| ≥ 32 Byte dan Data[0:4] == b"NBG2"   (gagal -> DecryptionError)
-    2. T_hitung == T_S3                            (gagal -> IntegrityVerificationError)
-    3. Dekripsi GCTR + Dekompresi b"NBZ1"
-    4. SHA-256(Plaintext) == object_sha256_DB
+  Pemeriksaan Ketat Saat Restore:
+    1. Ukuran file >= 44 Byte
+    2. Hitung K_file = SHA-256(K_master || Salt)[0..15]
+    3. Gerbang 1: Tag GMAC harus cocok (beda 1 bit / kunci salah -> DITOLAK)
+    4. Dekripsi -> Dekompresi zlib -> Gerbang 2: SHA-256 == Catatan Database
   ```
-- **Narasi (Voiceover):**
-  > "Saat administrator memulihkan atau mengunduh konfigurasi, sistem melakukan empat pemeriksaan ketat. *(jeda 1 dtk)* Header harus berawalan NBG2 minimal 32 byte, tag GMAC yang dihitung ulang harus seratus persen cocok, stream NBZ1 harus bisa didekompresi, dan hash SHA-256 harus sama dengan catatan database. *(jeda 1,5 dtk)* Jika ada manipulasi sekecil apa pun—bahkan hanya 1 bit pada ciphertext atau header—verifikasi tag gagal dan proses langsung dihentikan secara fail-closed demi menjaga keamanan jaringan Anda."
+* **Narasi:**
+  > "Saat administrator memulihkan file, sistem melakukan pemeriksaan dua lapis. *(jeda 1 detik)* Gerbang pertama mengecek Tag GMAC: bila Salt, IV, Ciphertext, atau Tag diubah walau hanya satu bit, atau kunci yang dimasukkan salah, proses langsung ditolak tanpa membuka data. *(jeda 1,5 detik)* Jika Tag cocok, data dibuka, dimekarkan, dan nilai SHA-256-nya dicocokkan ulang dengan database sebelum file dikirim ke admin."
 
 ---
 
-## BAGIAN C — Prompt Opsional untuk Membuat Aset Visual Tambahan di Canva Media
+## BAGIAN C — Prompt Opsional untuk Aset Visual Latar Belakang
 
-Jika ingin menghasilkan ilustrasi/diagram terpisah di fitur **Canva Text-to-Image / Magic Media** untuk latar slide:
-- **Background Hero & Intro:**
-  > `Dark futuristic network operations center background, glowing cyan and emerald fiber optic data streams flowing into a secure cryptographic vault shield, minimal dark navy #0A0F18 aesthetic, clean vector tech illustration, no random text`
-- **Ilustrasi Blok Amplop Biner:**
-  > `Clean technical isometric diagram of an encrypted data packet block floating on dark slate background #111A28, segmented glowing bars in cyan, emerald, amber, and purple light, minimalist cybersecurity infographic style, no gibberish text`
+Jika ingin membuat ilustrasi latar di Canva Media:
+* **Background Intro:**
+  > `Clean dark navy #0A0F18 network operations center visual, glowing blue and emerald data flow lines connecting router icons into an encrypted object storage cube, minimalist enterprise cybersecurity style, no random text`
+* **Ilustrasi Blok File S3:**
+  > `Clean flat technical diagram of a binary packet split into 4 horizontal blocks labeled cleanly in isometric dark slate theme #111A28, cyan emerald amber and rose highlights, minimalist modern UI style, no gibberish text`

@@ -75,8 +75,8 @@ async function handleIdleLogout() {
 
   const errorAlert = document.getElementById("login-error");
   if (errorAlert) {
-    errorAlert.textContent = "Sesi Anda telah berakhir karena tidak ada aktivitas selama 10 menit. Silakan login kembali.";
-    errorAlert.className = "rounded-lg p-3 text-xs bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-medium block";
+    errorAlert.textContent = "Your session expired after 10 minutes of inactivity. Please sign in again.";
+    errorAlert.className = "rounded-lg p-3 text-xs bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 font-medium block";
     errorAlert.classList.remove("hidden");
   }
 }

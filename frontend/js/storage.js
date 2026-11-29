@@ -20,9 +20,12 @@ function hideS3Alert() {
   if (alertEl) alertEl.classList.add("hidden");
 }
 
+let lastS3TestTrigger = null;
+
 function openS3TestPopup({ success, title, message, details = {} }) {
   const modal = document.getElementById("s3-test-modal");
   if (!modal) return;
+  lastS3TestTrigger = document.activeElement;
 
   const iconContainer = document.getElementById("s3-test-modal-icon-container");
   const titleEl = document.getElementById("s3-test-modal-title");
@@ -104,11 +107,19 @@ function openS3TestPopup({ success, title, message, details = {} }) {
   }
 
   modal.classList.remove("hidden");
+  const focusBtn = document.getElementById("s3-popup-continue-btn") || document.getElementById("s3-popup-dismiss-btn") || document.getElementById("s3-test-modal-close-x");
+  if (focusBtn) focusBtn.focus();
 }
 
 function closeS3TestPopup() {
   const modal = document.getElementById("s3-test-modal");
-  if (modal) modal.classList.add("hidden");
+  if (modal && !modal.classList.contains("hidden")) {
+    modal.classList.add("hidden");
+    if (lastS3TestTrigger && typeof lastS3TestTrigger.focus === "function") {
+      lastS3TestTrigger.focus();
+    }
+    lastS3TestTrigger = null;
+  }
 }
 
 async function loadActiveRepository() {
@@ -291,7 +302,7 @@ async function loadRepositoriesTable() {
 async function openS3Dialog() {
   const currentUser = window.authModule?.currentUser();
   if (!currentUser || currentUser.role !== "admin") {
-    alert("Access denied: Only Administrator accounts can manage S3 storage repositories.");
+    if (window.inform) window.inform("Access denied: Only Administrator accounts can manage S3 storage repositories.", true);
     return;
   }
 
@@ -648,6 +659,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const testModalCloseX = document.getElementById("s3-test-modal-close-x");
   if (testModalCloseX) testModalCloseX.addEventListener("click", closeS3TestPopup);
+
+  const testModal = document.getElementById("s3-test-modal");
+  if (testModal) {
+    testModal.addEventListener("click", (e) => {
+      if (e.target === testModal) closeS3TestPopup();
+    });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const popup = document.getElementById("s3-test-modal");
+      if (popup && !popup.classList.contains("hidden")) {
+        e.stopImmediatePropagation();
+        closeS3TestPopup();
+      }
+    }
+  }, true);
 
   const nextBtn = document.getElementById("s3-next-btn");
   if (nextBtn) nextBtn.addEventListener("click", handleNextStep);

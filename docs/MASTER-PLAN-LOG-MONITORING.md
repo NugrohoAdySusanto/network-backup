@@ -11,7 +11,7 @@
 ## 1. RINGKASAN EKSEKUTIF & LATAR BELAKANG
 
 ### 1.1 Latar Belakang & Nilai Tambah untuk Tugas Akhir (TA)
-Pada sistem pencadangan konfigurasi jaringan perusahaan (*Enterprise Network Backup*), file konfigurasi memuat aset rahasia tingkat tinggi (*enable secret*, kredensial SNMP, *preshared key* VPN, topologi internal). Perlindungan data tidak hanya bertumpu pada algoritma enkripsi at-rest S3 (AES-256-GCM AEAD), melainkan juga pada **visibilitas penuh terhadap seluruh aktivitas operasional dan upaya serangan siber (*Security Observability & Audit Trail*)**.
+Pada sistem pencadangan konfigurasi jaringan perusahaan (*Enterprise Network Backup*), file konfigurasi memuat aset rahasia tingkat tinggi (*enable secret*, kredensial SNMP, *preshared key* VPN, topologi internal). Perlindungan data tidak hanya bertumpu pada algoritma enkripsi at-rest S3 (**AES-128-GCM AEAD**), melainkan juga pada **visibilitas penuh terhadap seluruh aktivitas operasional dan upaya serangan siber (*Security Observability & Audit Trail*)**.
 
 Penambahan fitur ini memberikan nilai akademis dan praktis yang sangat tinggi untuk naskah skripsi/TA:
 1. **Bab 3 (Metodologi & Desain Sistem):** Memperluas arsitektur sistem dari sekadar otomasi backup menjadi platform dengan sistem *Audit Trail*, *Intrusion Detection Lightweight Engine*, dan *Role-Based Access Control Audit*.
@@ -54,7 +54,7 @@ graph TD
    - Percobaan injeksi kode pada URL query parameter atau JSON body (SQL Injection, XSS, Path Traversal).
    - Akses tidak sah / Pelanggaran RBAC (Pengguna Viewer mencoba akses endpoint Admin &rarr; HTTP 403).
    - Pelanggaran Proteksi CSRF (Token hilang atau token manipulasi).
-   - **Perusakan Integritas Kriptografi S3 (*Cryptographic Tampering*):** Kegagalan autentikasi tag GMAC AEAD (AES-256-GCM, event code `CRYPTO_HMAC_INTEGRITY_TAMPER`) pada saat download snapshot (menandakan berkas di S3 dimanipulasi atau bit-flipping attack).
+   - **Perusakan Integritas Kriptografi S3 (*Cryptographic Tampering*):** Kegagalan autentikasi tag GMAC AEAD (**AES-128-GCM**, event `CRYPTO_HMAC_INTEGRITY_TAMPER` di tabel `system_audit_logs` & `SEC_PAYLOAD_INTEGRITY_FAILED` di security log) pada saat download snapshot (menandakan berkas di S3 dimanipulasi atau serangan *bit-flipping*).
    - Lonjakan request tidak wajar dari satu IP (*Request Flood / DoS Suspected*).
 2. **`AUDIT` (Jejak Audit Administratif):**
    - Pembuatan, pembaruan, dan penonaktifan akun pengguna.

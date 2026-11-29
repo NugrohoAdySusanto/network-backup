@@ -1,7 +1,7 @@
 # CHECKPOINT C21 — v2 Release: At-Rest Configuration Payload Encryption (AES-256-CBC + HMAC-SHA256)
 
 > [!NOTE]
-> **Historical Milestone Record (Superseded by C25):** Desain `AES-256-CBC + HMAC-SHA256` dengan header `Salt + IV + HMAC` dan fallback legacy pada checkpoint C21 ini telah dimodernisasi dan digantikan oleh **Unified AES-256-GCM AEAD** (`NBV1`, `NBM1`, dan Simplified Direct-DEK `NBG2` tanpa legacy CBC payload fallback). Rujuk [CHECKPOINT C25](CHECKPOINT-C25-AES-256-GCM-AEAD-PAYLOAD-ENCRYPTION.md) dan [Spesifikasi Enkripsi Backup S3](../03-design/enkripsi-backup-s3.md) untuk implementasi terkini.
+> **Catatan Sejarah (Digantikan oleh C26):** Desain `AES-256-CBC + HMAC-SHA256` dengan header `Salt + IV + HMAC` pada checkpoint C21 ini adalah catatan sejarah tahap awal dan telah digantikan penuh oleh standar **AES-128-GCM AEAD** (`NBV1`, `NBM1`, dan S3 Payload `Salt 16B + IV 12B + Ciphertext + Tag 16B` dengan kompresi `zlib`). Rujuk [CHECKPOINT C26](CHECKPOINT-C26-STANDARDISASI-AES-128-GCM.md) dan [Spesifikasi Enkripsi Backup S3](../03-design/enkripsi-backup-s3.md) untuk implementasi terkini.
 
 **Execution Date:** 2026-10-08  
 **Status:** COMPLETE (39/39 Automated Unit Tests Passing, All 6 Docker Services Healthy)  

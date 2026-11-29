@@ -175,8 +175,8 @@ def test_sec01_password_rotation_envelope_dek_preserves_old_backups() -> None:
         create_repo_manifest,
         verify_and_read_repo_manifest,
         get_repo_dek,
-        encrypt_payload_aes256,
-        decrypt_payload_aes256,
+        encrypt_payload_aes128,
+        decrypt_payload_aes128,
     )
 
     repo_id = str(uuid.uuid4())
@@ -191,10 +191,10 @@ def test_sec01_password_rotation_envelope_dek_preserves_old_backups() -> None:
 
     # 2. Encrypt payload using repository DEK
     original_config = b"hostname CoreSwitch-DC1\ninterface Vlan10\n ip address 10.0.10.1 255.255.255.0\n"
-    encrypted_payload = encrypt_payload_aes256(original_config, repo_dek)
+    encrypted_payload = encrypt_payload_aes128(original_config, repo_dek)
 
     # 3. Old key restore passes
-    old_key_restore = (decrypt_payload_aes256(encrypted_payload, repo_dek) == original_config)
+    old_key_restore = (decrypt_payload_aes128(encrypted_payload, repo_dek) == original_config)
     assert old_key_restore is True
 
     # 4. Rotate master password: re-wrap the SAME DEK in a new manifest under new_master
@@ -204,7 +204,7 @@ def test_sec01_password_rotation_envelope_dek_preserves_old_backups() -> None:
     assert new_resolved_dek == repo_dek
 
     # 5. Restore with new key succeeds without IntegrityVerificationError!
-    new_key_restore = (decrypt_payload_aes256(encrypted_payload, new_resolved_dek) == original_config)
+    new_key_restore = (decrypt_payload_aes128(encrypted_payload, new_resolved_dek) == original_config)
     assert new_key_restore is True
 
 

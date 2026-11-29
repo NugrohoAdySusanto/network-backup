@@ -5,6 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Network Backup Dashboard</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/favicon.png">
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,699 +28,53 @@
       }
     }
   </script>
-  <style>
-    /* Design System Tokens: Light and Dark Theme Inversion */
-    :root {
-      --bg-page: #f5f7f8;
-      --bg-surface: #ffffff;
-      --bg-soft: #edf2f5;
-      --bg-soft-hover: #e2eaee;
-      --bg-muted: #e4ebef;
-      --ink: #112330;
-      --ink-secondary: #2c4251;
-      --muted: #4b6171; /* High contrast: 5.6:1 WCAG AA compliant */
-      --border-line: #dbe4e8;
-      --border-focus: #0284c7;
-      --accent: #0f3d56;
-      --accent-hover: #0a2b3d;
-      --accent-text: #ffffff;
-      --success: #15803d;
-      --success-hover: #166534;
-      --success-bg: rgba(21, 128, 61, 0.08);
-      --danger: #b91c1c;
-      --danger-hover: #991b1b;
-      --danger-bg: rgba(185, 28, 28, 0.08);
-      --amber: #b45309;
-      --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 6px 16px rgba(15, 23, 42, 0.04);
-      --pop-shadow: 0 12px 28px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(15, 23, 42, 0.06);
-      --backdrop-bg: rgba(15, 23, 42, 0.62);
-      --row-hover: #f1f5f9;
-      --row-hover-solid: #f1f5f9;
-      --tag-bg: #e2ecf1;
-      --tag-ink: #1e3a4b;
-    }
-
-    html.dark,
-    body.dark-mode {
-      --bg-page: #0b1319;
-      --bg-surface: #132029;
-      --bg-soft: #1a2c38;
-      --bg-soft-hover: #223947;
-      --bg-muted: #172630;
-      --ink: #f1f5f9;
-      --ink-secondary: #cbd5e1;
-      --muted: #94a3b8; /* High contrast: 6.2:1 WCAG AA compliant */
-      --border-line: #243846;
-      --border-focus: #38bdf8;
-      --accent: #38bdf8;
-      --accent-hover: #7dd3fc;
-      --accent-text: #081824;
-      --success: #22c55e;
-      --success-hover: #16a34a;
-      --success-bg: rgba(34, 197, 94, 0.12);
-      --danger: #f87171;
-      --danger-hover: #ef4444;
-      --danger-bg: rgba(248, 113, 113, 0.12);
-      --amber: #fbbf24;
-      --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
-      --pop-shadow: 0 16px 36px rgba(0, 0, 0, 0.6), 0 4px 14px rgba(0, 0, 0, 0.4);
-      --backdrop-bg: rgba(5, 10, 15, 0.78);
-      --row-hover: #172733;
-      --row-hover-solid: #172733;
-      --tag-bg: #192b37;
-      --tag-ink: #7dd3fc;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    button, a, input, select, textarea, .surface, .soft, .status-cell-wrapper {
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    body {
-      font-family: 'DM Sans', sans-serif;
-      color: var(--ink);
-      background-color: var(--bg-page);
-      min-height: 100vh;
-      overflow-x: hidden;
-      letter-spacing: -0.01em;
-    }
-
-    .font-mono {
-      font-family: 'Space Mono', monospace;
-    }
-
-    /* Standardized component classes using CSS variables */
-    .surface {
-      background-color: var(--bg-surface);
-      border-color: var(--border-line);
-      color: var(--ink);
-    }
-
-    .bg-surface {
-      background-color: var(--bg-surface) !important;
-    }
-
-    /* Sticky table headers: ensure solid opaque background so scrolled rows never overlap or bleed through */
-    thead.sticky,
-    thead.sticky tr,
-    thead.sticky th {
-      position: sticky;
-      top: 0;
-      background-color: var(--bg-surface) !important;
-      z-index: 20;
-    }
-
-    /* Form Inputs and Selects: Consistent Light/Dark Mode Contrast */
-    input[type="text"],
-    input[type="password"],
-    input[type="url"],
-    input[type="number"],
-    input[type="time"],
-    input[type="datetime-local"],
-    input[type="search"],
-    select,
-    textarea {
-      background-color: var(--bg-surface) !important;
-      color: var(--ink) !important;
-      border: 1px solid var(--border-line) !important;
-    }
-
-    input[type="text"]:focus,
-    input[type="password"]:focus,
-    input[type="url"]:focus,
-    input[type="number"]:focus,
-    input[type="time"]:focus,
-    input[type="datetime-local"]:focus,
-    input[type="search"]:focus,
-    select:focus,
-    textarea:focus {
-      outline: none;
-      border-color: var(--border-focus) !important;
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
-    }
-
-    input::placeholder,
-    textarea::placeholder {
-      color: var(--muted) !important;
-      opacity: 0.8;
-    }
-
-    input:disabled,
-    select:disabled,
-    textarea:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-      background-color: var(--bg-soft) !important;
-    }
-
-    .soft {
-      background-color: var(--bg-soft);
-      color: var(--ink);
-      border-color: var(--border-line);
-    }
-
-    .soft:hover:not(:disabled) {
-      background-color: var(--bg-soft-hover);
-    }
-
-    .muted {
-      color: var(--muted);
-    }
-
-    .line {
-      border-color: var(--border-line);
-    }
-
-    .btn-primary {
-      background-color: var(--accent);
-      color: var(--accent-text);
-      font-weight: 600;
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background-color: var(--accent-hover);
-    }
-
-    .btn-success {
-      background-color: var(--success);
-      color: #ffffff;
-      font-weight: 600;
-    }
-
-    .btn-success:hover:not(:disabled) {
-      background-color: var(--success-hover);
-    }
-
-    .btn-danger {
-      background-color: var(--danger);
-      color: #ffffff;
-      font-weight: 600;
-    }
-
-    .btn-danger:hover:not(:disabled) {
-      background-color: var(--danger-hover);
-    }
-
-    /* Popover Menus */
-    .pop-menu {
-      position: absolute;
-      z-index: 100 !important;
-      top: calc(100% + 4px);
-      min-width: 210px;
-      padding: 6px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-line);
-      border-radius: 12px;
-      box-shadow: var(--pop-shadow);
-      transition: none !important;
-    }
-
-    .pop-menu.pop-menu-up {
-      top: auto !important;
-      bottom: calc(100% + 4px) !important;
-    }
-
-    .pop-menu[hidden] {
-      display: none !important;
-    }
-
-    .pop-menu button {
-      transition: background-color 0.15s ease, color 0.15s ease;
-      color: var(--ink);
-    }
-
-    .pop-menu button:hover {
-      background-color: var(--bg-soft);
-      color: var(--ink);
-    }
-
-    .divider {
-      height: 1px;
-      background: var(--border-line);
-      margin: 6px 3px;
-    }
-
-    /* Keep table rows strictly position: static so child sticky-col cells never break sticky anchoring */
-    tr,
-    tr.menu-active-tr,
-    tr:has([aria-expanded="true"]),
-    tr:has(.pop-menu:not([hidden])) {
-      position: static !important;
-    }
-
-    /* Elevate ONLY the specific cell containing the active popup menu so it stays firmly above all subsequent rows */
-    td.menu-active-td,
-    td:has([aria-expanded="true"]),
-    td:has(.pop-menu:not([hidden])) {
-      position: relative !important;
-      z-index: 50 !important;
-    }
-
-    .backup-wrap.menu-active-wrap,
-    .backup-wrap:has([aria-expanded="true"]),
-    .backup-wrap:has(.pop-menu:not([hidden])) {
-      position: relative !important;
-      z-index: 55 !important;
-    }
-
-    /* Guarantee that row hover NEVER reduces or overrides the active cell z-index */
-    tr:hover td.menu-active-td,
-    tr:hover td:has([aria-expanded="true"]),
-    tr:hover td:has(.pop-menu:not([hidden])) {
-      position: relative !important;
-      z-index: 50 !important;
-    }
-
-    /* Table & Row Styling */
-    .table-scroll {
-      overflow-x: auto;
-      scrollbar-width: thin;
-      scrollbar-color: var(--border-line) transparent;
-      -webkit-overflow-scrolling: touch;
-      overscroll-behavior-x: contain;
-      position: relative;
-      padding-bottom: 75px;
-    }
-
-    table {
-      border-collapse: separate;
-      border-spacing: 0 8px;
-      min-width: 1470px;
-      width: 100%;
-    }
-
-    th {
-      text-align: left;
-      white-space: nowrap;
-      padding: 0 14px 8px;
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-      font-weight: 700;
-      position: relative;
-    }
-
-    td {
-      background-color: var(--bg-surface);
-      border-top: 1px solid var(--border-line);
-      border-bottom: 1px solid var(--border-line);
-      padding: 12px 14px;
-      white-space: nowrap;
-      font-size: 13px;
-      color: var(--ink);
-      position: relative;
-    }
-
-    /* All non-sticky table cells MUST have explicit relative position and lower z-index
-       so that they slide cleanly UNDER the sticky column during horizontal scrolling */
-    th:not(.sticky-col) {
-      position: relative;
-      z-index: 10 !important;
-    }
-
-    td:not(.sticky-col) {
-      position: relative;
-      z-index: 1;
-    }
-
-    tr:hover td {
-      background-color: var(--row-hover);
-    }
-
-    td:first-child {
-      border-left: 1px solid var(--border-line);
-      border-radius: 10px 0 0 10px;
-    }
-
-    td:last-child {
-      border-right: 1px solid var(--border-line);
-      border-radius: 0 10px 10px 0;
-    }
-
-    /* Sticky column for hostname on horizontal scroll (R-03 & Impeccable) */
-    th.sticky-col,
-    td.sticky-col {
-      position: sticky !important;
-      left: 0 !important;
-      background-clip: padding-box;
-    }
-    th.sticky-col {
-      background-color: var(--bg-page) !important;
-      z-index: 40 !important;
-      border-right: 1px solid var(--border-line);
-      box-shadow: 4px 0 10px -2px rgba(0, 0, 0, 0.08);
-    }
-    html.dark th.sticky-col {
-      box-shadow: 6px 0 14px -3px rgba(0, 0, 0, 0.5);
-    }
-    td.sticky-col {
-      z-index: 30 !important;
-      background-color: var(--bg-surface) !important;
-      border-right: 1px solid var(--border-line);
-      box-shadow: 4px 0 10px -2px rgba(0, 0, 0, 0.08);
-    }
-    html.dark td.sticky-col {
-      box-shadow: 6px 0 14px -3px rgba(0, 0, 0, 0.5);
-    }
-
-    /* CRITICAL FIX: Ensure 100% solid opaque background & elevated z-index on hover.
-       Guarantees hostname cell never becomes transparent or overlaps with content underneath */
-    tr:hover > td.sticky-col,
-    tr:hover td.sticky-col,
-    td.sticky-col:hover {
-      background-color: var(--row-hover-solid) !important;
-      z-index: 35 !important;
-    }
-
-    /* Status Badge Indicator (Active / Non-Active) (R-13 & Taste-Skill) */
-    .status-cell-wrapper {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 10px;
-      border-radius: 9999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.02em;
-      line-height: 1;
-      user-select: none;
-      cursor: default;
-    }
-
-    .status-indicator-ring {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .status-indicator-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 9999px;
-    }
-
-    /* Active: Clean High-Contrast Green Badge */
-    .status-cell-wrapper[data-status="active"],
-    .status-cell-wrapper[data-status="on"] {
-      background: var(--success-bg);
-      border: 1px solid rgba(22, 163, 74, 0.3);
-      color: #15803d;
-    }
-    .status-cell-wrapper[data-status="active"] .status-indicator-dot,
-    .status-cell-wrapper[data-status="on"] .status-indicator-dot {
-      background: #16a34a;
-    }
-
-    html.dark .status-cell-wrapper[data-status="active"],
-    html.dark .status-cell-wrapper[data-status="on"] {
-      border-color: rgba(34, 197, 94, 0.35);
-      color: #4ade80;
-    }
-    html.dark .status-cell-wrapper[data-status="active"] .status-indicator-dot,
-    html.dark .status-cell-wrapper[data-status="on"] .status-indicator-dot {
-      background: #22c55e;
-    }
-
-    /* Non-Active: Clean High-Contrast Red Badge */
-    .status-cell-wrapper[data-status="non-active"],
-    .status-cell-wrapper[data-status="off"] {
-      background: var(--danger-bg);
-      border: 1px solid rgba(220, 38, 38, 0.3);
-      color: #b91c1c;
-    }
-    .status-cell-wrapper[data-status="non-active"] .status-indicator-dot,
-    .status-cell-wrapper[data-status="off"] .status-indicator-dot {
-      background: #dc2626;
-    }
-
-    html.dark .status-cell-wrapper[data-status="non-active"],
-    html.dark .status-cell-wrapper[data-status="off"] {
-      border-color: rgba(239, 68, 68, 0.35);
-      color: #f87171;
-    }
-    html.dark .status-cell-wrapper[data-status="non-active"] .status-indicator-dot,
-    html.dark .status-cell-wrapper[data-status="off"] .status-indicator-dot {
-      background: #ef4444;
-    }
-
-    select.worker-select {
-      background-color: var(--bg-soft);
-      color: var(--ink);
-      border: 1px solid var(--border-line);
-      cursor: pointer;
-    }
-
-    select.worker-select option {
-      background-color: var(--bg-surface);
-      color: var(--ink);
-    }
-
-    input[type="datetime-local"],
-    input[type="text"],
-    input[type="password"] {
-      background-color: var(--bg-surface);
-      color: var(--ink);
-      border: 1px solid var(--border-line);
-    }
-
-    input[type="datetime-local"]:focus,
-    input[type="text"]:focus,
-    input[type="password"]:focus,
-    select:focus {
-      outline: 2px solid var(--border-focus);
-      outline-offset: 1px;
-      border-color: var(--border-focus);
-    }
-
-    /* Clean focus-visible for keyboard navigation (R-32) */
-    button:focus-visible,
-    a:focus-visible,
-    input:focus-visible,
-    select:focus-visible,
-    textarea:focus-visible {
-      outline: 2px solid var(--border-focus) !important;
-      outline-offset: 2px !important;
-    }
-
-    /* Standard Hidden Utility (display none with !important) */
-    .hidden {
-      display: none !important;
-    }
-
-    /* Backdrop with Glassmorphism (R-10: Calibrated blur) */
-    .dialog-backdrop {
-      background: var(--backdrop-bg);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-    }
-
-    /* Auth Gate Backdrop (Opaque & Secure against backdrop peeking) */
-    .auth-gate-backdrop {
-      background: radial-gradient(circle at 50% 35%, #ffffff 0%, #f1f5f9 65%, #cbd5e1 100%) !important;
-    }
-    html.dark .auth-gate-backdrop,
-    body.dark-mode .auth-gate-backdrop {
-      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 65%, #020617 100%) !important;
-    }
-
-    /* Schedule indicator color */
-    .schedule-indicator {
-      color: var(--amber);
-      font-size: 11px;
-      font-weight: 500;
-    }
-
-    /* Retention policy switcher tabs */
-    .policy-tab {
-      color: var(--muted);
-    }
-    .policy-tab.active {
-      background-color: var(--accent);
-      color: var(--accent-text);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-    }
-
-    /* Print Styles */
-    @media print {
-      body,
-      body.dark-mode,
-      html.dark {
-        background: white !important;
-        color: #142b39 !important;
-      }
-
-      .no-print,
-      button,
-      select,
-      .status-cell-wrapper,
-      .status-radio,
-      .pop-menu,
-      #notice,
-      #download-dialog,
-      #preferences-dialog,
-      #export-dialog,
-      #s3-management-dialog,
-      #workers-management-dialog {
-        display: none !important;
-      }
-
-      .table-scroll {
-        overflow: visible;
-      }
-
-      table {
-        min-width: 0;
-        width: 100%;
-        border-spacing: 0;
-        font-size: 9px;
-      }
-
-      th,
-      td {
-        padding: 6px 4px !important;
-        font-size: 9px !important;
-        white-space: normal;
-        border-bottom: 1px solid #ccc !important;
-        background: white !important;
-        color: #142b39 !important;
-      }
-
-      .print-value {
-        display: inline !important;
-      }
-    }
-
-    /* ========================================================================= */
-    /* RESPONSIVE MEDIA QUERIES (Mobile / HP, Tablet, Desktop)                   */
-    /* ========================================================================= */
-    @media (max-width: 639px) {
-      .dialog-backdrop,
-      .auth-gate-backdrop {
-        padding: 0.75rem !important;
-      }
-
-      table {
-        border-spacing: 0 6px;
-      }
-
-      th,
-      td {
-        padding: 8px 10px;
-        font-size: 12px;
-      }
-
-      th.sticky-col,
-      td.sticky-col {
-        min-width: 170px !important;
-        max-width: 190px !important;
-        padding-left: 10px !important;
-        padding-right: 12px !important;
-      }
-
-      .status-cell-wrapper {
-        padding: 2px 7px;
-        font-size: 10px;
-      }
-
-      .pop-menu {
-        max-width: calc(100vw - 32px);
-      }
-    }
-
-    @media (min-width: 640px) and (max-width: 1023px) {
-      th.sticky-col,
-      td.sticky-col {
-        min-width: 220px !important;
-      }
-    }
-
-    @media (min-width: 1024px) {
-      th.sticky-col,
-      td.sticky-col {
-        min-width: 260px !important;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="css/app.css?v=1">
 </head>
 
 <body class="w-full min-h-screen relative">
+  <a href="#device-list-heading" class="skip-link">Skip to device list</a>
 
   <!-- ========================================================================= -->
-  <!-- LOGIN POPUP MODAL (Blurred backdrop, username & password, enter to home) -->
+  <!-- LOGIN MODAL                                                               -->
   <!-- ========================================================================= -->
   <div id="login-modal"
-    class="auth-gate-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4 transition-all duration-300">
-    <div
-      class="surface border rounded-2xl w-full max-w-md p-7 sm:p-8 shadow-2xl relative transform transition-all duration-300">
+    class="auth-gate-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4"
+    role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+    <div class="surface border rounded-xl w-full max-w-md p-6 sm:p-7 relative">
 
-      <!-- Top Brand Icon & Title -->
-      <div class="flex items-center gap-3.5 mb-6">
-        <div class="w-12 h-12 rounded-xl flex items-center justify-center soft border">
-          <svg class="w-6 h-6 text-sky-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <rect x="3" y="4" width="18" height="6" rx="2"></rect>
-            <rect x="3" y="14" width="18" height="6" rx="2"></rect>
-            <line x1="7" y1="7" x2="7.01" y2="7" stroke-width="2.5" stroke-linecap="round"></line>
-            <line x1="10" y1="7" x2="10.01" y2="7" stroke-width="2.5" stroke-linecap="round"></line>
-            <line x1="7" y1="17" x2="7.01" y2="17" stroke-width="2.5" stroke-linecap="round"></line>
-            <line x1="10" y1="17" x2="10.01" y2="17" stroke-width="2.5" stroke-linecap="round"></line>
-          </svg>
-        </div>
-        <div>
-          <span class="font-mono text-xs uppercase tracking-widest muted">AUTHENTICATION</span>
-          <h2 class="text-xl font-bold leading-tight">Network Backup Portal</h2>
-        </div>
+      <div class="mb-5">
+        <h2 id="login-modal-title" class="text-xl font-bold leading-tight">Sign in to Network Backup</h2>
+        <p class="text-sm muted mt-1 leading-relaxed">
+          Enter your credentials to view device status and backup schedules.
+        </p>
       </div>
-
-      <p class="text-sm muted mb-5 leading-relaxed">
-        Please enter your username and password to access the device monitoring and backup dashboard.
-      </p>
 
       <!-- Login Form -->
       <form id="login-form" class="space-y-4">
-        <!-- Error Alert -->
-        <div id="login-error"
-          class="hidden rounded-lg p-3 text-xs bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 font-medium">
+        <div id="login-error" role="alert"
+          class="hidden rounded-lg p-3 text-xs bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-400 font-medium">
           Invalid username or password.
         </div>
 
         <div>
-          <label for="login-username" class="block text-xs font-semibold uppercase tracking-wider muted mb-1.5">
+          <label for="login-username" class="block text-xs font-semibold muted mb-1.5">
             Username
           </label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none muted">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-            </span>
-            <input id="login-username" type="text" required placeholder="Enter username"
-              class="w-full pl-9 pr-3.5 py-2.5 rounded-xl text-sm" autocomplete="username">
-          </div>
+          <input id="login-username" type="text" required placeholder="Enter username"
+            class="w-full px-3.5 py-2.5 rounded-lg text-sm" autocomplete="username">
         </div>
 
         <div>
-          <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider muted mb-1.5">
+          <label for="login-password" class="block text-xs font-semibold muted mb-1.5">
             Password
           </label>
           <div class="relative">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none muted">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </span>
-            <input id="login-password" type="password" required placeholder="••••••••"
-              class="w-full pl-9 pr-10 py-2.5 rounded-xl text-sm" autocomplete="current-password">
+            <input id="login-password" type="password" required placeholder="Enter password"
+              class="w-full pl-3.5 pr-11 py-2.5 rounded-lg text-sm" autocomplete="current-password">
             <button type="button" id="toggle-password-btn"
-              class="absolute inset-y-0 right-0 flex items-center pr-3 muted hover:text-sky-500 focus:outline-none"
-              title="Toggle password visibility" onclick="togglePasswordVisibility()">
-              <svg id="eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="absolute inset-y-0 right-0 flex items-center px-3 muted hover:text-sky-600 dark:hover:text-sky-400"
+              aria-label="Toggle password visibility" title="Toggle password visibility" onclick="togglePasswordVisibility()">
+              <svg id="eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -733,29 +89,25 @@
             <input type="checkbox" id="remember-me" checked class="rounded border-line status-radio">
             <span>Remember this session</span>
           </label>
-          <button type="button" onclick="openForgotPasswordModal()" class="text-sky-500 hover:text-sky-400 font-medium hover:underline focus:outline-none">
+          <button type="button" onclick="openForgotPasswordModal()" class="text-sky-700 dark:text-sky-400 font-medium hover:underline">
             Forgot password?
           </button>
         </div>
 
-        <div class="pt-2">
+        <div class="pt-1">
           <button type="submit" id="login-submit-btn"
-            class="btn-primary w-full py-3 px-4 rounded-xl flex items-center justify-center gap-2 text-sm font-bold shadow-lg transition-transform active:scale-[0.99]">
-            <span>Sign In to Dashboard</span>
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-            </svg>
+            class="btn-primary w-full py-2.5 px-4 rounded-lg text-sm font-semibold">
+            Sign in
           </button>
         </div>
       </form>
 
-      <!-- Theme toggle inside modal for quick accessibility -->
       <div class="mt-5 pt-4 border-t line flex items-center justify-between text-xs muted">
-        <span>Display Theme</span>
+        <span>Theme</span>
         <button type="button" onclick="toggleTheme()"
-          class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg soft border font-medium">
-          <span class="theme-icon">◐</span>
-          <span class="theme-label-short">Toggle Theme</span>
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg soft border font-medium">
+          <span class="theme-icon" aria-hidden="true">◐</span>
+          <span class="theme-label-short">Dark mode</span>
         </button>
       </div>
 
@@ -766,55 +118,36 @@
   <!-- FORGOT PASSWORD MODAL -->
   <!-- ========================================================================= -->
   <div id="forgot-password-modal"
-    class="auth-gate-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4 transition-all duration-300">
-    <div class="surface border rounded-2xl w-full max-w-md p-7 sm:p-8 shadow-2xl relative transform transition-all duration-300">
-      
-      <div class="flex items-center gap-3.5 mb-6">
-        <div class="w-12 h-12 rounded-xl flex items-center justify-center soft border text-sky-500">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-          </svg>
-        </div>
-        <div>
-          <span class="font-mono text-xs uppercase tracking-widest muted">ACCOUNT RECOVERY</span>
-          <h2 class="text-xl font-bold leading-tight">Forgot Password</h2>
-        </div>
+    class="auth-gate-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4"
+    role="dialog" aria-modal="true" aria-labelledby="forgot-modal-title">
+    <div class="surface border rounded-xl w-full max-w-md p-6 sm:p-7 relative">
+
+      <div class="mb-5">
+        <h2 id="forgot-modal-title" class="text-xl font-bold leading-tight">Forgot password</h2>
+        <p class="text-sm muted mt-1 leading-relaxed">
+          Enter your registered email address to receive a password reset link.
+        </p>
       </div>
 
-      <p class="text-sm muted mb-5 leading-relaxed">
-        Enter your registered email address. A password recovery link will be sent to your email.
-      </p>
-
       <form id="forgot-password-form" class="space-y-4" onsubmit="handleForgotPasswordSubmit(event)">
-        <!-- Alert Box -->
-        <div id="forgot-alert" class="hidden rounded-lg p-3 text-xs font-medium"></div>
+        <div id="forgot-alert" role="alert" class="hidden rounded-lg p-3 text-xs font-medium"></div>
 
         <div>
-          <label for="forgot-email" class="block text-xs font-semibold uppercase tracking-wider muted mb-1.5">
+          <label for="forgot-email" class="block text-xs font-semibold muted mb-1.5">
             Registered Email Address
           </label>
-          <div class="relative">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none muted">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
-              </svg>
-            </span>
-            <input id="forgot-email" type="email" required placeholder="e.g. user@makuku.co.id"
-              class="w-full pl-9 pr-3.5 py-2.5 rounded-xl text-sm" autocomplete="email">
-          </div>
+          <input id="forgot-email" type="email" required placeholder="e.g. user@makuku.co.id"
+            class="w-full px-3.5 py-2.5 rounded-lg text-sm" autocomplete="email">
         </div>
 
-        <div class="pt-2 flex flex-col gap-2">
+        <div class="pt-1 flex flex-col gap-2">
           <button type="submit" id="forgot-submit-btn"
-            class="btn-primary w-full py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm font-bold shadow-lg transition-transform active:scale-[0.99]">
-            <span>Send Reset Link</span>
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-            </svg>
+            class="btn-primary w-full py-2.5 px-4 rounded-lg text-sm font-semibold">
+            Send Reset Link
           </button>
           <button type="button" onclick="closeForgotPasswordModal()"
-            class="w-full py-2 text-xs font-semibold muted hover:text-inherit transition-colors text-center">
-            ← Back to Login
+            class="w-full py-2 text-xs font-semibold muted hover:text-inherit text-center">
+            Back to Sign in
           </button>
         </div>
       </form>
@@ -825,59 +158,45 @@
   <!-- RESET PASSWORD MODAL -->
   <!-- ========================================================================= -->
   <div id="reset-password-modal"
-    class="auth-gate-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4 transition-all duration-300">
-    <div class="surface border rounded-2xl w-full max-w-md p-7 sm:p-8 shadow-2xl relative transform transition-all duration-300">
-      
-      <div class="flex items-center gap-3.5 mb-6">
-        <div class="w-12 h-12 rounded-xl flex items-center justify-center soft border text-emerald-500">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-          </svg>
-        </div>
-        <div>
-          <span class="font-mono text-xs uppercase tracking-widest text-emerald-500">PASSWORD RECOVERY</span>
-          <h2 class="text-xl font-bold leading-tight">Set New Password</h2>
-        </div>
-      </div>
+    class="auth-gate-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4"
+    role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="surface border rounded-xl w-full max-w-md p-6 sm:p-7 relative">
 
-      <p class="text-sm muted mb-5 leading-relaxed">
-        Enter a new password for your account (minimum 8 characters).
-      </p>
+      <div class="mb-5">
+        <h2 id="reset-modal-title" class="text-xl font-bold leading-tight">Set new password</h2>
+        <p class="text-sm muted mt-1 leading-relaxed">
+          Enter a new password for your account (minimum 8 characters).
+        </p>
+      </div>
 
       <form id="reset-password-form" class="space-y-4" onsubmit="handleResetPasswordSubmit(event)">
         <input type="hidden" id="reset-token-input">
-
-        <!-- Alert Box -->
-        <div id="reset-alert" class="hidden rounded-lg p-3 text-xs font-medium"></div>
+        <div id="reset-alert" role="alert" class="hidden rounded-lg p-3 text-xs font-medium"></div>
 
         <div>
-          <label for="reset-new-password" class="block text-xs font-semibold uppercase tracking-wider muted mb-1.5">
+          <label for="reset-new-password" class="block text-xs font-semibold muted mb-1.5">
             New Password
           </label>
-          <div class="relative">
-            <input id="reset-new-password" type="password" required minlength="8" placeholder="Minimum 8 characters"
-              class="w-full px-3.5 py-2.5 rounded-xl text-sm" autocomplete="new-password">
-          </div>
+          <input id="reset-new-password" type="password" required minlength="8" placeholder="Minimum 8 characters"
+            class="w-full px-3.5 py-2.5 rounded-lg text-sm" autocomplete="new-password">
         </div>
 
         <div>
-          <label for="reset-confirm-password" class="block text-xs font-semibold uppercase tracking-wider muted mb-1.5">
+          <label for="reset-confirm-password" class="block text-xs font-semibold muted mb-1.5">
             Confirm New Password
           </label>
-          <div class="relative">
-            <input id="reset-confirm-password" type="password" required minlength="8" placeholder="Repeat new password"
-              class="w-full px-3.5 py-2.5 rounded-xl text-sm" autocomplete="new-password">
-          </div>
+          <input id="reset-confirm-password" type="password" required minlength="8" placeholder="Repeat new password"
+            class="w-full px-3.5 py-2.5 rounded-lg text-sm" autocomplete="new-password">
         </div>
 
-        <div class="pt-2 flex flex-col gap-2">
+        <div class="pt-1 flex flex-col gap-2">
           <button type="submit" id="reset-submit-btn"
-            class="btn-primary w-full py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 text-sm font-bold shadow-lg transition-transform active:scale-[0.99]">
-            <span>Save New Password</span>
+            class="btn-primary w-full py-2.5 px-4 rounded-lg text-sm font-semibold">
+            Save New Password
           </button>
           <button type="button" onclick="closeResetPasswordModal()"
-            class="w-full py-2 text-xs font-semibold muted hover:text-inherit transition-colors text-center">
-            Cancel & Return to Login
+            class="w-full py-2 text-xs font-semibold muted hover:text-inherit text-center">
+            Cancel and Return to Sign in
           </button>
         </div>
       </form>
@@ -887,22 +206,18 @@
   <!-- ========================================================================= -->
   <!-- IDLE / INACTIVITY TIMEOUT WARNING MODAL -->
   <!-- ========================================================================= -->
-  <div id="idle-warning-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn" role="dialog" aria-modal="true">
-    <div class="card p-6 rounded-2xl max-w-sm w-full shadow-2xl border line text-center space-y-4">
-      <div class="w-12 h-12 mx-auto rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center">
-        <svg class="w-6 h-6 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      </div>
+  <div id="idle-warning-modal" class="dialog-backdrop hidden fixed inset-0 z-[100] items-center justify-center p-4"
+    role="dialog" aria-modal="true" aria-labelledby="idle-modal-title">
+    <div class="surface p-6 rounded-xl max-w-sm w-full border line space-y-4">
       <div>
-        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">Sesi Akan Segera Berakhir</h3>
+        <h3 id="idle-modal-title" class="text-base font-bold">Session expiring soon</h3>
         <p class="text-xs muted mt-1.5 leading-relaxed">
-          Tidak ada aktivitas pada website. Sesi Anda akan otomatis ditutup dalam <span id="idle-countdown-seconds" class="font-bold text-amber-500">60</span> detik demi keamanan.
+          No activity detected. Your session will end automatically in <span id="idle-countdown-seconds" class="font-bold font-mono text-amber-700 dark:text-amber-400">60</span> seconds.
         </p>
       </div>
-      <div class="pt-2">
-        <button id="idle-continue-btn" type="button" class="btn btn-primary w-full py-2.5 text-xs font-semibold rounded-xl">
-          Lanjutkan Sesi
+      <div class="pt-1 flex justify-end">
+        <button id="idle-continue-btn" type="button" class="btn-primary w-full py-2.5 text-xs font-semibold rounded-lg">
+          Continue Session
         </button>
       </div>
     </div>
@@ -911,66 +226,64 @@
   <!-- ========================================================================= -->
   <!-- MAIN DASHBOARD CONTENT -->
   <!-- ========================================================================= -->
-  <div id="main-dashboard-app" class="hidden w-full max-w-[1500px] mx-auto px-3.5 sm:px-6 lg:px-10 py-5 sm:py-8 lg:py-9">
+  <div id="main-dashboard-app" class="hidden w-full max-w-[1500px] mx-auto px-3.5 sm:px-6 lg:px-10 py-4 sm:py-6">
 
     <!-- Top Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-6 border-b line">
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b line">
       <div>
-        <p class="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-sky-600 dark:text-sky-400 mb-0.5 sm:mb-1">Infrastructure Control</p>
-        <h1 class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight">Network Backup</h1>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Network Backup</h1>
       </div>
 
-      <div class="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
+      <div class="flex items-center justify-between sm:justify-end gap-2 sm:gap-2.5 w-full sm:w-auto">
         <!-- Admin / Account Dropdown -->
         <div class="relative no-print" id="admin-wrap">
           <button id="admin-btn" type="button"
-            class="surface border rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-2 hover:border-sky-500 transition-colors shadow-sm"
+            class="surface border rounded-lg px-3 sm:px-3.5 py-2 font-semibold text-xs sm:text-sm flex items-center gap-2 hover:border-sky-500"
             aria-expanded="false" aria-controls="admin-menu">
-            <span id="header-user-role-icon" class="w-2 h-2 rounded-full bg-emerald-500"></span>
             <span id="header-user-label">Admin</span>
-            <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
 
           <div id="admin-menu" class="pop-menu right-0" hidden>
             <button id="preferences-btn" type="button"
-              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2 hover:bg-soft transition-colors">
-              <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2">
+              <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
-              <span>Manage account preferences</span>
+              <span>Manage account</span>
             </button>
             <button id="s3-management-btn" type="button"
-              class="admin-only-feature w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2 hover:bg-soft transition-colors">
-              <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="admin-only-feature w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2">
+              <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
               </svg>
               <span>S3 Storage Management</span>
             </button>
             <button id="workers-management-btn" type="button"
-              class="admin-only-feature w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2 hover:bg-soft transition-colors">
-              <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="admin-only-feature w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2">
+              <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
               </svg>
               <span>Backup Worker Management</span>
             </button>
             <a id="crypto-visualizer-menu-btn" href="/crypto-animation.html" target="_blank"
-              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2 hover:bg-soft transition-colors text-purple-600 dark:text-purple-400">
-              <svg class="w-4 h-4 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2">
+              <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
               <span>Encryption &amp; Compression Visualizer</span>
             </a>
             <button id="logs-monitoring-btn" type="button" onclick="openAuditLogsModal()"
-              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2 hover:bg-soft transition-colors text-amber-600 dark:text-amber-400">
-              <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2">
+              <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
@@ -978,8 +291,8 @@
             </button>
             <div class="divider"></div>
             <button id="logout-btn" type="button"
-              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium text-red-600 dark:text-red-400 flex items-center gap-2 hover:bg-red-500/10">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium text-red-700 dark:text-red-400 flex items-center gap-2 hover:bg-red-500/10">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
               </svg>
@@ -990,24 +303,24 @@
 
         <!-- Dark/Light Mode Inversion Button -->
         <button id="theme-btn" type="button"
-          class="no-print surface border rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 font-semibold text-xs sm:text-sm flex items-center gap-2 hover:border-sky-500 transition-colors shadow-sm"
+          class="no-print surface border rounded-lg px-3 sm:px-3.5 py-2 font-semibold text-xs sm:text-sm flex items-center gap-2 hover:border-sky-500"
           aria-pressed="false">
-          <span id="theme-btn-icon" class="text-base">◐</span>
+          <span id="theme-btn-icon" class="text-base" aria-hidden="true">◐</span>
           <span id="theme-btn-text">Dark mode</span>
         </button>
       </div>
     </header>
 
     <!-- Dedicated KPI Metrics Strip -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4 pt-4 sm:pt-6 pb-2" aria-label="Infrastructure Summary">
-      <!-- Summary Card 1: Total Devices -->
-      <div class="surface border rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="muted text-xs font-semibold uppercase tracking-wider">Total Devices</span>
-          <span class="font-mono text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full border border-[#d40000]/30 bg-[#d40000]/10 text-[#d40000] dark:text-red-400">Zabbix</span>
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pt-4 pb-2" aria-label="Infrastructure Summary">
+      <!-- Summary Card 1: Monitored Devices -->
+      <div class="surface border rounded-xl p-3.5 sm:p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="muted text-xs font-semibold">Monitored Devices</span>
+          <span class="font-mono text-[11px] muted">Zabbix</span>
         </div>
-        <div class="mt-2.5 sm:mt-3 flex items-center justify-between">
-          <strong id="device-count" class="text-xl sm:text-2xl font-bold tracking-tight">0 devices</strong>
+        <div class="mt-2.5 flex items-center justify-between gap-2">
+          <strong id="device-count" class="text-xl sm:text-2xl font-bold tracking-tight tabular-nums">0 devices</strong>
           <div id="zabbix-sync-status" class="status-cell-wrapper" data-status="active" title="Zabbix Sync: Active">
             <span class="status-indicator-ring">
               <span class="status-indicator-dot"></span>
@@ -1018,26 +331,26 @@
       </div>
 
       <!-- Summary Card 2: Backup Success Today -->
-      <div class="surface border rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="muted text-xs font-semibold uppercase tracking-wider">Backup Success Today</span>
-          <span class="font-mono text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full border line bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">24h Schedule</span>
+      <div class="surface border rounded-xl p-3.5 sm:p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between gap-2">
+          <span class="muted text-xs font-semibold">Backup Success (24h)</span>
+          <span class="font-mono text-[11px] muted">Scheduled today</span>
         </div>
-        <div class="mt-2.5 sm:mt-3 flex items-baseline justify-between">
-          <strong id="backup-success-rate" class="text-xl sm:text-2xl font-bold text-sky-600 dark:text-sky-400">0%</strong>
-          <span id="backup-success-sub" class="text-xs font-mono muted">0 / 0</span>
+        <div class="mt-2.5 flex items-baseline justify-between gap-2">
+          <strong id="backup-success-rate" class="text-xl sm:text-2xl font-bold tabular-nums text-sky-700 dark:text-sky-400">0%</strong>
+          <span id="backup-success-sub" class="text-xs font-mono muted tabular-nums">0 / 0</span>
         </div>
       </div>
 
-      <!-- Summary Card 3: Ceph Health -->
-      <div id="ceph-health-card" class="surface border rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between cursor-help transition-colors hover:border-sky-500 sm:col-span-2 lg:col-span-1" title="Ceph Cluster Health">
-        <div class="flex items-center justify-between">
-          <span class="muted text-xs font-semibold uppercase tracking-wider">Storage Cluster</span>
-          <span class="font-mono text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full border line bg-purple-500/10 text-purple-600 dark:text-purple-400">Ceph S3</span>
+      <!-- Summary Card 3: Ceph Storage Cluster -->
+      <div id="ceph-health-card" class="surface border rounded-xl p-3.5 sm:p-4 flex flex-col justify-between cursor-help hover:border-sky-500 sm:col-span-2 lg:col-span-1" title="Ceph Cluster Health">
+        <div class="flex items-center justify-between gap-2">
+          <span class="muted text-xs font-semibold">Storage Cluster</span>
+          <span class="font-mono text-[11px] muted">Ceph S3</span>
         </div>
-        <div class="mt-2.5 sm:mt-3 flex items-center justify-between">
+        <div class="mt-2.5 flex items-center justify-between gap-2">
           <strong id="ceph-health-status" class="text-xl sm:text-2xl font-bold flex items-center gap-2">
-            <span id="ceph-health-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            <span id="ceph-health-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" aria-hidden="true"></span>
             <span id="ceph-health-label">Checking...</span>
           </strong>
           <span class="text-xs font-mono muted">Object Store</span>
@@ -1046,50 +359,47 @@
     </section>
 
     <!-- Main Section: Device List -->
-    <main class="pt-6 sm:pt-8">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4 sm:mb-5">
+    <main class="pt-5 sm:pt-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
         <div>
-          <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Device list</h2>
-          <p class="muted text-xs sm:text-sm mt-0.5 sm:mt-1">Monitor network infrastructure devices and automated configuration backups.</p>
+          <h2 id="device-list-heading" class="text-lg sm:text-xl font-bold tracking-tight">Device list</h2>
+          <p class="muted text-xs sm:text-sm mt-0.5">Monitored network devices and configuration backup schedules.</p>
         </div>
-        <div class="flex items-center gap-2 sm:gap-2.5 self-start sm:self-auto max-sm:w-full max-sm:justify-between">
+        <div class="flex items-center gap-2 self-start sm:self-auto max-sm:w-full max-sm:justify-between">
           <!-- Expandable Search for Tablet & Mobile / Full Search for Desktop -->
           <div class="relative flex items-center">
-            <!-- Expand Button (Mobile/Tablet only: < lg) -->
             <button id="device-search-toggle-btn" type="button"
-              class="lg:hidden no-print surface border line rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:border-sky-500 shadow-sm transition-all"
+              class="lg:hidden no-print surface border line rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:border-sky-500"
               title="Search devices" aria-label="Open search" aria-expanded="false">
-              <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <span class="hidden sm:inline">Search</span>
-              <span id="device-search-active-dot" class="hidden w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span>
+              <span id="device-search-active-dot" class="hidden w-2 h-2 rounded-full bg-sky-500"></span>
             </button>
 
-            <!-- Search Input Container (Always visible on Desktop lg+, Expandable on Mobile/Tablet) -->
-            <div id="device-search-container" class="hidden lg:flex items-center relative transition-all duration-200">
+            <div id="device-search-container" class="hidden lg:flex items-center relative">
               <div class="relative w-full">
-                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-muted">
-                  <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none muted">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
                 </span>
                 <input id="device-search-input" type="search"
-                  class="w-44 sm:w-56 md:w-64 lg:w-64 xl:w-72 pl-9 pr-8 py-1.5 sm:py-2 text-xs sm:text-sm surface border line rounded-xl focus:outline-none focus:border-sky-500 shadow-sm transition-all"
+                  class="w-44 sm:w-56 md:w-64 lg:w-64 xl:w-72 pl-9 pr-8 py-2 text-xs sm:text-sm surface border line rounded-lg"
                   placeholder="Search hostname, IP, model..."
                   aria-label="Search network devices"
                   autocomplete="off">
                 <button id="device-search-clear-btn" type="button"
-                  class="hidden absolute inset-y-0 right-0 flex items-center pr-2.5 text-muted hover:text-ink text-xs transition-colors"
+                  class="hidden absolute inset-y-0 right-0 flex items-center pr-2.5 muted hover:text-inherit text-xs"
                   title="Clear search" aria-label="Clear search query">
                   ✕
                 </button>
               </div>
-              <!-- Close button for Mobile/Tablet (< lg) -->
               <button id="device-search-close-btn" type="button"
-                class="lg:hidden ml-1.5 p-1.5 sm:p-2 rounded-xl surface border line text-muted hover:text-ink hover:border-sky-500 shadow-sm transition-colors flex items-center justify-center flex-shrink-0"
+                class="lg:hidden ml-1.5 p-2 rounded-lg surface border line muted hover:text-inherit hover:border-sky-500 flex items-center justify-center flex-shrink-0"
                 title="Close search" aria-label="Close search">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
@@ -1097,9 +407,9 @@
           </div>
 
           <button id="export-btn" type="button"
-            class="no-print surface border line rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 sm:gap-2 hover:border-sky-500 shadow-sm transition-colors flex-shrink-0"
-            title="Export backup audit records to Excel (.xlsx) or PDF document">
-            <svg class="w-4 h-4 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            class="no-print surface border line rounded-lg px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:border-sky-500 flex-shrink-0"
+            title="Export backup audit records to Excel (.xlsx) or PDF">
+            <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
@@ -1134,15 +444,15 @@
 
       <!-- Live Notice bar for feedback -->
       <div class="mt-4 min-h-6 flex items-center gap-2">
-        <div id="notice-dot" class="w-2 h-2 rounded-full bg-sky-500 hidden"></div>
-        <p id="notice" class="text-sm muted" role="status" aria-live="polite">Ready. Device status is automatically synchronized with Zabbix monitoring.</p>
+        <div id="notice-dot" class="w-2 h-2 rounded-full bg-sky-500 hidden" aria-hidden="true"></div>
+        <p id="notice" class="text-xs sm:text-sm muted" role="status" aria-live="polite">Ready. Device status is synchronized with Zabbix monitoring.</p>
       </div>
     </main>
 
     <!-- Footer -->
-    <footer class="border-t line mt-12 pt-6 flex flex-wrap justify-between items-center gap-2 text-xs muted">
-      <span>Network Backup Dashboard</span>
-      <span>Connected to Zabbix Monitoring &bull; Automated Configuration Backups</span>
+    <footer class="border-t line mt-10 pt-5 flex flex-wrap justify-between items-center gap-2 text-xs muted">
+      <span>Network Backup</span>
+      <span>Zabbix Monitoring &amp; S3 Configuration Backups</span>
     </footer>
   </div>
 
@@ -1157,29 +467,21 @@
 
       <!-- Header with Device Info & Close Button -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
-        <div class="flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-xl flex items-center justify-center soft border line text-sky-500 flex-shrink-0">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="history-modal-title" class="text-xl font-bold leading-tight">Backup History &amp; Logs</h2>
+            <span id="history-hostname-badge"
+              class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md border line soft">
+              -
+            </span>
+            <span id="history-policy-badge"
+              class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md border line soft">
+              Standard 31 Days
+            </span>
           </div>
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 id="history-modal-title" class="text-xl font-bold leading-tight">Backup History &amp; Logs</h2>
-              <span id="history-hostname-badge"
-                class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border line bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                -
-              </span>
-              <span id="history-policy-badge"
-                class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border line bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                Standard 31 Days
-              </span>
-            </div>
-            <p id="history-modal-subtitle" class="muted text-xs mt-1 font-medium">
-              Loading backup execution audit logs...
-            </p>
-          </div>
+          <p id="history-modal-subtitle" class="muted text-xs mt-1">
+            Loading backup execution audit logs...
+          </p>
         </div>
 
         <button id="history-close-x" type="button"
@@ -1257,7 +559,7 @@
       <!-- Execution Log Table -->
       <div class="overflow-x-auto overflow-y-auto flex-1 border line rounded-xl surface max-h-[460px]">
         <table class="w-full text-left text-xs" style="min-width: 820px; border-spacing: 0;">
-          <thead class="soft border-b line sticky top-0 backdrop-blur-sm z-10">
+          <thead class="soft border-b line sticky top-0 z-10">
             <tr>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">EXECUTION TIME (WIB)</th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">TRIGGER</th>
@@ -1279,7 +581,7 @@
       <!-- Footer -->
       <div class="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t line text-xs mt-2">
         <span class="muted text-[11px]">
-          Showing all historical backup jobs across scheduled all cycles and retention marks.
+          Showing historical backup jobs across scheduled cycles and retention marks.
         </span>
         <div class="flex items-center gap-2">
           <button id="history-close-btn" type="button"
@@ -1303,25 +605,17 @@
 
       <!-- Header with Device Info & Close Button -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
-        <div class="flex items-center gap-3.5">
-          <div class="w-12 h-12 rounded-xl flex items-center justify-center soft border line text-sky-500 flex-shrink-0">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
-            </svg>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 id="download-title" class="text-xl font-bold leading-tight">Backup Archives</h2>
+            <span id="download-policy-badge"
+              class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md border line soft">
+              31 Days Retention
+            </span>
           </div>
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 id="download-title" class="text-xl font-bold leading-tight">Backup Archives</h2>
-              <span id="download-policy-badge"
-                class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border line bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                31 Days Retention
-              </span>
-            </div>
-            <p id="download-subtitle" class="muted text-xs mt-1 font-medium">
-              Loading device backup archives...
-            </p>
-          </div>
+          <p id="download-subtitle" class="muted text-xs mt-1">
+            Loading device backup archives...
+          </p>
         </div>
 
         <button id="download-close-x" type="button"
@@ -1513,18 +807,18 @@
           <label class="flex items-center gap-2.5 mt-2 cursor-pointer text-sm">
             <input id="retention-smart" name="retention" type="radio" value="smart_7_4_12_3" class="status-radio">
             <span class="font-medium">Smart Retention (GFS Tiered)</span>
-            <span class="relative group inline-flex ml-1">
-              <button type="button"
-                class="muted soft rounded-full w-4 h-4 text-[10px] font-bold border line flex items-center justify-center"
-                aria-label="Retention Policy information">?</button>
-              <span
-                class="absolute left-6 top-[-10px] z-20 hidden group-hover:block w-64 surface border line rounded-xl p-3 shadow-xl text-xs leading-relaxed"
+            <span class="relative inline-flex ml-1">
+              <button id="smart-retention-info-btn" type="button"
+                class="muted soft rounded-full w-5 h-5 text-[11px] font-bold border line flex items-center justify-center"
+                aria-label="Smart Retention details" aria-expanded="false" aria-controls="smart-retention-tooltip">?</button>
+              <span id="smart-retention-tooltip"
+                class="absolute left-6 top-[-10px] z-20 hidden w-64 surface border line rounded-xl p-3 text-xs leading-relaxed shadow-lg"
                 role="tooltip">
-                <strong class="block mb-1 text-purple-500 font-bold">Smart Retention Tier:</strong>
-                • Daily: 7 snapshots<br>
-                • Weekly: 4 snapshots<br>
-                • Monthly: 12 snapshots<br>
-                • Yearly: 3 snapshots<br>
+                <strong class="block mb-1 font-bold">Smart Retention Tier</strong>
+                Daily: 7 snapshots<br>
+                Weekly: 4 snapshots<br>
+                Monthly: 12 snapshots<br>
+                Yearly: 3 snapshots<br>
                 <span class="muted block mt-1.5">Grandfather-Father-Son (GFS) rotation scheme.</span>
               </span>
             </span>
@@ -1734,7 +1028,7 @@
       <!-- Footer Buttons: Save and Cancel -->
       <div class="flex items-center justify-between gap-3 pt-3.5 border-t line text-xs">
         <span class="muted text-[11px]">
-          Credential changes are saved to browser local storage.
+          Account changes apply immediately on the server.
         </span>
         <div class="flex items-center gap-2.5">
           <button id="preferences-cancel-btn" type="button"
@@ -1912,24 +1206,11 @@
 
       <!-- Header -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl flex items-center justify-center soft border line text-amber-500 flex-shrink-0">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 id="audit-logs-dialog-title" class="text-xl font-bold leading-tight">Audit &amp; Security Logs</h2>
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                Observability
-              </span>
-            </div>
-            <p class="muted text-xs mt-0.5">
-              Centralized log monitoring, security anomaly detection (SQLi, XSS, Brute-force, S3 HMAC Tamper), and audit reporting.
-            </p>
-          </div>
+        <div>
+          <h2 id="audit-logs-dialog-title" class="text-xl font-bold leading-tight">Audit &amp; Security Logs</h2>
+          <p class="muted text-xs mt-1">
+            System activity, failed logins, security inspections, and storage audit records.
+          </p>
         </div>
 
         <div class="flex items-center gap-2">
@@ -2133,24 +1414,11 @@
     <div class="surface border w-full max-w-2xl rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
       <!-- Modal Header -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl flex items-center justify-center soft border line text-sky-500 flex-shrink-0">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 id="s3-dialog-title" class="text-xl font-bold leading-tight">S3 Storage Management</h2>
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                Administrator
-              </span>
-            </div>
-            <p class="muted text-xs mt-0.5">Configure S3 bucket endpoints, repository encryption keys, and active storage pool</p>
-          </div>
+        <div>
+          <h2 id="s3-dialog-title" class="text-xl font-bold leading-tight">S3 Storage Management</h2>
+          <p class="muted text-xs mt-1">Configure S3 bucket endpoints, repository encryption keys, and active storage pool</p>
         </div>
-        <button id="s3-close-x" type="button" class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors" title="Close">
+        <button id="s3-close-x" type="button" class="w-9 h-9 rounded-lg soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500" aria-label="Close S3 Storage Management" title="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -2354,22 +1622,23 @@
   </div>
 
   <!-- S3 TEST CONNECTION RESULT POPUP MODAL -->
-  <div id="s3-test-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">
-    <div class="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border line overflow-hidden p-5 space-y-4">
+  <div id="s3-test-modal" class="dialog-backdrop hidden fixed inset-0 z-[60] flex items-center justify-center p-4"
+    role="dialog" aria-modal="true" aria-labelledby="s3-test-modal-title">
+    <div class="surface relative w-full max-w-md rounded-xl border line overflow-hidden p-5 space-y-4">
       <div class="flex items-start gap-3.5">
         <div id="s3-test-modal-icon-container" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border">
           <!-- Success / Error Icon rendered via JS -->
         </div>
         <div class="flex-1 min-w-0">
-          <h3 id="s3-test-modal-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">
+          <h3 id="s3-test-modal-title" class="text-sm font-bold">
             Connection Test Result
           </h3>
           <p id="s3-test-modal-subtitle" class="text-xs muted mt-0.5">
             S3 endpoint verification report
           </p>
         </div>
-        <button id="s3-test-modal-close-x" type="button" class="muted hover:text-inherit soft rounded-lg p-1.5 border line transition-colors" title="Close">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <button id="s3-test-modal-close-x" type="button" class="muted hover:text-inherit soft rounded-lg p-1.5 border line" aria-label="Close test result" title="Close">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
@@ -2396,24 +1665,11 @@
     <div class="surface border w-full max-w-3xl rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
       <!-- Modal Header -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
-        <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl flex items-center justify-center soft border line text-emerald-500 flex-shrink-0">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 id="workers-dialog-title" class="text-xl font-bold leading-tight">Backup Worker Management</h2>
-              <span class="font-mono text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">
-                Administrator
-              </span>
-            </div>
-            <p class="muted text-xs mt-0.5">Manage built-in network drivers and custom SSH CLI backup workers</p>
-          </div>
+        <div>
+          <h2 id="workers-dialog-title" class="text-xl font-bold leading-tight">Backup Worker Management</h2>
+          <p class="muted text-xs mt-1">Manage built-in network drivers and custom SSH CLI backup workers</p>
         </div>
-        <button id="workers-close-x" type="button" class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors" title="Close">
+        <button id="workers-close-x" type="button" class="w-9 h-9 rounded-lg soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500" aria-label="Close Backup Worker Management" title="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -2430,11 +1686,11 @@
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold uppercase tracking-wider">Available Backup Workers</span>
             <button id="worker-open-create-btn" type="button"
-              class="btn-primary rounded-xl px-3.5 py-1.5 font-bold text-xs shadow flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              class="btn-primary rounded-lg px-3.5 py-1.5 font-semibold text-xs flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
               </svg>
-              <span>+ Add Custom Worker</span>
+              <span>Add Custom Worker</span>
             </button>
           </div>
 
@@ -2749,9 +2005,9 @@
       <td>
         <button
           type="button"
-          class="backup-status-badge no-print rounded-full px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition-opacity shadow-sm cursor-pointer border border-slate-500/20 bg-slate-500/10 text-slate-500 hover:opacity-80 active:opacity-90"
+          class="backup-status-badge no-print rounded-full px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 cursor-pointer border border-slate-500/20 bg-slate-500/10 text-slate-600 dark:text-slate-400 hover:opacity-85"
           title="Click to view full backup execution history log">
-          <span class="backup-status-dot w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
+          <span class="backup-status-dot w-2 h-2 rounded-full bg-slate-400 inline-block" aria-hidden="true"></span>
           <span class="backup-status-text font-medium">No Backup</span>
         </button>
         <span class="print-value backup-status-print hidden text-xs font-bold">-</span>
@@ -2772,9 +2028,9 @@
       <!-- Download Button (Opens Download Archives Modal) -->
       <td>
         <button
-          class="download-btn no-print soft border line rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 hover:border-sky-500 hover:text-sky-500 transition-colors shadow-sm"
+          class="download-btn no-print soft border line rounded-lg px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 hover:border-sky-500"
           type="button" title="View and download backup archives for this device">
-          <svg class="w-3.5 h-3.5 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-3.5 h-3.5 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
           </svg>
@@ -2782,13 +2038,13 @@
         </button>
       </td>
 
-      <!-- Action Buttons (Save & Clear) - Clean subtle design (Finding 9) -->
+      <!-- Action Buttons (Save & Clear) -->
       <td>
         <div class="flex items-center gap-1.5 no-print">
-          <button class="save-btn soft border line text-muted hover:text-ink hover:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold shadow-sm transition-colors" type="button" title="Save device settings">
+          <button class="save-btn soft border line muted hover:text-inherit hover:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold" type="button" title="Save device settings">
             Save
           </button>
-          <button class="clear-btn soft border line text-muted hover:text-red-500 hover:border-red-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold shadow-sm transition-colors" type="button" title="Reset/clear backup configuration">
+          <button class="clear-btn soft border line muted hover:text-red-600 dark:hover:text-red-400 hover:border-red-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold" type="button" title="Reset/clear backup configuration">
             Clear
           </button>
         </div>

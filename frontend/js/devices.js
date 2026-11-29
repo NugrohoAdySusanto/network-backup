@@ -110,16 +110,16 @@ async function updateSummary(devices) {
           cephCard.title = `Ceph Health: ${cephStatus}\nSummary: ${ceph.summary || 'Cluster status'}`;
           if (cephStatus === "HEALTH_OK") {
             cephDot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block";
-            cephLabel.className = "text-emerald-600 dark:text-emerald-400 font-bold";
+            cephLabel.className = "text-emerald-700 dark:text-emerald-400 font-bold";
           } else if (cephStatus === "HEALTH_WARN") {
-            cephDot.className = "w-2.5 h-2.5 rounded-full bg-amber-500 inline-block animate-pulse";
-            cephLabel.className = "text-amber-600 dark:text-amber-400 font-bold";
+            cephDot.className = "w-2.5 h-2.5 rounded-full bg-amber-500 inline-block";
+            cephLabel.className = "text-amber-700 dark:text-amber-400 font-bold";
           } else if (cephStatus === "HEALTH_ERR") {
-            cephDot.className = "w-2.5 h-2.5 rounded-full bg-red-500 inline-block animate-pulse";
-            cephLabel.className = "text-red-600 dark:text-red-400 font-bold";
+            cephDot.className = "w-2.5 h-2.5 rounded-full bg-red-500 inline-block";
+            cephLabel.className = "text-red-700 dark:text-red-400 font-bold";
           } else {
             cephDot.className = "w-2.5 h-2.5 rounded-full bg-slate-400 inline-block";
-            cephLabel.className = "text-slate-500 font-bold";
+            cephLabel.className = "text-slate-600 dark:text-slate-400 font-bold";
           }
         }
       } else {
@@ -146,7 +146,7 @@ async function updateSummary(devices) {
     }
     if (noticeDot) {
       noticeDot.classList.remove("hidden");
-      noticeDot.className = "w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse";
+      noticeDot.className = "w-2 h-2 rounded-full bg-emerald-500 inline-block";
     }
   } catch (err) {
     console.warn("Failed to fetch dashboard summary, fallback to local counts:", err);
@@ -286,7 +286,7 @@ function renderDevicesTable(devices, searchQuery = "") {
           
           let label = "Failed";
           let badgeBorderClass = "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20";
-          let dotColorClass = "bg-rose-500 animate-pulse";
+          let dotColorClass = "bg-rose-500";
 
           if (rawCode === "STORAGE_DISCONNECTED") {
             label = "Storage Disconnected";
@@ -297,11 +297,11 @@ function renderDevicesTable(devices, searchQuery = "") {
           } else if (rawCode === "CONNECTION_TIMEOUT") {
             label = "Connection Timeout";
             badgeBorderClass = "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20";
-            dotColorClass = "bg-amber-500 animate-pulse";
+            dotColorClass = "bg-amber-500";
           } else if (rawCode === "COMMAND_TIMEOUT") {
             label = "Command Timeout";
             badgeBorderClass = "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20";
-            dotColorClass = "bg-amber-500 animate-pulse";
+            dotColorClass = "bg-amber-500";
           } else if (rawCode === "AUTHENTICATION_FAILED") {
             label = "Auth Failed";
             badgeBorderClass = "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20";
@@ -316,7 +316,7 @@ function renderDevicesTable(devices, searchQuery = "") {
           } else if (rawCode === "DRIVER_NOT_ASSIGNED") {
             label = "Worker Unassigned";
             badgeBorderClass = "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20";
-            dotColorClass = "bg-amber-500 animate-pulse";
+            dotColorClass = "bg-amber-500";
           } else if (rawCode === "DRIVER_NOT_FOUND") {
             label = "Worker Not Found";
             badgeBorderClass = "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20";
@@ -797,6 +797,25 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     noticeDot.parentElement.style.cursor = 'pointer';
     noticeDot.parentElement.title = 'Click to trigger manual sync with Zabbix';
+  }
+
+  // Accessible click/keyboard toggle for Smart Retention tooltip
+  const retInfoBtn = document.getElementById("smart-retention-info-btn");
+  const retTooltip = document.getElementById("smart-retention-tooltip");
+  if (retInfoBtn && retTooltip) {
+    retInfoBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const isHidden = retTooltip.classList.contains("hidden");
+      retTooltip.classList.toggle("hidden", !isHidden);
+      retInfoBtn.setAttribute("aria-expanded", String(isHidden));
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#smart-retention-info-btn") && !e.target.closest("#smart-retention-tooltip")) {
+        retTooltip.classList.add("hidden");
+        retInfoBtn.setAttribute("aria-expanded", "false");
+      }
+    });
   }
 });
 

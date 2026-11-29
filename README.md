@@ -1,12 +1,12 @@
 # NetBackup — Centralized Network Configuration Backup & Security Observability
 
-NetBackup adalah sistem enterprise untuk manajemen pencadangan (backup) konfigurasi perangkat jaringan multi-vendor secara otomatis dan terpusat. Sistem mengintegrasikan sinkronisasi inventaris perangkat dari Zabbix API, penjadwalan terdistribusi melalui Celery Worker & Beat, penyimpanan metadata pada basis data relasional PostgreSQL (**12 tabel**), koordinasi antrean dan distributed lock dengan Redis, perlindungan kriptografi terpadu **AES-256-GCM (AEAD)** (*Database Vault `NBV1`*, *Repository Manifest `NBM1`*, dan *Simplified Direct-DEK Payload `NBG2`*) pada Ceph RGW / S3-compatible storage, serta sistem pemantauan audit & inspeksi keamanan siber real-time (WAF middleware).
+NetBackup adalah sistem enterprise untuk manajemen pencadangan (backup) konfigurasi perangkat jaringan multi-vendor secara otomatis dan terpusat. Sistem mengintegrasikan sinkronisasi inventaris perangkat dari Zabbix API, penjadwalan terdistribusi melalui Celery Worker & Beat, penyimpanan metadata pada basis data relasional PostgreSQL (**12 tabel**), koordinasi antrean dan distributed lock dengan Redis, perlindungan kriptografi terpadu **AES-128-GCM (AEAD)** (*Database Vault `NBV1`*, *Repository Manifest `NBM1`*, dan *Payload Backup S3 terkompresi `zlib` + `Salt 16B` + `IV 12B` + `Tag GMAC 16B`*) pada Ceph RGW / S3-compatible storage, serta sistem pemantauan audit & inspeksi keamanan siber real-time (WAF middleware).
 
 > [!NOTE]
 > **Dokumentasi Lengkap Terpadu (Single Consolidated Master Document):**  
-> Seluruh analisis perencanaan, kebutuhan produk (BRD/PRD), arsitektur modular monolith, skema basis data 12 tabel, kontrak REST API, driver contract, spesifikasi kriptografi terpadu AES-256-GCM, laporan pengujian unit test (**112/112 lulus**), runbook deployment, hingga user manual terangkum dalam satu dokumen master komprehensif:  
+> Seluruh analisis perencanaan, kebutuhan produk (BRD/PRD), arsitektur modular monolith, skema basis data 12 tabel, kontrak REST API, driver contract, spesifikasi kriptografi terpadu **AES-128-GCM**, laporan pengujian unit test (**112/112 lulus**), runbook deployment, hingga user manual terangkum dalam satu dokumen master komprehensif:  
 > 📄 **[DOKUMENTASI LENGKAP SISTEM NETBACKUP](docs/DOKUMENTASI-LENGKAP-SISTEM-NETBACKUP.md)**  
-> Indeks dokumen modular per peran tetap dapat diakses pada [indeks dokumentasi](docs/README.md).
+> Panduan populer per komponen, flowchart, tanya-jawab sidang, dan 6 metode pengujian sistem juga tersedia di **[Komponen, Flowchart, dan Pengetestan Enkripsi-Dekripsi S3](docs/03-design/komponen-flowchart-dan-pengetestan-enkripsi-dekripsi-s3.md)** serta [indeks dokumentasi](docs/README.md).
 
 ---
 
@@ -30,13 +30,13 @@ NetBackup adalah sistem enterprise untuk manajemen pencadangan (backup) konfigur
   - Pelaporan audit formal multi-format: unduh ringkasan dan rekaman log ke format **Excel (.xlsx)** dan **PDF formal 2-pass landscape (.pdf)** lengkap dengan kartu KPI, tabel kejadian, dan lembar verifikasi tanda tangan penguji/pimpinan IT.
 - **Multi-Repository Storage Manager & Arsip Per-Bucket**:
   - Manajemen beberapa endpoint penyimpanan S3 (misal: klaster Ceph RGW primer dan MinIO/AWS cadangan) langsung melalui Dashboard GUI (**Storage Manager**).
-  - Setiap repositori menyimpan kredensial S3 Secret Key & Master Password terenkripsi di database (**Vault `NBV1`**) serta membungkus Data Encryption Key (DEK) 256-bit ke berkas `repo_manifest.enc` di S3 (**Manifest `NBM1`**).
+  - Setiap repositori menyimpan kredensial S3 Secret Key & Master Password terenkripsi di database (**Vault `NBV1`**) serta membungkus Data Encryption Key (DEK) 128-bit ke berkas `repo_manifest.enc` di S3 (**Manifest `NBM1`**).
   - Fitur aktivasi/perpindahan repositori instan (*active repository switching*) dengan pengarsipan & pemulihan otomatis jadwal/driver perangkat per bucket (`repository_device_setting_archives`), serta scoping snapshot otomatis.
   - Verifikasi integritas tag AEAD/GMAC & hash SHA-256 dan download snapshot aman khusus administrator.
-- **Arsitektur Kriptografi Terpadu AES-256-GCM (AEAD)**:
-  - **Point 1 — Database Credential Vault (`vault_crypto.py`, Magic `NBV1`)**: Mengamankan S3 Secret Key dan Master Password pada PostgreSQL menggunakan PBKDF2-HMAC-SHA256 (100.000 iterasi dari `APP_SECRET`), Salt 16-byte, Nonce 12-byte, AAD 32-byte, AES-256-GCM, dan tag GMAC 16-byte (Base64URL).
-  - **Point 2 — S3 Repository Manifest Envelope (`manifest_crypto.py`, Magic `NBM1`)**: Membungkus DEK 256-bit acak di dalam `repo_manifest.enc` dengan KEK PBKDF2-HMAC-SHA256 (100.000 iterasi dari Master Password), AES-256-GCM, dan AAD 32-byte. Rotasi Master Password hanya membungkus ulang manifest tanpa mengenkripsi ulang seluruh objek backup.
-  - **Point 3 — Simplified Direct-DEK At-Rest Payload (`payload_crypto.py`, Magic `NBG2`)**: Kompresi `zlib Deflate` level 6 (magic `NBZ1`) diikuti enkripsi **AES-256-GCM** langsung memakai DEK 256-bit tanpa PBKDF2/Salt di level payload (header ringkas 16-byte `b"NBG2" || Nonce(12B)` sebagai AAD + tag GMAC 16-byte, dengan akselerasi hardware AES-NI dan mode *Fail-Closed* murni tanpa kode fallback legacy CBC/NBG1).
+- **Arsitektur Kriptografi Terpadu AES-128-GCM (AEAD)**:
+  - **Point 1 — Database Credential Vault (`vault_crypto.py`, Magic `NBV1`)**: Mengamankan S3 Secret Key dan Master Password pada PostgreSQL menggunakan PBKDF2-HMAC-SHA256 (100.000 iterasi dari `APP_SECRET`), Salt 16-byte, IV/Nonce 12-byte, AAD 32-byte, **AES-128-GCM**, dan tag GMAC 16-byte (Base64URL).
+  - **Point 2 — S3 Repository Manifest Envelope (`manifest_crypto.py`, Magic `NBM1`)**: Membungkus DEK 128-bit (16 byte / 32 karakter hex) di dalam `repo_manifest.enc` dengan KEK PBKDF2-HMAC-SHA256 (100.000 iterasi dari Master Password), **AES-128-GCM**, dan AAD 32-byte. Rotasi Master Password cukup membungkus ulang manifest tanpa mengenkripsi ulang seluruh objek backup lama.
+  - **Point 3 — At-Rest Configuration Payload (`payload_crypto.py`, Format 44-Byte Overhead)**: Kompresi `zlib Deflate` level 6 (menyusutkan ukuran file 70%–85%), pembangkitan Salt 16-byte acak, penurunan kunci khusus berkas (`K_file = SHA-256(K_master || Salt)[:16]`), IV 12-byte acak, lalu enkripsi **AES-128-GCM** (10 putaran, tanpa padding) menghasilkan `[Salt 16B] || [IV 12B] || [Ciphertext] || [Tag GMAC 16B]`. Seluruh kode usang `aes256` / CBC telah dibersihkan dari modul payload (*Fail-Closed*).
   - Visualisasi teknis dan simulator Web Crypto API interaktif tersedia pada rute [`/crypto-animation.html`](frontend/crypto-animation.html).
 - **Role-Based Access Control (RBAC) & Manajemen Pengguna**:
   - Pemisahan hak akses antara `admin` (kontrol penuh sistem, manajemen user, konfigurasi driver, aktivasi storage) dan `viewer` (hak lihat, eksekusi backup, inspeksi snapshot).
@@ -76,7 +76,7 @@ flowchart TB
 
     subgraph Persistence["Storage & Database"]
         Postgres[("PostgreSQL 16 (12 Tables Schema)")]
-        CephS3[("Ceph RGW / S3 Storage (Encrypted NBG2 / NBM1)")]
+        CephS3[("Ceph RGW / S3 Storage (Encrypted AES-128-GCM / NBM1)")]
     end
 
     subgraph External["Layanan Eksternal & Infrastruktur"]
@@ -119,8 +119,8 @@ Aplikasi menggunakan skema relasional terstruktur (12 tabel ORM / migrasi Alembi
 | 2 | `devices` | Data inventaris perangkat jaringan (IP, vendor, port, status Zabbix, penanda `source_present`). |
 | 3 | `device_backup_settings` | Pengaturan backup perangkat: driver key, jadwal harian diskrit 5-menit (`HH:MM`), status aktif, dan kebijakan retensi. |
 | 4 | `backup_jobs` | Catatan eksekusi tugas backup (state machine `QUEUED` s/d terminal, durasi, trigger manual/scheduled, diagnostics). |
-| 5 | `storage_repositories` | Konfigurasi endpoint Ceph S3 / MinIO, bucket, kredensial & master key terenkripsi (**Vault `NBV1`** AES-256-GCM), `repo_manifest`, dan penanda repositori aktif tunggal. |
-| 6 | `config_objects` | Objek konfigurasi terkompresi (`NBZ1`) & terenkripsi (**Direct-DEK AES-256-GCM AEAD `NBG2`**) pada S3 dengan deduplikasi hash SHA-256. |
+| 5 | `storage_repositories` | Konfigurasi endpoint Ceph S3 / MinIO, bucket, kredensial & master key terenkripsi (**Vault `NBV1`** AES-128-GCM), `repo_manifest`, dan penanda repositori aktif tunggal. |
+| 6 | `config_objects` | Objek konfigurasi terkompresi (`zlib`) & terenkripsi (**AES-128-GCM AEAD** format `[Salt(16B) \|\| IV(12B) \|\| Ciphertext \|\| Tag(16B)]`) pada S3 dengan deduplikasi hash SHA-256. |
 | 7 | `snapshots` | Metadata versi backup logis tersimpan per perangkat (display filename, timestamp, retention status, `config_object_id`). |
 | 8 | `snapshot_retention_marks` | Penanda status retensi snapshot (`STANDARD_WINDOW`, `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`, `LATEST_GOOD`) untuk rotasi GFS. |
 | 9 | `custom_drivers` | Driver kustom vendor perangkat jaringan berbasis engine parametrik CLI (command sequence, paging bypass, validation regex). |
@@ -285,7 +285,7 @@ PYTHONPATH=backend /opt/network-backup/venv/bin/python -m pytest tests/ -q
 - Total test cases (`tests/unit/`): **112 passed, 0 failed** (100% lulus).
 - Cakupan pengujian:
   - Autentikasi Argon2id, session cookie (`nb_session`), CSRF, dan manajemen hak akses RBAC.
-  - Kriptografi terpadu AES-256-GCM AEAD: Vault (`NBV1`), Manifest KEK/DEK (`NBM1`), dan Simplified Direct-DEK Payload (`NBG2` + kompresi zlib `NBZ1`), termasuk penolakan *bit-flipping* AAD/ciphertext/tag (*Fail-Closed*).
+  - Kriptografi terpadu **AES-128-GCM AEAD**: Vault (`NBV1`), Manifest KEK/DEK (`NBM1`), dan Payload (`zlib` + Salt 16B + `SHA-256 KDF` + IV 12B + Ciphertext + Tag GMAC 16B), termasuk penolakan *bit-flipping* Salt/IV/ciphertext/tag (*Fail-Closed*).
   - Mitigasi keamanan WAF: Pemblokiran SQLi, XSS, dan Path Traversal.
   - Driver CLI parsing, timeout handling, paging bypass, availability checking, dan Ruijie AP SSH hardening.
   - Multi-export generation: Validasi struktur format Excel (`.xlsx`) dan ReportLab PDF (`.pdf`) 2-pass landscape.
@@ -302,7 +302,7 @@ PYTHONPATH=backend /opt/network-backup/venv/bin/python -m pytest tests/ -q
 │   │   ├── api/              # Controller REST API (auth, devices, logs, storage, jobs, snapshots, drivers, reports, users)
 │   │   ├── cli/              # Skrip CLI administratif (bootstrap_users)
 │   │   ├── core/             # Auth session, CSRF, WAF security_middleware, error taxonomy, state machine, lock
-│   │   ├── crypto/           # Paket kriptografi AES-256-GCM (vault_crypto, manifest_crypto, payload_crypto, kdf)
+│   │   ├── crypto/           # Paket kriptografi AES-128-GCM (vault_crypto, manifest_crypto, payload_crypto, kdf)
 │   │   ├── drivers/          # Driver perangkat jaringan (mikrotik_routeros, ruijie_ap, ruijie_switch, sangfor_nsf, parametric)
 │   │   ├── integrations/     # Klien eksternal (Zabbix API, Ceph Health, Feishu webhook)
 │   │   ├── models/           # Definisi model SQLAlchemy ORM (12 tabel)
@@ -316,7 +316,7 @@ PYTHONPATH=backend /opt/network-backup/venv/bin/python -m pytest tests/ -q
 │   ├── css/                  # Stylesheet kustom & tema
 │   ├── js/                   # Modul logika antarmuka (api, auth, devices, schedules, archives, storage, audit_logs, workers, reports, users, theme)
 │   ├── index.html            # Dashboard operasional utama
-│   └── crypto-animation.html # Visualisasi & simulator interaktif pipeline AES-256-GCM (NBG2)
+│   └── crypto-animation.html # Visualisasi & simulator interaktif pipeline AES-128-GCM S3
 ├── migrations/               # Skrip migrasi skema basis data Alembic (001 s/d 016)
 ├── nginx/                    # Konfigurasi reverse proxy Nginx
 ├── tests/                    # Rangkaian pengujian otomatis pytest (tests/unit/)
@@ -333,6 +333,7 @@ PYTHONPATH=backend /opt/network-backup/venv/bin/python -m pytest tests/ -q
 
 Dokumentasi teknis terperinci dapat dipelajari pada berkas-berkas berikut:
 - **[Dokumentasi Lengkap Sistem NetBackup (Master Terpadu v2.0)](docs/DOKUMENTASI-LENGKAP-SISTEM-NETBACKUP.md)**
+- [Komponen, Flowchart, dan Pengetestan Enkripsi S3 (Bahasa Sederhana & Sidang)](docs/03-design/komponen-flowchart-dan-pengetestan-enkripsi-dekripsi-s3.md)
 - [Spesifikasi Enkripsi & Integritas Payload S3](docs/03-design/enkripsi-backup-s3.md)
 - [Rumus & Perhitungan Kriptografi S3](docs/03-design/rumus-perhitungan-enkripsi-s3.md)
 - [Kontrak REST API Backend](docs/02-architecture/API-CONTRACT-v1.0.md)

@@ -1,21 +1,23 @@
 """
 Unit tests for modular cryptographic package (app.crypto).
-Verifies that each of the 3 encryption points can function as a standalone module:
-- Point 1: Database Vault Cryptography (vault_crypto.py)
-- Point 2: S3 Repository Manifest Envelope (manifest_crypto.py)
-- Point 3: At-Rest Network Config Payload (payload_crypto.py)
-- Key Derivation: PBKDF2-HMAC-SHA256 (kdf.py)
+Verifies that each of the 3 encryption points functions as a standalone AES-128-GCM module:
+- Point 1: Database Vault Cryptography (vault_crypto.py - AES-128-GCM)
+- Point 2: S3 Repository Manifest Envelope (manifest_crypto.py - AES-128-GCM)
+- Point 3: At-Rest Network Config Payload (payload_crypto.py - AES-128-GCM)
+- Key Derivation: PBKDF2-HMAC-SHA256 (kdf.py - 128-bit key)
 """
 import pytest
-from app.crypto.kdf import constant_time_equal, derive_keys_aes256_hmac
+from app.crypto.kdf import constant_time_equal, derive_key_aes128_gcm
 from app.crypto.manifest_crypto import (
     create_repo_manifest,
     get_repo_dek,
     verify_and_read_repo_manifest,
 )
 from app.crypto.payload_crypto import (
-    decrypt_payload_aes256,
-    encrypt_payload_aes256,
+    decrypt_payload,
+    decrypt_payload_aes128,
+    encrypt_payload,
+    encrypt_payload_aes128,
 )
 from app.crypto.vault_crypto import (
     decrypt_secret,
@@ -31,12 +33,10 @@ from app.core.security_errors import (
 
 
 def test_kdf_standalone():
-    """Verify PBKDF2-HMAC-SHA256 key derivation produces two independent 32-byte keys."""
+    """Verify PBKDF2-HMAC-SHA256 key derivation produces a 16-byte (128-bit) key."""
     salt = b"0123456789abcdef"
-    enc_key, mac_key = derive_keys_aes256_hmac("MyTestPassword123!", salt)
-    assert len(enc_key) == 32
-    assert len(mac_key) == 32
-    assert enc_key != mac_key
+    enc_key = derive_key_aes128_gcm("MyTestPassword123!", salt)
+    assert len(enc_key) == 16
 
     # Constant time equal
     assert constant_time_equal("secret_token_123", "secret_token_123") is True
@@ -44,12 +44,8 @@ def test_kdf_standalone():
 
 
 def test_point1_vault_crypto_roundtrip():
-    """Point 1: Test DB Vault AES-256-GCM (AEAD) encryption, tamper detection, and fallback."""
+    """Point 1: Test DB Vault AES-128-GCM (AEAD) encryption, tamper detection, and fail-closed security."""
     import base64
-    import hashlib
-    import hmac
-    from cryptography.hazmat.primitives import padding
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
     secret_text = "s3_aws_secret_key_super_confidential_999!"
     custom_master = "MasterKeyForVault123!@#"
@@ -84,28 +80,9 @@ def test_point1_vault_crypto_roundtrip():
     with pytest.raises(IntegrityVerificationError):
         decrypt_secret(base64.urlsafe_b64encode(tampered_tag).decode("utf-8"), key_material=custom_master)
 
-    # Backward compatibility: verify fallback to legacy AES-256-CBC + HMAC-SHA256
-    legacy_salt = b"0123456789abcdef"
-    legacy_iv = b"fedcba9876543210"
-    enc_key, mac_key = derive_keys_aes256_hmac(custom_master, legacy_salt)
-    padder = padding.PKCS7(128).padder()
-    padded_plain = padder.update(secret_text.encode("utf-8")) + padder.finalize()
-    cipher = Cipher(algorithms.AES(enc_key), modes.CBC(legacy_iv))
-    legacy_cipher = cipher.encryptor().update(padded_plain) + cipher.encryptor().finalize()
-    legacy_mac = hmac.new(mac_key, legacy_salt + legacy_iv + legacy_cipher, hashlib.sha256).digest()
-    legacy_envelope = base64.urlsafe_b64encode(legacy_salt + legacy_iv + legacy_mac + legacy_cipher).decode("utf-8")
-
-    assert decrypt_secret(legacy_envelope, key_material=custom_master) == secret_text
-
 
 def test_point2_manifest_envelope_crypto_roundtrip():
-    """Point 2: Test S3 Repository Manifest AES-256-GCM envelope encryption, rotation, and fallback."""
-    import hashlib
-    import hmac
-    import json
-    from cryptography.hazmat.primitives import padding
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-
+    """Point 2: Test S3 Repository Manifest AES-128-GCM envelope encryption and rotation."""
     master_kek = "MasterPasswordRepoKEK987#"
     repo_id = "repo-uuid-test-1234"
 
@@ -120,13 +97,13 @@ def test_point2_manifest_envelope_crypto_roundtrip():
     # Verify and parse manifest
     parsed = verify_and_read_repo_manifest(manifest_bytes, master_kek)
     assert parsed["magic"] == "NETWORK_BACKUP_REPO_V1"
-    assert parsed["cipher"] == "AES-256-GCM"
+    assert parsed["cipher"] == "AES-128-GCM"
     assert parsed["repo_id"] == repo_id
     assert "dek" in parsed
 
-    # Extract DEK
+    # Extract DEK (16-byte hex = 32 hex chars)
     dek = get_repo_dek(parsed, master_kek)
-    assert len(dek) == 64  # 32 bytes hex
+    assert len(dek) == 32
 
     # Verify fail-closed with wrong master password
     with pytest.raises(RepositoryManifestVerificationError):
@@ -144,69 +121,62 @@ def test_point2_manifest_envelope_crypto_roundtrip():
     with pytest.raises(RepositoryManifestVerificationError):
         verify_and_read_repo_manifest(bytes(tampered_tag), master_kek)
 
-    # Backward compatibility: verify fallback to legacy AES-256-CBC + HMAC-SHA256 manifest
-    legacy_salt = b"0123456789abcdef"
-    legacy_iv = b"fedcba9876543210"
-    enc_key, mac_key = derive_keys_aes256_hmac(master_kek, legacy_salt)
-    legacy_payload = {
-        "magic": "NETWORK_BACKUP_REPO_V1",
-        "cipher": "AES-256-CBC+HMAC-SHA256",
-        "repo_id": repo_id,
-        "dek": "legacy_dek_hex_1234567890abcdef",
-        "status": "active",
-    }
-    padder = padding.PKCS7(128).padder()
-    padded_plain = padder.update(json.dumps(legacy_payload).encode("utf-8")) + padder.finalize()
-    cipher = Cipher(algorithms.AES(enc_key), modes.CBC(legacy_iv))
-    legacy_cipher = cipher.encryptor().update(padded_plain) + cipher.encryptor().finalize()
-    legacy_mac = hmac.new(mac_key, legacy_salt + legacy_iv + legacy_cipher, hashlib.sha256).digest()
-    legacy_manifest = legacy_salt + legacy_iv + legacy_mac + legacy_cipher
-
-    legacy_parsed = verify_and_read_repo_manifest(legacy_manifest, master_kek)
-    assert legacy_parsed["magic"] == "NETWORK_BACKUP_REPO_V1"
-    assert legacy_parsed["dek"] == "legacy_dek_hex_1234567890abcdef"
-
 
 def test_point3_payload_crypto_roundtrip():
-    """Point 3: Test At-Rest Network Config Payload zlib compression + Simplified AES-256-GCM (AEAD)."""
+    """Point 3: Test At-Rest Network Config Payload zlib compression + AES-128-GCM (AEAD)."""
     config_data = b"hostname Core-Switch-01\ninterface GigabitEthernet0/1\n switchport mode access\n vlan 10\n"
-    key_material = "64charHexDEK0123456789abcdef0123456789abcdef0123456789abcdef01234567"
+    key_material = "4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a"
 
-    # Encrypt payload with Simplified AES-256-GCM (v3)
-    encrypted_blob = encrypt_payload_aes256(config_data, key_material=key_material)
+    # Encrypt payload with AES-128-GCM (44 bytes fixed overhead: 16B Salt + 12B IV + 16B Tag)
+    encrypted_blob = encrypt_payload_aes128(config_data, key_material=key_material)
     assert isinstance(encrypted_blob, bytes)
     assert encrypted_blob != config_data
-    assert len(encrypted_blob) >= 48
-    # Modern format magic header NBG2
-    assert encrypted_blob[:4] == b"NBG2"
+    assert len(encrypted_blob) >= 44
+
+    # Verify envelope structure: Salt (16B) || IV (12B) || Ciphertext (M Bytes) || Tag (16B)
+    salt = encrypted_blob[:16]
+    iv = encrypted_blob[16:28]
+    assert len(salt) == 16
+    assert len(iv) == 12
 
     # Decrypt payload
-    decrypted_config = decrypt_payload_aes256(encrypted_blob, key_material=key_material)
+    decrypted_config = decrypt_payload_aes128(encrypted_blob, key_material=key_material)
     assert decrypted_config == config_data
+
+    # Decrypt payload using default settings.backup_master_key from .env
+    encrypted_default = encrypt_payload(config_data)
+    decrypted_default = decrypt_payload(encrypted_default)
+    assert decrypted_default == config_data
 
     # Fail closed on wrong key
     with pytest.raises(IntegrityVerificationError):
-        decrypt_payload_aes256(encrypted_blob, key_material="WrongKeyMaterialHexHere1234567890!")
+        decrypt_payload_aes128(encrypted_blob, key_material="99999999999999999999999999999999")
 
-    # Fail closed on tamper: tamper ciphertext / tag
+    # Fail closed on tamper: tamper GMAC tag (last byte)
     tampered_tag = bytearray(encrypted_blob)
     tampered_tag[-1] ^= 0x01
     with pytest.raises(IntegrityVerificationError):
-        decrypt_payload_aes256(bytes(tampered_tag), key_material=key_material)
+        decrypt_payload_aes128(bytes(tampered_tag), key_material=key_material)
 
-    # Fail closed on tamper: tamper nonce in AAD header (byte 10 within 4..16 nonce)
-    tampered_nonce = bytearray(encrypted_blob)
-    tampered_nonce[10] ^= 0x01
+    # Fail closed on tamper: tamper IV (byte 20 within 16..27 IV)
+    tampered_iv = bytearray(encrypted_blob)
+    tampered_iv[20] ^= 0x01
     with pytest.raises(IntegrityVerificationError):
-        decrypt_payload_aes256(bytes(tampered_nonce), key_material=key_material)
+        decrypt_payload_aes128(bytes(tampered_iv), key_material=key_material)
 
-    # Fail closed on corrupt envelope or missing NBG2 magic header
+    # Fail closed on tamper: tamper Salt (byte 5 within 0..15 Salt)
+    tampered_salt = bytearray(encrypted_blob)
+    tampered_salt[5] ^= 0x01
+    with pytest.raises(IntegrityVerificationError):
+        decrypt_payload_aes128(bytes(tampered_salt), key_material=key_material)
+
+    # Fail closed on corrupt envelope or too short (< 44 bytes)
     with pytest.raises(DecryptionError):
-        decrypt_payload_aes256(b"CORRUPT_ENVELOPE_DATA_WITHOUT_MAGIC_HEADER_12345", key_material=key_material)
+        decrypt_payload_aes128(b"TOO_SHORT", key_material=key_material)
 
 
 def test_integrated_3points_flow():
-    """Simulate full lifecycle: Vault KEK -> Manifest DEK -> Encrypted Config Payload."""
+    """Simulate full lifecycle: Vault KEK -> Manifest DEK -> Encrypted Config Payload (Pure AES-128-GCM)."""
     # 1. Database Vault stores Master Password encrypted under APP_SECRET
     app_secret = "ClusterAppSecret2026!"
     master_password = "UserEnteredMasterPassword@2026"
@@ -223,8 +193,8 @@ def test_integrated_3points_flow():
 
     # 4. Worker encrypts network configuration with DEK and stores in S3
     raw_config = b"sysname Router-HQ\nospf 1\n area 0.0.0.0\n  network 10.0.0.0 0.0.0.255\n"
-    s3_object = encrypt_payload_aes256(raw_config, key_material=dek)
+    s3_object = encrypt_payload_aes128(raw_config, key_material=dek)
 
     # 5. User downloads config: worker decrypts s3_object using DEK
-    downloaded = decrypt_payload_aes256(s3_object, key_material=dek)
+    downloaded = decrypt_payload_aes128(s3_object, key_material=dek)
     assert downloaded == raw_config

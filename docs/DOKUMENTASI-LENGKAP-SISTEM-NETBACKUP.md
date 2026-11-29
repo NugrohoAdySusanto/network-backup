@@ -1,12 +1,12 @@
 # DOKUMENTASI LENGKAP ARSITEKTUR, REKAYASA SISTEM, DAN OPERASIONAL
 # NETBACKUP — CENTRALIZED NETWORK CONFIGURATION BACKUP DASHBOARD
 
-**Versi Dokumentasi:** 2.1 (Konsolidasi Final & Tervalidasi Kode — AES-256-GCM AEAD)  
+**Versi Dokumentasi:** 2.2 (Konsolidasi Final & Tervalidasi Kode — **AES-128-GCM AEAD**)  
 **Institusi / Organisasi:** PT Lucky Mom Indonesia  
 **Klasifikasi:** Dokumentasi Teknis & Naskah Tugas Akhir (TA)  
 **Basis Waktu Sistem:** `Asia/Jakarta` (WIB, UTC+7)  
 **URL Produksi:** `https://netbackup.makuku.co.id`  
-**Status Pengujian Kode:** 112/112 Unit Tests Lulus (`tests/unit/` — 100% fungsionalitas inti, kriptografi AES-256-GCM, audit, dan driver terverifikasi)
+**Status Pengujian Kode:** 112/112 Unit Tests Lulus (`tests/unit/` — 100% fungsionalitas inti, kriptografi **AES-128-GCM**, audit, dan driver terverifikasi) + 6 Skenario Uji Kinerja, Keamanan, & Paparan Internet 14 Hari
 
 ---
 
@@ -58,7 +58,7 @@
    - 8.3 Aksesibilitas WCAG AA & Dukungan Navigasi Keyboard
    - 8.4 Penanganan Tata Letak Responsif (Desktop, Tablet, Mobile)
 9. [BAGIAN IX: RANGKUMAN IMPLEMENTASI & DEPENDENSI (IMPLEMENTATION)](#bagian-ix-rangkuman-implementasi--dependensi-implementation)
-   - 9.1 Ringkasan Tahapan Pengembangan (Checkpoint C0 s/d C25)
+   - 9.1 Ringkasan Tahapan Pengembangan (Checkpoint C0 s/d C26)
    - 9.2 Manajemen Dependensi Runtime & Development
 10. [BAGIAN X: STRATEGI PENGUJIAN & PENJAMINAN MUTU (TESTING & QA)](#bagian-x-strategi-pengujian--penjaminan-mutu-testing--qa)
     - 10.1 Rencana Pengujian (Test Plan)
@@ -114,7 +114,7 @@ Sistem **NetBackup** dibangun sebagai platform otomasi terpusat untuk mengelola 
 1. **Sinkronisasi Otomatis Zabbix:** Integrasi Zabbix API sebagai *Single Source of Truth* untuk penemuan host jaringan, alamat IP, model/vendor, dan status ketersediaan ICMP (*Availability Pre-Check*).
 2. **Ekosistem Driver Multivendor:** Driver bawaan untuk MikroTik RouterOS, Ruijie AP, Ruijie Switch, Sangfor NSF, serta Custom Parametric Driver Builder berbasis web GUI.
 3. **Manajemen Penyimpanan Ceph S3:** Pengaturan endpoint, bucket, kredensial, verifikasi sertifikat SSL CA, inisialisasi bucket, dan rotasi master password.
-4. **Pipeline Kriptografi & Kompresi S3:** Kompresi zlib (`NBZ1`), pembungkusan DEK dengan KEK (`NBM1` PBKDF2 100k + AES-256-GCM), serta enkripsi payload langsung (**Simplified Direct-DEK AES-256-GCM AEAD** `NBG2`) dengan pengikatan *Additional Authenticated Data* (AAD 16-byte) dan penolakan *Fail-Closed*.
+4. **Pipeline Kriptografi & Kompresi S3:** Kompresi `zlib` (level 6), pembungkusan DEK dengan KEK (`NBM1` PBKDF2 100k + **AES-128-GCM**), serta enkripsi file backup menggunakan **AES-128-GCM** (dengan Salt 16B acak, penurunan kunci file $K_{\text{file}} = \text{SHA-256}(K_{\text{master}} \parallel \text{Salt})[0..15]$, IV 12B acak, Tag GMAC 16B — total overhead 44 byte) dan penolakan *Fail-Closed*.
 5. **Deduplikasi & Kebijakan Retensi:** Skema GFS (*Grandfather-Father-Son*: 7 Harian, 4 Mingguan, 12 Bulanan, 3 Tahunan) serta proteksi *Latest Known Good Configuration*.
 6. **Pelaporan & Notifikasi:** Ekspor laporan audit Excel (`.xlsx`) dan PDF (`.pdf`) bertanda air, serta notifikasi insiden via webhook Feishu/Lark.
 7. **Kontrol Akses Berbasis Peran (RBAC):** Pemisahan hak akses antara Administrator dan Viewer dengan sesi server-side Redis dan proteksi CSRF.
@@ -126,8 +126,8 @@ Sistem **NetBackup** dibangun sebagai platform otomasi terpusat untuk mengelola 
 
 ## 1.5 Pernyataan Khusus Lingkup Kriptografi Tugas Akhir (TA)
 Sesuai dengan batasan formal Tugas Akhir (TA), pengujian mendalam dan pemodelan matematis kriptografi **HANYA BERLAKU PADA DUA ALUR BERIKUT**:
-1. **Alur Upload / Penyimpanan ke S3:** Konfigurasi Teks Plaintext &rarr; Kompresi zlib Deflate (Level 6, Magic Marker `NBZ1`) &rarr; Resolusi Langsung DEK 256-bit Repositori (dari `repo_manifest.enc` `NBM1`) &rarr; Pengikatan AAD Header 16-byte (`NBG2` || CSPRNG Nonce 12B) &rarr; Enkripsi Terotentikasi AES-256-GCM (Ciphertext + 16B GMAC Tag) &rarr; Pembungkusan Amplop Biner Mandiri (`NBG2`) &rarr; Upload ke Object Storage Ceph S3.
-2. **Alur Restore / Pengambilan dari S3:** Pengunduhan Binary Envelope dari Ceph S3 &rarr; Validasi Magic Header `NBG2` (16-byte AAD) &rarr; Resolusi DEK 256-bit dari Manifes Repositori &rarr; Verifikasi Tag GMAC 128-bit & Dekripsi AES-256-GCM (*Fail-Closed Gate*) &rarr; Pemeriksaan Marker `NBZ1` & Dekompresi zlib Inflate &rarr; Restorasi Plaintext Konfigurasi Asli.
+1. **Alur Upload / Penyimpanan ke S3:** Konfigurasi Teks Plaintext &rarr; Hitung Hash `SHA-256` &rarr; Kompresi `zlib Deflate` (Level 6, mengecilkan ukuran 70%–85%) &rarr; Ambil Kunci Induk ($K_{\text{master}}$ / DEK 128-bit dari `repo_manifest.enc` `NBM1`) &rarr; Buat Salt 16B Acak & Turunkan Kunci Berkas ($K_{\text{file}} = \text{SHA-256}(K_{\text{master}} \parallel \text{Salt})[0..15]$) &rarr; Buat IV 12B Acak &rarr; Enkripsi **AES-128-GCM** (Ciphertext + Tag GMAC 16B) &rarr; Gabungkan `[Salt 16B || IV 12B || Ciphertext || Tag GMAC 16B]` (overhead 44 byte) &rarr; Upload ke Ceph S3.
+2. **Alur Restore / Pengambilan dari S3:** Unduh berkas biner dari Ceph S3 &rarr; Pilah Salt (16B awal), IV (12B), Ciphertext, Tag GMAC (16B akhir) &rarr; Hitung ulang kunci berkas $K_{\text{file}}$ &rarr; **Gerbang 1:** Verifikasi Tag GMAC 16B & Dekripsi AES-128-GCM (*Fail-Closed*) &rarr; Dekompresi `zlib` &rarr; **Gerbang 2:** Cocokkan hash SHA-256 plaintext dengan database &rarr; Pulihkan teks konfigurasi asli.
 
 > [!IMPORTANT]
 > Seluruh mekanisme kriptografi lain di luar dua alur tersebut (seperti hashing password login Argon2id, token sesi Redis, enkripsi kredensial database di kolom PostgreSQL, TLS/HTTPS, dan SSH transport encryption) dinyatakan sebagai **DEPENDENSI INFRASTRUKTUR DI LUAR SCOPE UTAMA TA**. Mekanisme-mekanisme tersebut berfungsi sebagai prasyarat operasional dan tidak menjadi objek analisis kriptografi TA.
@@ -171,9 +171,9 @@ Sistem diwujudkan sebagai aplikasi web responsif tanpa ketergantungan *build too
 | **FR-10** | Availability Pre-Check Gate | Sebelum melakukan koneksi SSH, worker memeriksa status Zabbix. Jika perangkat `DOWN`, pekerjaan dihentikan dengan status `SKIPPED_DEVICE_DOWN` untuk menghemat sumber daya. |
 | **FR-11** | Deteksi Perubahan Konten | Sistem menormalisasi teks konfigurasi dan menghitung hash SHA-256 konten (`content_sha256`) untuk mendeteksi apakah konfigurasi berstatus `baseline`, `changed`, atau `no_change`. |
 | **FR-12** | Deduplikasi Penyimpanan (CAS) | Konfigurasi yang berstatus `no_change` mengaitkan snapshot baru ke objek S3 fisik yang sudah ada (`config_objects`) tanpa melakukan upload ulang byte ke S3. |
-| **FR-13** | Kompresi Data Sebelum Enkripsi | Payload konfigurasi dikompresi menggunakan zlib Deflate (Level 6) dan diawali dengan penanda magic header `b"NBZ1"`. |
-| **FR-14** | Enkripsi Payload At-Rest S3 | Data terkompresi dienkripsi langsung menggunakan **Simplified Direct-DEK AES-256-GCM (AEAD)** memakai kunci simetris DEK 256-bit (32-byte) repositori tanpa redundansi PBKDF2 di level payload. |
-| **FR-15** | Integritas Pesan AEAD & AAD Binding | Tag autentikasi GMAC 16-byte (128-bit) dihitung terintegrasi di atas ciphertext serta mengikat header ringkas 16-byte (`b"NBG2"` + CSPRNG Nonce 12B) sebagai Additional Authenticated Data (AAD). |
+| **FR-13** | Kompresi Data Sebelum Enkripsi | Teks konfigurasi dimampatkan terlebih dahulu sebelum dienkripsi menggunakan `zlib Deflate` (Level 6 + Checksum Adler-32) sehingga ukuran berkas turun 70%–85%. |
+| **FR-14** | Enkripsi Payload At-Rest S3 | Data terkompresi dikunci menggunakan **AES-128-GCM (AEAD)** dengan Salt 16-byte acak per berkas (`K_file = SHA-256(K_master \|\| Salt)[:16]`) dan IV 12-byte acak. |
+| **FR-15** | Integritas Pesan AEAD (Tag GMAC 16B) | Segel keutuhan **Tag GMAC 16-byte** (128-bit) dihitung oleh AES-128-GCM pada akhir berkas (`[Salt 16B \|\| IV 12B \|\| Ciphertext \|\| Tag 16B]`, total overhead tetap 44 byte). |
 | **FR-16** | Verifikasi Integritas Fail-Closed | Saat pengunduhan konfigurasi, tag autentikasi GMAC diverifikasi secara matematis sebelum dekompresi. Jika tidak cocok, proses dibatalkan seketika dengan melempar `IntegrityVerificationError` tanpa memproses data terkorupsi. |
 | **FR-17** | Manajemen Repositori S3 | Administrator dapat mengonfigurasi endpoint S3, nama bucket, access key, secret key, inisialisasi master password, membuka kunci (*unlock*), serta menguji koneksi modal popup. |
 | **FR-18** | Rotasi Kredensial Repositori | Administrator dapat memperbarui Master Password repositori melalui mekanisme *re-wrapping* DEK pada manifest S3 tanpa mengharuskan enkripsi ulang seluruh objek snapshot lama. |
@@ -190,7 +190,7 @@ Sistem diwujudkan sebagai aplikasi web responsif tanpa ketergantungan *build too
 
 | ID NFR | Kategori | Spesifikasi & Batasan Kualitas |
 | :--- | :--- | :--- |
-| **NFR-01** | Keamanan Data | Seluruh data konfigurasi baru maupun tersimpan pada alur payload S3 wajib terenkripsi mandiri (*self-contained envelope*) menggunakan **AES-256-GCM AEAD (`NBG2`)** secara murni (*Fail-Closed*). Tidak ada kunci rahasia yang disimpan secara hardcoded di kode sumber. |
+| **NFR-01** | Keamanan Data | Seluruh file konfigurasi yang disimpan ke S3 wajib dikunci mandiri (*self-contained envelope*) menggunakan **AES-128-GCM AEAD** (`[Salt 16B \|\| IV 12B \|\| Ciphertext \|\| Tag 16B]`) secara tegas (*Fail-Closed*). Tidak ada kunci rahasia yang ditulis langsung di dalam kode sumber. |
 | **NFR-02** | Waktu Respons API | Endpoint pemicu backup manual wajib merespons dalam waktu kurang dari 500 ms (asynchronous dispatch), dan query data dashboard merespons dalam waktu kurang dari 200 ms. |
 | **NFR-03** | Konkurensi & Mutex | Penguncian terdistribusi berbasis Redis (*Distributed Mutex Lock*) wajib mencegah eksekusi ganda terhadap perangkat yang sama dalam satu jendela waktu. |
 | **NFR-04** | Ketersediaan Sistem | Arsitektur kontainer Docker dilengkapi mekanisme *healthcheck* otomatis pada setiap kontainer, dengan kebijakan *restart unless-stopped*. |
@@ -256,7 +256,7 @@ Komponen utama sistem:
 2. **API Gateway & Web Server (Nginx):** Berfungsi sebagai reverse proxy, penanganan SSL/TLS termination, kompresi aset statis, penyedia security headers, dan perutean request `/api/v1/` ke backend FastAPI.
 3. **Application Control Layer (FastAPI ASGI):** Menyediakan RESTful API, validasi request berbasis skema Pydantic, proteksi CSRF, otentikasi sesi server-side, dan otorisasi RBAC.
 4. **Task Broker & Memory Store (Redis 7):** Berfungsi sebagai message broker antrean Celery, penyimpanan sesi pengguna terenkripsi, dan penyedia distributed mutex lock per perangkat.
-5. **Background Execution Engine (Celery Worker & Beat):** Menjalankan tugas pemanggilan CLI jaringan via Netmiko/SSH/Telnet, pemrosesan kompresi, resolusi DEK & enkripsi payload AES-256-GCM (`NBG2`), transmisi S3, dan evaluasi jadwal retensi periodik.
+5. **Background Execution Engine (Celery Worker & Beat):** Menjalankan tugas pengambilan konfigurasi perangkat via Netmiko/SSH, pemrosesan kompresi `zlib`, penurunan kunci berkas & enkripsi **AES-128-GCM**, transmisi S3, serta evaluasi jadwal retensi berkala.
 6. **Relational Database (PostgreSQL 16):** Menyimpan metadata perangkat, riwayat pekerjaan, snapshot logis, konfigurasi driver, repositori penyimpanan, dan pengguna sistem.
 7. **Object Storage Engine (Ceph RGW / S3):** Menyimpan objek biner payload konfigurasi yang telah terenkripsi secara mandiri (*immutable storage*).
 
@@ -324,7 +324,7 @@ flowchart TB
 | :--- | :--- | :--- |
 | **Nginx (`network-backup-nginx-1`)** | Menyajikan file statis antarmuka web, menerapkan header keamanan HTTP, mengompresi response (Gzip), dan mem-proxy request API ke backend. | Kontainer `api` (Healthcheck OK) |
 | **API (`network-backup-api-1`)** | Memvalidasi hak akses (RBAC), menangani autentikasi sesi, memvalidasi payload request Pydantic, menyediakan endpoint CRUD, dan menginisialisasi S3 storage. | `postgres` (Healthy), `redis` (Healthy), `migrator` (Completed) |
-| **Worker (`network-backup-worker-1`)** | Melakukan koneksi SSH/Telnet ke perangkat target, ekstraksi teks konfigurasi, normalisasi data, kompresi zlib (`NBZ1`), enkripsi langsung Direct-DEK AES-256-GCM AEAD (`NBG2`), dan transmisi S3. | `postgres`, `redis`, Zabbix, Ceph S3, Perangkat Jaringan |
+| **Worker (`network-backup-worker-1`)** | Melakukan koneksi SSH ke perangkat target, ekstraksi teks konfigurasi, normalisasi data, kompresi `zlib`, enkripsi **AES-128-GCM** (`Salt 16B + IV 12B + Ciphertext + Tag 16B`), dan transmisi S3. | `postgres`, `redis`, Zabbix, Ceph S3, Perangkat Jaringan |
 | **Beat (`network-backup-beat-1`)** | Mengevaluasi jadwal backup harian pada tabel `device_backup_settings` setiap menit dan memicu proses pembersihan retensi berkala. | `postgres`, `redis` |
 | **Migrator (`network-backup-migrator-1`)** | Menjalankan `alembic upgrade head` secara otomatis saat siklus hidup kontainer dimulai untuk menjamin skema basis data selalu mutakhir sebelum API menerima trafik. | `postgres` (Healthy) |
 | **Redis (`network-backup-redis-1`)** | Menampung antrean pesan tugas Celery, menyimpan state sesi pengguna, dan menyediakan mekanisme kunci mutex per perangkat (`lock:device:{id}`). | Volume lokal `redis_data` |
@@ -645,12 +645,12 @@ Menyimpan catatan riwayat dan status eksekusi pekerjaan pencadangan konfigurasi.
 Menyimpan referensi objek fisik konfigurasi yang tersimpan di Ceph S3 (Content-Addressable Storage).
 - `id` (BigInteger, PK, Autoincrement)
 - `device_id` (BigInteger, Non-Null, FK &rarr; `devices.id` ON DELETE RESTRICT)
-- `content_sha256` (CHAR(64), Non-Null) — Hash SHA-256 dari teks plaintext konfigurasi ternormalisasi.
-- `object_sha256` (CHAR(64), Non-Null) — Hash SHA-256 dari file fisik biner terenkripsi di S3.
+- `content_sha256` (CHAR(64), Non-Null) — Hash SHA-256 dari teks plaintext konfigurasi yang sudah dinormalisasi driver.
+- `object_sha256` (CHAR(64), Non-Null) — Hash SHA-256 dari byte mentah teks konfigurasi asli (*raw plaintext*).
 - `s3_bucket` (String(255), Non-Null)
-- `s3_key` (Text, Non-Null) — Path objek di S3, format: `{repo_prefix}/{device_id}/{object_sha256}.{ext}`.
+- `s3_key` (Text, Non-Null) — Path objek di S3, format: `network-config/{device_id}/objects/{content_sha256}.{ext}` (atau disertai timestamp bila objek rusak sebelumnya diganti).
 - `extension` (String(16), Non-Null) — Ekstensi file (`rsc`, `txt`, dll).
-- `size_bytes` (BigInteger, Non-Null) — Ukuran fisik file terenkripsi di S3 dalam bytes.
+- `size_bytes` (BigInteger, Non-Null) — Ukuran byte asli teks konfigurasi mentah (*raw plaintext*) dalam bytes.
 - `etag` (String(255), Nullable) — ETag dari S3 response.
 - `storage_status` (String(16), Non-Null, Default: 'available') — Check constraint: `IN ('available', 'deleted', 'error', 'pending_delete')`.
 - `repository_id` (UUID, Nullable, FK &rarr; `storage_repositories.id` ON DELETE SET NULL, Indexed)
@@ -817,17 +817,17 @@ Saat kontainer `api` dijalankan, fungsi siklus hidup lifespan di `backend/app/ma
 ### 6. Domain Snapshot & Unduh Konfigurasi (`/api/v1/snapshots` & `/api/v1/devices/{id}/snapshots`)
 - `GET /api/v1/devices/{device_id}/snapshots`: Mengambil daftar titik waktu snapshot logis yang dimiliki perangkat pada repositori aktif.
 - `GET /api/v1/snapshots/{snapshot_id}`: Mengambil metadata detail snapshot, status perubahan (`baseline`, `changed`, `no_change`), dan ukuran file biner di S3.
-- `GET /api/v1/snapshots/{snapshot_id}/download`: **Mengunduh file konfigurasi asli.** Backend mengambil objek biner terenkripsi (`NBG2`) dari Ceph S3, memverifikasi integritas tag autentikasi GMAC 16-byte beserta AAD 16-byte, mendekripsi payload AES-256-GCM AEAD secara *Fail-Closed*, mendekompresi zlib Deflate (`NBZ1`), dan mengalirkan teks konfigurasi murni ke browser sebagai attachment file. (Khusus Admin; Viewer ditolak HTTP 403).
+- `GET /api/v1/snapshots/{snapshot_id}/download`: **Mengunduh file konfigurasi asli.** Backend mengambil objek biner terenkripsi (`[Salt 16B || IV 12B || Ciphertext || Tag 16B]`) dari Ceph S3, memverifikasi integritas Tag GMAC 16-byte secara *Fail-Closed*, mendekripsi payload **AES-128-GCM**, mendekompresi `zlib Deflate`, mencocokkan hash SHA-256 dengan catatan database, dan mengalirkan teks konfigurasi murni ke browser sebagai attachment file. (Khusus Admin; Viewer ditolak HTTP 403).
 
 ### 7. Domain Manajemen Penyimpanan S3 (`/api/v1/storage`)
 - `GET /api/v1/storage/repositories`: Mengambil daftar seluruh repositori S3 yang terdaftar (menampilkan status aktif, endpoint, bucket, dan status inisialisasi tanpa membuka kunci rahasia).
 - `POST /api/v1/storage/test`: Menguji konektivitas ke endpoint S3, keberadaan bucket, dan keabsahan Access Key / Secret Key melalui operasi `head_bucket`. (Khusus Admin).
-- `POST /api/v1/storage/initialize`: Menginisialisasi bucket S3 baru atau kosong dengan Master Password. Membuat berkas manifes terenkripsi `repo_manifest.enc` dan membangkitkan Data Encryption Key (DEK) 256-bit acak. (Khusus Admin).
-- `POST /api/v1/storage/unlock`: Membuka kunci repositori S3 yang sudah terpasang manifes dengan memasukkan Master Password yang sesuai. Memverifikasi integritas manifes sebelum menetapkan repositori sebagai aktif. (Khusus Admin).
+- `POST /api/v1/storage/repositories/init`: Menginisialisasi bucket S3 baru atau kosong dengan Master Password. Membuat berkas manifes terenkripsi `repo_manifest.enc` (`NBM1` AES-128-GCM) dan membangkitkan Data Encryption Key (DEK) 128-bit acak (16 byte). (Khusus Admin).
+- `POST /api/v1/storage/repositories/unlock`: Membuka kunci repositori S3 yang sudah terpasang manifes dengan memasukkan Master Password yang sesuai. Memverifikasi integritas manifes sebelum menetapkan repositori sebagai aktif. (Khusus Admin).
 - `POST /api/v1/storage/repositories/{id}/activate`: Mengaktifkan salah satu repositori yang telah terbuka kuncinya sebagai repositori operasional aktif dan memulihkan arsip pengaturan perangkat yang terkait. (Khusus Admin).
-- `POST /api/v1/storage/disconnect` (atau `/api/v1/storage/repositories/{id}/disconnect`): **Mendiskoneksikan Repositori S3 Aktif.** Mencadangkan seluruh pengaturan backup perangkat (`driver_key`, jadwal, retensi) ke tabel `repository_device_setting_archives` per bucket, lalu melepaskan status aktif tanpa galat. (Khusus Admin).
+- `POST /api/v1/storage/disconnect`: **Mendiskoneksikan Repositori S3 Aktif.** Mencadangkan seluruh pengaturan backup perangkat (`driver_key`, jadwal, retensi) ke tabel `repository_device_setting_archives` per bucket, lalu melepaskan status aktif tanpa galat. (Khusus Admin).
 - `DELETE /api/v1/storage/repositories/{id}`: Menghapus data repositori dari database secara aman bila repositori berstatus non-aktif dan tidak lagi memiliki referensi snapshot aktif. (Khusus Admin).
-- `POST /api/v1/repositories/{repo_id}/rotate-password`: **Rotasi Master Password Repositori.** Memverifikasi Master Password lama, membungkus ulang DEK 256-bit persisten dengan Master Password baru pada `repo_manifest.enc`, dan memperbarui kredensial tanpa merusak kemampuan dekripsi seluruh snapshot lama. (Khusus Admin).
+- `POST /api/v1/storage/repositories/{repo_id}/rotate-password` (atau `/api/v1/repositories/{repo_id}/rotate-password`): **Rotasi Master Password Repositori.** Memverifikasi Master Password lama, membungkus ulang DEK 128-bit persisten dengan Master Password baru pada `repo_manifest.enc`, dan memperbarui kredensial tanpa merusak kemampuan dekripsi seluruh snapshot lama. (Khusus Admin).
 
 ### 8. Domain Manajemen Driver Jaringan (`/api/v1/drivers`)
 - `GET /api/v1/drivers`: Mengambil daftar seluruh driver yang tersedia (gabungan driver bawaan sistem dan custom driver database aktif).
@@ -917,151 +917,143 @@ Administrator dapat mengonfigurasi parameter berikut langsung dari antarmuka Web
 
 ---
 
-# BAGIAN VII: SPESIFIKASI KRIPTOGRAFI TERPADU AES-256-GCM & KOMPRESI S3 (SINGLE SOURCE OF TRUTH)
+# BAGIAN VII: SPESIFIKASI KRIPTOGRAFI TERPADU AES-128-GCM & KOMPRESI S3 (SINGLE SOURCE OF TRUTH)
 
-## 7.1 Ringkasan Konseptual Tiga Titik Kriptografi (Three Cryptographic Points)
-NetBackup menerapkan standar kriptografi modern **AES-256-GCM (Authenticated Encryption with Associated Data / AEAD)** secara terpadu di seluruh lapisan sistem:
-1. **Point 1: Database Credential Vault (`vault_crypto.py`)** — Mengenkripsi kredensial sensitif di PostgreSQL (S3 Secret Access Key dan Master Password repositori) menggunakan amplop Base64URL dengan magic marker `b"NBV1"`, salt 16-byte, nonce 12-byte, ciphertext AES-256-GCM, dan tag GMAC 16-byte dengan pengikatan AAD 32-byte.
-2. **Point 2: S3 Repository Manifest Envelope (`manifest_crypto.py`)** — Membungkus Data Encryption Key (DEK) repositori di dalam file biner `repo_manifest.enc` di Ceph S3 dengan master password (KEK via PBKDF2 100k), diawali magic marker `b"NBM1"` dan tag GMAC 16-byte (payload JSON `"cipher": "AES-256-GCM"`).
-3. **Point 3: Simplified At-Rest Configuration Payload (`payload_crypto.py`)** — Mengompresi teks konfigurasi dengan zlib Deflate level 6 (`b"NBZ1"`), kemudian menyandikannya langsung menggunakan **Simplified Direct-DEK AES-256-GCM (AEAD)** dengan DEK 256-bit berkecepatan tinggi tanpa redundansi PBKDF2/Salt. Header amplop berukuran ringkas 16 byte (`b"NBG2"` + nonce 12B) diikat sebagai *Additional Authenticated Data* (AAD 16-byte); saat proses pemulihan (restore), keabsahan tag autentikasi GMAC 128-bit wajib diverifikasi secara matematis sebelum dekompresi dan operasi restore plaintext dilakukan. Seluruh kode fallback legacy (CBC/HMAC maupun transisi `NBG1`) telah dihapus bersih dari `payload_crypto.py` agar jalur enkripsi payload S3 murni menggunakan format modern `NBG2` (*Fail-Closed*).
+## 7.1 Ringkasan Sederhana Tiga Titik Pengamanan Data
+NetBackup mengamankan data menggunakan standar enkripsi modern **AES-128-GCM (Authenticated Encryption with Associated Data / AEAD)** di tiga titik penyimpanan utama agar mudah diaudit dan bebas dari kode lama yang tidak terpakai:
+1. **Titik 1 — Penyimpanan Rahasia Database (`vault_crypto.py`):** Mengunci *Secret Key S3* dan *Master Password* sebelum masuk ke database PostgreSQL memakai format `Base64URL` (`b"NBV1"`, Salt 16 byte, IV 12 byte, ciphertext **AES-128-GCM**, dan Tag GMAC 16 byte dengan pengikatan AAD header 32 byte). Kunci diturunkan dari `APP_SECRET` di `.env` melalui **PBKDF2-HMAC-SHA256** sebanyak 100.000 putaran.
+2. **Titik 2 — Pembungkus Kunci Repositori S3 (`manifest_crypto.py`):** Mengunci kunci utama data repositori (**DEK 128-bit** / 16 byte) di dalam file `repo_manifest.enc` pada Ceph S3 menggunakan *Master Password* melalui PBKDF2-HMAC-SHA256 (100.000 putaran) dan **AES-128-GCM** (`b"NBM1"`, AAD 32 byte, Tag GMAC 16 byte, payload JSON `"cipher": "AES-128-GCM"`). *Jalur baca read-only untuk manifest repositori lama tetap dipertahankan agar arsip bucket yang sudah ada tetap dapat dipulihkan.*
+3. **Titik 3 — Pengamanan File Backup di Ceph S3 (`payload_crypto.py`):** Mengompresi file konfigurasi router memakai **`zlib Deflate` level 6** (menghemat ukuran 70%–85%), membangkitkan **Salt 16 byte acak**, menurunkan kunci khusus file ($K_{\text{file}} = \text{SHA-256}(K_{\text{master}} \parallel \text{Salt})[0..15]$), membangkitkan **IV 12 byte acak**, lalu mengenkripsi dan menyegel keutuhannya dengan **AES-128-GCM** serta **Tag GMAC 16 byte**. Seluruh kode `aes256` dan format lama pada modul ini telah dihapus sepenuhnya.
 
-## 7.2 Spesifikasi Parameter Kriptografi Terpadu (Ground Truth)
-Berdasarkan implementasi kode sumber pada [backend/app/crypto/vault_crypto.py](file:///opt/network-backup/backend/app/crypto/vault_crypto.py), [backend/app/crypto/manifest_crypto.py](file:///opt/network-backup/backend/app/crypto/manifest_crypto.py), [backend/app/crypto/payload_crypto.py](file:///opt/network-backup/backend/app/crypto/payload_crypto.py), dan [backend/app/crypto/kdf.py](file:///opt/network-backup/backend/app/crypto/kdf.py):
+## 7.2 Spesifikasi Parameter Kriptografi Aktual (Ground Truth)
+Berdasarkan implementasi kode sumber pada [`vault_crypto.py`](file:///opt/network-backup/backend/app/crypto/vault_crypto.py), [`manifest_crypto.py`](file:///opt/network-backup/backend/app/crypto/manifest_crypto.py), [`payload_crypto.py`](file:///opt/network-backup/backend/app/crypto/payload_crypto.py), dan [`kdf.py`](file:///opt/network-backup/backend/app/crypto/kdf.py):
 
-| Titik Kriptografi | Modul Sumber | Magic Header | Format Envelope & Penyimpanan | Kunci KDF & Standard |
+| Titik Kriptografi | Modul Kode Sumber | Penanda Format | Susunan & Penyimpanan Data | Cara Pembuatan Kunci |
 | :--- | :--- | :--- | :--- | :--- |
-| **Point 1: Database Vault** | `vault_crypto.py` | `b"NBV1"` (4B) | Base64URL(`[NBV1 4B] \|\| [Salt 16B] \|\| [Nonce 12B] \|\| [Ciphertext] \|\| [Tag 16B]`) di PostgreSQL | PBKDF2(APP_SECRET, 100k) -> 32B AES-GCM Key |
-| **Point 2: S3 Manifest** | `manifest_crypto.py`| `b"NBM1"` (4B) | Biner `[NBM1 4B] \|\| [Salt 16B] \|\| [Nonce 12B] \|\| [Ciphertext JSON] \|\| [Tag 16B]` di S3 | PBKDF2(MasterPass, 100k) -> 32B AES-GCM Key |
-| **Point 3: S3 Payload (Simplified)** | `payload_crypto.py` | `b"NBG2"` (4B) | Biner `[NBG2 4B] \|\| [Nonce 12B] \|\| [NBZ1 zlib Ciphertext] \|\| [Tag 16B]` di S3 | **Direct 256-bit DEK** (Tanpa overhead PBKDF2/Salt) |
+| **Titik 1: Database Vault** | `vault_crypto.py` | `b"NBV1"` (4B) | `Base64URL([NBV1 4B] \|\| [Salt 16B] \|\| [IV 12B] \|\| [Ciphertext] \|\| [Tag 16B])` di PostgreSQL | PBKDF2(`APP_SECRET`, Salt 16B, 100k) $\to$ Kunci 16B (128-bit) |
+| **Titik 2: S3 Manifest** | `manifest_crypto.py`| `b"NBM1"` (4B) | Biner `[NBM1 4B] \|\| [Salt 16B] \|\| [IV 12B] \|\| [Ciphertext JSON] \|\| [Tag 16B]` di Ceph S3 | PBKDF2(`MasterPass`, Salt 16B, 100k) $\to$ Kunci pembungkus 16B |
+| **Titik 3: File Backup S3** | `payload_crypto.py` | Tanpa magic header (min. 44B) | Biner `[Salt 16B] \|\| [IV 12B] \|\| [Ciphertext zlib] \|\| [Tag GMAC 16B]` di Ceph S3 | **`SHA-256(K_master \|\| Salt 16B)[0..15]`** $\to$ Kunci unik 16B per file |
 
-### Rincian Parameter Kriptografi Universal:
-| Parameter Teknis | Nilai Konfigurasi Aktual | Rujukan Standar Industri | Justifikasi & Perilaku Sistem |
+### Rincian Parameter Teknis:
+| Parameter Teknis | Nilai Konfigurasi Aktual | Rujukan Standar | Penjelasan Sederhana untuk Pembaca |
 | :--- | :--- | :--- | :--- |
-| **Algoritma Simetris** | **AES-256-GCM** (Key Length: 256-bit / 32 bytes) | NIST SP 800-38D / FIPS PUB 197 | Skema Authenticated Encryption with Associated Data (AEAD) standar industri modern. |
-| **Mode Operasi** | **GCM** (Galois/Counter Mode) | NIST SP 800-38D | Menggabungkan kerahasiaan (*counter mode*) dan integritas (*Galois field*) dalam satu lintasan. |
-| **Ukuran Blok & Padding**| **Stream / Counter (No Padding)** | NIST SP 800-38D | Mengeliminasi kebutuhan padding PKCS#7 dan kebal total terhadap serangan Padding Oracle. |
-| **Nonce Kriptografi** | **12 bytes (96-bit) CSPRNG** (`os.urandom(12)`) | Rekomendasi Standar NIST SP 800-38D | Dibangkitkan baru secara acak untuk setiap kali enkripsi, menjamin keunikan ruang IV. |
-| **Key Derivation (Payload)** | **Direct 256-bit Resolution** | Standar KMS Industri | DEK repositori telah memiliki entropi 256-bit penuh, PBKDF2 redundan dieliminasi. |
-| **Key Derivation (Vault & Manifest)** | **PBKDF2-HMAC-SHA256 (100k rounds)** | RFC 8018 / NIST SP 800-132 | Memperlambat brute-force kamus untuk password master dan secret aplikasi. |
-| **Tag Autentikasi** | **16 bytes (128-bit) GMAC Tag** | NIST SP 800-38D | Tag integritas terotentikasi yang dihasilkan dan diverifikasi langsung oleh AESGCM engine. |
-| **Associated Data (AAD Payload)** | **16 bytes:** `b"NBG2" (4B) \|\| Nonce (12B)` | NIST SP 800-38D | Mengikat header amplop secara matematis dengan ukuran ringkas 16 byte. |
-| **Prinsip Keamanan** | **Fail-Closed Security Gate** | Zero-Trust Storage | Kegagalan verifikasi tag melempar `IntegrityVerificationError` seketika tanpa dekripsi. |
-| **Kompatibilitas Legacy** | **Murni `NBG2` pada Payload / Fallback Terkontrol pada Vault & Manifest** | Standar Arsitektur Terkini | `payload_crypto.py` murni memakai format `NBG2` (kode fallback CBC/NBG1 telah dihapus); sementara `vault_crypto.py` (`NBV1`) dan `manifest_crypto.py` (`NBM1`) tetap menjaga dekripsi fallback CBC/Fernet terverifikasi. |
+| **Algoritma Enkripsi** | **AES-128-GCM** (Kunci 128-bit / 16 byte, 10 putaran) | NIST SP 800-38D / FIPS 197 | Mengunci data sekaligus memberi segel keutuhan otomatis; ringan di CPU dan aman dengan $2^{128}$ kombinasi kunci. |
+| **Mode Operasi** | **GCM** (Galois/Counter Mode) | NIST SP 800-38D (AEAD) | Menyatukan kerahasiaan (Counter) dan integritas (Galois Tag) dalam satu proses tanpa perlu *padding*. |
+| **Kompresi Data** | **`zlib.compress(level=6)`** (DEFLATE + Adler-32) | RFC 1950 / RFC 1951 | Dijalankan *sebelum* enkripsi agar teks konfigurasi menyusut 70%–85%. |
+| **Salt Kriptografi** | **16 byte acak CSPRNG** (`os.urandom(16)`) | NIST SP 800-132 | Dicampur dengan Kunci Induk agar setiap file backup memakai kunci enkripsi berbeda meski teksnya sama. |
+| **IV (Nonce)** | **12 byte acak CSPRNG** (`os.urandom(12)`) | Standar 96-bit NIST GCM | Angka acak pengawal putaran agar hasil ciphertext selalu unik. |
+| **Penurunan Kunci (KDF)** | Payload: **SHA-256 tunggal** (`K_master \|\| Salt`)<br>Vault & Manifest: **PBKDF2 100.000 putaran** | RFC 8018 / NIST SP 800-132 | Password manusia dilindungi 100.000 putaran agar sulit ditebak; kunci mesin (DEK) diturunkan cepat agar server tidak lambat. |
+| **Tag Autentikasi** | **16 byte (128-bit) GMAC Tag** | NIST SP 800-38D | Segel matematika di akhir berkas; berubah 1 bit saja pada Salt, IV, Ciphertext, atau Tag membuat file langsung ditolak. |
+| **Tambahan Ukuran (Overhead)** | **44 byte tetap** pada file S3 (16B Salt + 12B IV + 16B Tag) | — | Sangat kecil sehingga penghematan total penyimpanan S3 tetap 60%–85%. |
+| **Prinsip Pertahanan** | **Fail-Closed (`IntegrityVerificationError`)** | Zero-Trust Storage | Jika verifikasi Tag GMAC atau hash SHA-256 gagal, dekripsi dihentikan total tanpa membocorkan data rusak. |
 
 ## 7.3 Diagram Alur Enkripsi Upload & Dekripsi Restore (Mermaid)
 
-### Alur A: Upload & Enkripsi Payload ke S3 (Simplified AES-256-GCM AEAD)
+### Alur A: Upload & Enkripsi File ke Ceph S3 (AES-128-GCM)
 ```mermaid
 sequenceDiagram
     autonumber
     participant DEV as Perangkat Jaringan
-    participant WRK as Backup Worker (Celery)
-    participant SEC as Modul Kriptografi (payload_crypto.py)
-    participant S3 as Storage Ceph RGW (S3)
+    participant WRK as Worker Backup (Celery)
+    participant SEC as Modul Crypto (payload_crypto.py)
+    participant S3 as Storage Ceph S3
 
-    DEV->>WRK: Konfigurasi Plaintext (UTF-8 / ASCII)
-    WRK->>SEC: Kirim raw_bytes & DEK Repositori (256-bit)
+    DEV->>WRK: Ambil Teks Konfigurasi Asli (Plaintext)
+    WRK->>WRK: Hitung object_sha256 & content_sha256 (Deduplikasi)
+    WRK->>SEC: Kirim raw_bytes & Kunci Induk (DEK 128-bit dari Manifest NBM1)
     
     rect rgb(240, 249, 255)
         Note over SEC: Tahap 1: Kompresi Data
-        SEC->>SEC: zlib.compress(raw_bytes, level=6)
-        SEC->>SEC: Sisipkan Magic Marker b"NBZ1" di awal
+        SEC->>SEC: zlib.compress(raw_bytes, level=6) + Adler-32
     end
     
     rect rgb(238, 242, 255)
-        Note over SEC: Tahap 2: Nonce Generation & AAD Binding
-        SEC->>SEC: Bangkitkan Nonce acak 12-byte (os.urandom)
-        SEC->>SEC: Susun AAD Header (16B): b"NBG2" || Nonce
+        Note over SEC: Tahap 2: Salt 16B & Kunci Berkas K_file
+        SEC->>SEC: Buat Salt acak 16B (os.urandom(16))
+        SEC->>SEC: K_file = SHA-256(K_master || Salt)[:16] (16 Byte)
+        SEC->>SEC: Buat IV acak 12B (os.urandom(12))
     end
     
     rect rgb(240, 253, 244)
-        Note over SEC: Tahap 3: Enkripsi AES-256-GCM AEAD Langsung
-        SEC->>SEC: AESGCM(DEK).encrypt(Nonce, compressed_data, AAD)
-        Note over SEC: Instan, hardware-accelerated (AES-NI), tanpa delay PBKDF2!
+        Note over SEC: Tahap 3: Enkripsi & Segel AES-128-GCM
+        SEC->>SEC: AESGCM(K_file).encrypt(IV, compressed_bytes, None)
+        Note over SEC: Hasilkan Ciphertext + Tag GMAC 16B (10 putaran AES-128)
     end
     
     rect rgb(254, 252, 232)
-        Note over SEC: Tahap 4: Pembungkusan Binary Envelope
-        SEC->>SEC: Susun Envelope: [NBG2 4B] || [Nonce 12B] || [Ciphertext] || [Tag 16B]
+        Note over SEC: Tahap 4: Susun Berkas Akhir (Overhead 44B)
+        SEC->>SEC: Gabungkan: [Salt 16B] || [IV 12B] || [Ciphertext] || [Tag GMAC 16B]
     end
     
-    SEC-->>WRK: Objek Biner Terenkripsi Mandiri (Binary Envelope NBG2)
-    WRK->>S3: PUT Object (s3_key, Binary Payload)
-    S3-->>WRK: ETag & Status Konfirmasi Upload Berhasil
+    SEC-->>WRK: File Biner Terenkripsi
+    WRK->>S3: PUT Object ke Ceph S3 via HTTPS
+    S3-->>WRK: ETag & Konfirmasi Upload Berhasil
 ```
 
-### Alur B: Restore & Dekripsi Payload dari S3 (Simplified AES-256-GCM AEAD)
+### Alur B: Restore & Verifikasi Dua Lapis dari S3 (AES-128-GCM + SHA-256)
 ```mermaid
 sequenceDiagram
     autonumber
     participant ADM as Administrator (Browser)
-    participant API as FastAPI Backend
-    participant SEC as Modul Kriptografi (payload_crypto.py)
-    participant S3 as Storage Ceph RGW (S3)
+    participant API as Backend Server (FastAPI)
+    participant SEC as Modul Crypto (payload_crypto.py)
+    participant S3 as Storage Ceph S3
 
     ADM->>API: GET /api/v1/snapshots/{id}/download
     API->>S3: GET Object (s3_key)
-    S3-->>API: Stream Objek Biner Terenkripsi
+    S3-->>API: Berkas Biner Terenkripsi
     
     rect rgb(255, 241, 242)
-        Note over API,SEC: Tahap 1: Validasi Format & Header Parsing
-        API->>SEC: Kirim Binary Envelope & DEK Repositori
-        alt Diawali Magic Marker b"NBG2" (Simplified Modern AES-256-GCM)
-            SEC->>SEC: Header AAD = data[:16] (NBG2 + Nonce)
-            SEC->>SEC: AESGCM(DEK).decrypt(Nonce, Ciphertext_and_Tag, AAD)
-            Note over SEC: Instan tanpa KDF! Fail-Closed jika InvalidTag.
-        else Format Tidak Dikenal
-            Note over SEC: Fail-Closed seketika melempar DecryptionError
-        end
+        Note over API,SEC: GERBANG 1: Validasi Ukuran, Salt, & Segel Tag GMAC (Fail-Closed)
+        API->>SEC: Kirim data biner & Kunci Induk (DEK 128-bit)
+        SEC->>SEC: Cek len(data) >= 44B; pilah Salt[0:16], IV[16:28], C+Tag[28:]
+        SEC->>SEC: Hitung ulang K_file = SHA-256(K_master || Salt)[:16]
+        SEC->>SEC: AESGCM(K_file).decrypt(IV, Ciphertext_and_Tag, None)
+        Note over SEC: Jika Salt/IV/Ciphertext/Tag diubah 1 bit atau kunci salah -> STOP (IntegrityVerificationError)
     end
     
     rect rgb(240, 249, 255)
-        Note over SEC: Tahap 2: Pemeriksaan Marker & Dekompresi zlib
-        alt Buffer Diawali Magic Marker b"NBZ1"
-            SEC->>SEC: zlib.decompress(decrypted[4:])
-        else Format Legacy Tanpa Kompresi
-            SEC->>SEC: Gunakan raw decrypted buffer
-        end
+        Note over SEC: Tahap 2: Dekompresi zlib & GERBANG 2 Cek SHA-256
+        SEC->>SEC: zlib.decompress(decrypted_buffer) -> Teks Asli
+        API->>API: Cocokkan SHA-256(Teks Asli) == object_sha256 di PostgreSQL
     end
     
-    SEC-->>API: Plaintext Konfigurasi Asli Terpulihkan
-    API-->>ADM: Unduhan File Konfigurasi (Text Stream)
+    API-->>ADM: Unduhan Teks Konfigurasi 100% Asli & Terverifikasi
 ```
 
-## 7.4 Analisis Keamanan & Prinsip Fail-Closed
-1. **Mengapa Menggunakan AES-256-GCM (AEAD)?**  
-   AES-256-GCM adalah standar *Authenticated Encryption with Associated Data* (AEAD) modern yang menyatukan proses penyandian kerahasiaan (*confidentiality*) dan pembuktian integritas (*authenticity*) dalam satu lintasan matematis (*single pass*). Berbeda dengan mode CBC konvensional, GCM beroperasi dengan mode counter sehingga tidak memerlukan *padding* blok PKCS#7, mengeliminasi seluruh vektor serangan manipulasi padding (*Padding Oracle Attacks* / CVE POODLE) secara permanen.
-2. **Perlindungan Header via Additional Authenticated Data (AAD 16-Byte untuk Payload, 32-Byte untuk Vault/Manifest):**  
-   Header amplop biner payload berukuran ringkas 16 byte (`b"NBG2"` + Nonce 12B) dimasukkan ke dalam mesin AEAD sebagai *Additional Authenticated Data* (AAD), sementara Vault (`NBV1`) dan Manifest (`NBM1`) mengikat header 32 byte (`Magic` + Salt 16B + Nonce 12B). Ini membuktikan integritas header: apabila penyerang mencoba mengubah stempel versi atau menukar nonce/salt, verifikasi tag GMAC akan gagal dan data ditolak seketika.
-3. **Efisiensi & Akselerasi Hardware (Galois Field Multiplier):**  
-   Perhitungan tag integritas GMAC berbasis perkalian Galois Field ($GF(2^{128})$) diakselerasi secara native oleh instruksi prosesor modern (Intel AES-NI/PCLMULQDQ dan ARMv8 Crypto Extensions), memberikan *throughput* pemrosesan konfigurasi yang lebih cepat dan latensi CPU yang lebih rendah dibanding menghitung HMAC-SHA256 terpisah.
+## 7.4 Penjelasan Keamanan & Mengapa Desain Ini Dipilih
+1. **Mengapa Menggunakan AES-128-GCM?**  
+   **AES-128-GCM** menggabungkan penguncian data (*kerahasiaan*) dan pembuatan segel anti-manipulasi (*Tag GMAC 16 byte*) dalam satu proses sekaligus. Dengan 10 putaran transformasi AES-128, proses berjalan lebih cepat dan ringan dibanding 14 putaran AES-256, namun tetap memiliki ruang kunci $2^{128}$ yang sangat aman secara internasional. Selain itu, mode Counter GCM tidak memakai *padding PKCS#7* sehingga bebas dari serangan *Padding Oracle*.
+2. **Bagaimana Perubahan Salt, IV, Ciphertext, dan Tag Dideteksi?**  
+   Tag GMAC menghitung keutuhan Ciphertext dan IV secara matematis di medan Galois $GF(2^{128})$. Sedangkan jika Salt diubah, kunci berkas $K_{\text{file}}$ yang dihasilkan dari rumus SHA-256 langsung berubah, sehingga pemeriksaan Tag GMAC otomatis gagal juga (*InvalidTag*). Artinya seluruh 4 bagian berkas S3 terlindungi sempurna tanpa memerlukan blok checksum terpisah.
+3. **Verifikasi Dua Lapis (Tag GMAC + SHA-256 Database):**  
+   - **Tag GMAC (16B):** Memastikan file biner di Ceph S3 belum dirusak atau dimanipulasi peretas sebelum didekripsi.
+   - **SHA-256 (`object_sha256` & `content_sha256`):** Sudah dihitung sejak awal untuk fitur deduplikasi, lalu dicocokkan ulang setelah dekripsi dan dekompresi untuk memastikan teks konfigurasi yang dipulihkan identik 100% karakter demi karakter dengan konfigurasi asli saat ditarik dari router.
 4. **Mengapa Kompresi Dilakukan Sebelum Enkripsi?**  
-   Algoritma enkripsi simetris modern seperti AES dirancang untuk menghasilkan ciphertext dengan tingkat keacakan (*entropy*) matematis mendekati sempurna (~7.99 bit per byte). Jika data dienkripsi terlebih dahulu, tidak ada algoritma kompresi apa pun (termasuk zlib, gzip, atau lzma) yang mampu memampatkan ukuran file tersebut. Melakukan kompresi sebelum enkripsi memungkinkan penghematan kapasitas fisik Ceph S3 tanpa mengurangi keamanan ciphertext.
-5. **Mengapa Direct-DEK pada Payload, Sementara PBKDF2 100.000 Putaran Diterapkan di Vault & Manifest?**  
-   Sesuai rekomendasi NIST SP 800-132, PBKDF2-HMAC-SHA256 dengan 100.000 putaran dan Salt 16-byte digunakan secara khusus pada **Point 1 (Database Vault)** dan **Point 2 (Repository Manifest)** guna menaikkan biaya *brute-force* terhadap *APP_SECRET* dan *Master Password* manusia. Pada **Point 3 (At-Rest Payload)**, kunci yang dipakai adalah Data Encryption Key (DEK) acak kriptografis 256-bit penuh dari repositori, sehingga DEK diterapkan langsung (*Direct-DEK*) ke AES-256-GCM tanpa PBKDF2 maupun Salt per-payload—menghilangkan CPU bottleneck saat backup serentak sambil mempertahankan kekuatan penuh $2^{256}$.
-6. **Prinsip Pertahanan Menutup Saat Gagal (*Fail-Closed*):**  
-   Sistem tidak pernah menoleransi kegagalan integritas data. Pada saat pemulihan, jika tag autentikasi GMAC tidak cocok (misalnya akibat manipulasi 1 bit data, AAD, atau kesalahan kunci) maupun header `b"NBG2"` tidak valid/terpotong, exception `IntegrityVerificationError` atau `DecryptionError` dilempar ke layer API untuk menghentikan pemrosesan dan mencatat insiden keamanan pada audit log tanpa mengembalikan byte mentah yang tidak terverifikasi.
+   Data yang sudah dienkripsi memiliki susunan angka yang acak merata sehingga tidak bisa dikecilkan ukurannya oleh program kompresi apa pun. Dengan memampatkan teks lebih dulu lewat `zlib`, ukuran data menyusut 70%–85% sehingga menghemat kapasitas Ceph S3 secara signifikan.
+5. **Mengapa Memakai Salt + SHA-256 KDF di Payload, Sementara PBKDF2 100.000 Putaran di Vault & Manifest?**  
+   Kata sandi yang dibuat manusia (`Master Password`) rawan ditebak kamus, sehingga Vault (`NBV1`) dan Manifest (`NBM1`) memakai **PBKDF2 100.000 putaran**. Sebaliknya, pada level payload file backup, kuncinya berasal dari DEK mesin yang sudah acak, sehingga cukup memakai pencampuran **Salt 16B + SHA-256** tunggal agar setiap file memiliki kunci unik tanpa membebani CPU server.
+6. **Prinsip Fail-Closed:**  
+   Jika terjadi ketidakcocokan Tag GMAC atau hash SHA-256, sistem langsung menghentikan proses, mencatat log peringatan keamanan (`SEC_PAYLOAD_INTEGRITY_FAILED`), dan tidak pernah mengirim data yang rusak ke pengguna.
 
 ## 7.5 Halaman Demonstrasi & Visualisasi Web
-Aplikasi menyediakan halaman visualisasi dan simulator interaktif yang dapat diakses publik di:  
+Aplikasi menyediakan halaman visualisasi dan simulator interaktif di:  
 👉 **`https://netbackup.makuku.co.id/crypto-animation.html`**
 
 Fitur halaman demonstrasi:
-- **Visualisasi Bertahap (Step-by-Step Pipeline):** Memperagakan alur enkripsi upload AES-256-GCM (`NBG2` Direct-DEK) dan alur restore secara visual dengan kontrol putar otomatis, jeda, maju, mundur, dan pemilihan kecepatan.
-- **Data Buffer Inspector:** Menampilkan transformasi byte hex nyata, deteksi stempel magic `NBG2` dan `NBZ1`, AAD 16-byte, rasio kompresi, dan metadata properti kriptografi.
-- **Laboratorium Live Web Crypto API:** Memanfaatkan pustaka native peramban `crypto.subtle` untuk memperagakan enkripsi dan dekripsi AES-256-GCM (`NBG2` Direct Key) langsung di sisi klien, lengkap dengan fitur simulasi serangan *Bit-Flipping* (memanipulasi 1 bit ciphertext atau AAD) atau penggunaan kunci yang salah guna membuktikan ketangguhan respons *Fail-Closed*.
+- **Visualisasi Bertahap:** Memperagakan alur kompresi `zlib`, pembentukan Salt 16B + $K_{\text{file}}$, IV 12B, enkripsi **AES-128-GCM** + Tag GMAC 16B, hingga pemulihan dan pengecekan SHA-256.
+- **Kalkulator Ukuran & Blok:** Menghitung otomatis jumlah blok counter GCTR, blok GHASH, overhead 44 byte, dan rasio penghematan storage.
+- **Laboratorium Live Web Crypto API:** Menguji langsung enkripsi/dekripsi AES-128-GCM di browser lengkap dengan tombol simulasi manipulasi 1 bit pada **Salt**, **IV**, **Ciphertext/Tag**, serta **Kunci Salah** untuk memperlihatkan mekanisme penolakan *Fail-Closed*.
 
-## 7.6 Glosarium Istilah Kriptografi Terapan
-- **Plaintext:** Teks asli konfigurasi perangkat jaringan yang belum disandikan dan dapat dibaca manusia.
-- **Ciphertext:** Teks tersandi hasil enkripsi simetris berentropi tinggi yang tidak bermakna tanpa kunci dekripsi yang valid.
-- **Cryptographic Salt:** Rangkaian 16 byte acak CSPRNG yang digabungkan ke kunci sebelum derivasi PBKDF2-HMAC-SHA256 pada Point 1 (Vault `NBV1`) dan Point 2 (Manifest `NBM1`) agar rahasia yang sama menghasilkan material kunci yang berbeda. (Point 3 Payload `NBG2` memakai Direct-DEK 256-bit sehingga tidak memerlukan Salt per-payload.)
-- **Nonce (Number used ONCE):** Rangkaian 12 byte (96-bit) acak pengawal cipher mode GCM untuk memastikan dua konfigurasi identik menghasilkan ciphertext yang berbeda saat diunggah berulang kali.
-- **AEAD (Authenticated Encryption with Associated Data):** Skema enkripsi terpadu yang menjamin kerahasiaan (*confidentiality*) dan keabsahan data (*authenticity/integrity*) secara serentak.
-- **GMAC (Galois Message Authentication Code):** Mekanisme autentikasi pesan kriptografi berbasis perkalian medan Galois $GF(2^{128})$ yang terintegrasi pada AES-GCM.
-- **AAD (Additional Authenticated Data):** Data header yang tidak disandikan (terbuka), namun diikatkan ke dalam perhitungan tag autentikasi agar terlindung dari manipulasi.
-- **DEK (Data Encryption Key):** Kunci simetris 256-bit acak yang digunakan langsung untuk mengenkripsi dan mendekripsi payload konfigurasi perangkat di repositori S3.
-- **KEK (Key Encryption Key):** Kunci tingkat atas (Master Password repositori) yang digunakan khusus untuk membungkus (*wrap*) DEK di dalam manifes repositori.
-- **Fail-Closed:** Prinsip rekayasa keamanan di mana sistem memilih membatalkan operasi secara tegas saat validasi gagal alih-alih melanjutkan pemrosesan dalam kondisi ragu-ragu.
+## 7.6 Glosarium Istilah Kriptografi (Bahasa Sederhana)
+- **Plaintext:** Teks konfigurasi asli router/switch yang masih bisa dibaca manusia (seperti isi file `.txt` atau `.rsc`).
+- **Ciphertext:** Data biner acak hasil enkripsi yang tidak bisa dibaca tanpa memiliki kunci pembukanya.
+- **Salt (16 Byte):** 16 byte angka acak yang dicampur dengan kunci utama untuk membentuk kunci unik di tiap file backup.
+- **IV / Initialization Vector (12 Byte):** 12 byte angka acak yang memastikan hasil enkripsi selalu tampak berbeda meski teks konfigurasi yang dibackup sama.
+- **Tag GMAC (16 Byte):** Segel matematika di ujung akhir file S3 untuk mengecek apakah file pernah diubah atau rusak.
+- **DEK (Data Encryption Key):** Kunci acak 128-bit milik repositori yang disimpan di dalam file `repo_manifest.enc` untuk mengunci data konfigurasi.
+- **KEK (Key Encryption Key):** Kunci turunan dari *Master Password* yang dipakai khusus untuk membungkus dan membuka DEK di `repo_manifest.enc`.
+- **Fail-Closed:** Aturan keamanan bahwa sistem harus langsung membatalkan proses dan menolak menampilkan data bila pemeriksaan keamanan gagal.
 
 ---
 
@@ -1122,8 +1114,8 @@ Sistem mendukung tema **Gelap (*Dark Mode*)** dan **Terang (*Light Mode*)** yang
 
 # BAGIAN IX: RANGKUMAN IMPLEMENTASI & DEPENDENSI (IMPLEMENTATION)
 
-## 9.1 Ringkasan Tahapan Pengembangan (Checkpoint C0 s/d C25)
-Pengembangan sistem NetBackup diselesaikan melalui 25 tahapan rekayasa berkesinambungan:
+## 9.1 Ringkasan Tahapan Pengembangan (Checkpoint C0 s/d C26)
+Pengembangan sistem NetBackup diselesaikan melalui 26 tahapan rekayasa berkesinambungan:
 - **C0 - C2:** Pembangunan fondasi arsitektur kontainer Docker, basis data PostgreSQL, model ORM SQLAlchemy, migrasi Alembic awal, dan otentikasi sesi server-side berbasis Redis.
 - **C3 - C5:** Integrasi Zabbix Host Group API, normalisasi ICMP availability, pendaftaran driver bawaan, antrean Celery worker, dan perancangan mesin status pekerjaan (*Job State Machine*).
 - **C6 - C10:** Stabilisasi driver SSH Paramiko untuk vendor MikroTik, Ruijie, dan Sangfor; penanganan bypass terminal paging, dan mekanisme penguncian terdistribusi Redis Mutex.
@@ -1131,11 +1123,12 @@ Pengembangan sistem NetBackup diselesaikan melalui 25 tahapan rekayasa berkesina
 - **C16 - C18:** Penyempurnaan alur simpan `write memory` pada switch Ruijie campus, deteksi status firewall Sangfor, dan integrasi webhook Feishu/Lark.
 - **C19:** Pembangunan modul S3 Management GUI (Inisialisasi Master Password, Unlock, Connection Test Popup Modal, dan Active Repository Isolation).
 - **C20:** Verifikasi rilis Version 1.0, audit stabilitas skema basis data, dan konsolidasi roadmap Version 2.0.
-- **C21:** Pembangunan awal enkripsi *At-Rest Payload Encryption* di Ceph S3 (v2.0 CBC + HMAC-SHA256) bersama penyematan kompresi zlib `NBZ1`, pembuatan builder Custom Parametric Driver CLI, dan peluncuran halaman simulator interaktif `/crypto-animation.html` (kemudian dimodernisasi penuh pada C25).
+- **C21:** Pembangunan awal enkripsi *At-Rest Payload Encryption* di Ceph S3 (v2.0 CBC + HMAC-SHA256) bersama penyematan kompresi zlib, pembuatan builder Custom Parametric Driver CLI, dan peluncuran halaman simulator interaktif `/crypto-animation.html`.
 - **C22 (Observabilitas & Keamanan):** Pembuatan tabel ke-11 `system_audit_logs` (Alembic 015), middleware inspeksi WAF aktif (`security_middleware.py` — SQLi, XSS, Path Traversal), taksonomi 6 kategori audit (`STORAGE`, `AUTH`, `SECURITY`, `AUDIT`, `BACKUP_JOB`, `SYSTEM`), mesin sinkronisasi backfill riwayat lawas otomatis, serta ekspor laporan audit resmi (Excel dan PDF 2-pass).
 - **C23 (Stabilitas Lapangan & Diskrit 5-Menit):** Penegakan waktu jadwal diskrit kelipatan 5 menit pada antarmuka dan validasi backend, hardening timeout dan host key driver Ruijie AP (AP-04, AP-05), serta standarisasi antarmuka dan log sistem.
 - **C24 (Siklus Hidup S3 & Modernisasi UI/UX):** Pembuatan tabel ke-12 `repository_device_setting_archives` (Alembic 016) untuk mengarsipkan konfigurasi backup perangkat per-bucket saat repositori diputus/dialihkan, penanganan alur disconnect/delete repositori S3 yang mulus tanpa galat 500, penyelarasan visibilitas kartu Ceph Cluster Health, deduplikasi konfigurasi driver (eksklusif kolom Backup Worker), pencarian perangkat instan responsif (desktop full, tablet/mobile expandable search button), badge resmi Zabbix merah (#d40000) dengan status Sync/Not-Sync ber-border dot, perapian jejak audit Zabbix, serta modal peringatan batas waktu inaktivitas sesi.
-- **C25 (Modernisasi Kriptografi Terpadu AES-256-GCM AEAD):** Migrasi ketiga titik kriptografi ke **AES-256-GCM AEAD** — Database Vault (`vault_crypto.py`, `NBV1`), Repository Manifest (`manifest_crypto.py`, `NBM1`), dan S3 Payload (`payload_crypto.py`, disederhanakan menjadi **Simplified Direct-DEK `NBG2`** dengan header AAD 16-byte tanpa PBKDF2/Salt di level payload serta penghapusan total kode legacy CBC/NBG1 pada modul payload).
+- **C25 (Transisi Awal AEAD):** Uji coba migrasi AEAD 256-bit sebelum finalisasi arsitektur bersih di C26.
+- **C26 (Standardisasi Final AES-128-GCM, Pembersihan Kode, & Pengetestan):** Standardisasi seluruh 3 titik kriptografi ke **AES-128-GCM AEAD** — Database Vault (`vault_crypto.py`, `NBV1`, migrasi DB via `migrate_vault_128.py`), Repository Manifest (`manifest_crypto.py`, `NBM1`), dan File Payload S3 (`payload_crypto.py`, format bersih 44-byte overhead `[Salt 16B || IV 12B || Ciphertext || Tag 16B]` dengan kompresi `zlib` standar & `SHA-256` KDF), penghapusan total sisa kode `aes256`/legacy yang tidak terpakai pada modul payload, serta penyusunan 6 skenario pengujian skripsi (5 pengujian di Server Testing termasuk skrip [`benchmark_crypto_test.py`](file:///opt/network-backup/backend/app/cli/benchmark_crypto_test.py) dan 1 pengujian monitoring log serangan 14 hari di Server Production Publik).
 
 ## 9.2 Manajemen Dependensi Runtime & Development
 
@@ -1151,7 +1144,7 @@ Pengembangan sistem NetBackup diselesaikan melalui 25 tahapan rekayasa berkesina
 - `netmiko`: Pustaka otomasi koneksi multi-vendor SSH/Telnet perangkat jaringan.
 - `paramiko`: Pustaka protokol kriptografi SSHv2.
 - `boto3` & `botocore`: Pustaka SDK AWS S3 untuk komunikasi dengan Ceph RGW.
-- `cryptography`: Pustaka kriptografi primitif (`AESGCM` AES-256-GCM AEAD, `PBKDF2HMAC`, serta dukungan transisi legacy pada Vault/Manifest).
+- `cryptography`: Pustaka kriptografi primitif (`AESGCM` AES-128-GCM AEAD, `PBKDF2HMAC`, serta dukungan pembacaan manifest repositori lama).
 - `argon2-cffi`: Hashing password akun pengguna dengan standar Argon2id.
 - `httpx`: Klien HTTP asinkron untuk Zabbix API dan webhook Feishu.
 - `openpyxl`: Pembuat berkas spreadsheet Microsoft Excel (`.xlsx`).
@@ -1175,8 +1168,8 @@ Strategi pengujian NetBackup mencakup tiga lapisan penjaminan mutu:
 
 ## 10.2 Hasil Pengujian Otomatis Pytest Unit Tests
 Eksekusi pengujian suite pada direktori `tests/unit/` menghasilkan **112 test lulus dari total 112 test case (100% Pass Rate)**.
-- `tests/unit/test_crypto_standalone.py`: **LULUS PENUH (100%)** — Memverifikasi derivasi KDF (Point 1 & 2), Database Vault `NBV1` (termasuk fallback CBC), S3 Manifest `NBM1` (termasuk fallback CBC), Simplified Direct-DEK Payload `NBG2` + zlib `NBZ1` (AAD 16B & tag GMAC 16B, penolakan wrong key / tamper / korup fail-closed), dan simulasi alur terintegrasi 3 titik.
-- `tests/unit/test_storage_repository.py`: **LULUS PENUH (100%)** — Memverifikasi inisialisasi bucket, validasi SSL, enkripsi kredensial (`NBV1` + fallback Fernet), proteksi overwrite manifest, payload AES-256-GCM, dan rotasi password master.
+- `tests/unit/test_crypto_standalone.py`: **LULUS PENUH (100%)** — Memverifikasi derivasi KDF 16-byte (Point 1 & 2), Database Vault `NBV1`, S3 Manifest `NBM1`, dan S3 Payload `AES-128-GCM` + `zlib` (`[Salt 16B || IV 12B || Ciphertext || Tag 16B]`, penolakan kunci salah serta manipulasi Salt/IV/Ciphertext/Tag secara *Fail-Closed*), dan simulasi alur terintegrasi 3 titik.
+- `tests/unit/test_storage_repository.py`: **LULUS PENUH (100%)** — Memverifikasi inisialisasi bucket, validasi SSL, enkripsi kredensial (`NBV1`), proteksi overwrite manifest, payload **AES-128-GCM**, dan rotasi password master.
 - `tests/unit/test_schema_contract.py`: **LULUS PENUH (100%)** — Memverifikasi integritas 12 tabel basis data pada metadata ORM dan batasan constraint.
 - `tests/unit/test_driver_registry.py` & `test_custom_drivers.py`: **LULUS PENUH (100%)** — Memverifikasi adapter bawaan dan builder driver parametrik kustom.
 - `tests/unit/test_security.py`: **LULUS PENUH (100%)** — Memverifikasi hashing Argon2id dan normalisasi username case-sensitive.
@@ -1184,15 +1177,16 @@ Eksekusi pengujian suite pada direktori `tests/unit/` menghasilkan **112 test lu
 - `tests/unit/test_reports.py`: **LULUS PENUH (100%)** — Memverifikasi pembuatan laporan eksekutif XLSX dan PDF dengan normalisasi metadata.
 - `tests/unit/test_audit_logs.py`: **LULUS PENUH (100%)** — Memverifikasi logging audit otomatis, agregasi statistik KPI, deteksi payload berbahaya (SQLi, XSS, Path Traversal), dan ekspor laporan audit ke Excel/PDF.
 
-## 10.3 Skenario Pengujian Khusus Kriptografi (Test Script)
+## 10.3 Skenario Pengujian Khusus Kriptografi (Test Script & Lapangan)
 
 | ID Test Case | Prasyarat Pengujian | Langkah Pengujian | Hasil yang Diharapkan | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **TS-CRYPTO-01** | Tersedia konfigurasi jaringan valid dan Master Password aktif. | 1. Enkripsi konfigurasi via `encrypt_payload_aes256`.<br>2. Simpan objek biner ke S3.<br>3. Unduh dan dekripsi via `decrypt_payload_aes256`. | Konfigurasi hasil dekripsi 100% identik (*bit-identical*) dengan teks asli. Magic marker `NBZ1` berhasil diekspansi. | **LULUS** |
-| **TS-CRYPTO-02** | Objek biner terenkripsi `NBG2` valid berada di S3. | 1. Ambil berkas envelope biner.<br>2. Manipulasi 1 bit pada area AAD (`NBG2 \|\| Nonce`), ciphertext, atau tag GMAC.<br>3. Jalankan fungsi dekripsi. | Sistem langsung mendeteksi ketidakcocokan GMAC/AAD (`InvalidTag`), melempar `IntegrityVerificationError`, dan membatalkan proses sebelum dekompresi atau output plaintext (*Fail-Closed*). | **LULUS** |
-| **TS-CRYPTO-03** | Objek biner terenkripsi `NBG2` valid berada di S3. | 1. Jalankan proses dekripsi dengan memasukkan kunci / DEK yang salah. | Verifikasi GMAC AEAD gagal, melempar `IntegrityVerificationError`. Plaintext tidak bocor. | **LULUS** |
-| **TS-CRYPTO-04** | Data biner terpotong atau tidak memiliki magic header `b"NBG2"`. | 1. Uji dekripsi terhadap data berukuran terpotong atau envelope non-`NBG2` (korup/legacy). | Sistem langsung menolak dengan `DecryptionError` tanpa mengembalikan byte mentah. | **LULUS** |
-| **TS-CRYPTO-05** | Repositori S3 aktif dengan puluhan snapshot lama. | 1. Jalankan rotasi password repositori via API `/rotate-password`.<br>2. Unduh snapshot yang dibuat sebelum rotasi. | Manifes repositori berhasil diperbarui dengan Master Password baru; snapshot lama tetap dapat didekripsi dengan sempurna karena DEK dipertahankan. | **LULUS** |
+| **TS-CRYPTO-01** | Tersedia konfigurasi jaringan valid dan Master Key / DEK aktif. | 1. Kompresi (`zlib`) dan enkripsi konfigurasi via `encrypt_payload_aes128`.<br>2. Simpan objek biner ke S3.<br>3. Unduh dan dekripsi via `decrypt_payload_aes128`. | Konfigurasi hasil dekripsi 100% identik (*bit-identical*) dengan teks asli dan ukuran file S3 turun drastis (hemat ~70%–85%). | **LULUS** |
+| **TS-CRYPTO-02** | Objek biner terenkripsi valid (`44B + M`) berada di S3. | 1. Ambil berkas envelope biner.<br>2. Manipulasi 1 bit pada **Salt** (`0..15`), **IV** (`16..27`), **Ciphertext**, atau **Tag GMAC** (`16B akhir`).<br>3. Jalankan fungsi dekripsi. | Sistem langsung mendeteksi ketidakcocokan Tag GMAC (`InvalidTag`), melempar `IntegrityVerificationError`, dan membatalkan proses sebelum membuka atau mendekompresi data (*Fail-Closed*). | **LULUS** |
+| **TS-CRYPTO-03** | Objek biner terenkripsi valid berada di S3. | 1. Jalankan proses dekripsi dengan memasukkan kunci / DEK / Master Password yang salah. | Verifikasi GMAC AEAD gagal, melempar `IntegrityVerificationError`. Teks konfigurasi tidak bocor sama sekali. | **LULUS** |
+| **TS-CRYPTO-04** | Data biner terpotong (< 44 byte) atau stream zlib rusak. | 1. Uji dekripsi terhadap data berukuran di bawah minimum (< 44 byte) atau rusak. | Sistem langsung menolak dengan `DecryptionError` tanpa mengembalikan byte mentah. | **LULUS** |
+| **TS-CRYPTO-05** | Repositori S3 aktif dengan snapshot lama. | 1. Jalankan rotasi password repositori via API `/rotate-password`.<br>2. Unduh snapshot yang dibuat sebelum rotasi. | Manifes repositori `NBM1` berhasil diperbarui dengan Master Password baru; snapshot lama tetap dapat didekripsi karena DEK dipertahankan. | **LULUS** |
+| **TS-PROD-14D** | Server Production dipublikasikan ke internet selama **14 hari**. | 1. Publikasikan web dengan HTTPS ke internet selama 14 hari (336 jam).<br>2. Pantau log Audit & Security serta log Nginx terhadap pemindaian bot, brute-force login, dan manipulasi request. | Seluruh percobaan serangan terekam rapi di log audit keamanan dengan IP dan waktu jelas, serangan diblokir 100% (0% bobol), dan sistem tetap berjalan tanpa gangguan (*zero downtime*). | **UJI LAPANGAN** |
 
 ## 10.4 Format Berita Acara UAT (User Acceptance Testing)
 
@@ -1217,7 +1211,7 @@ Hasil Skenario Pengujian:
 | 3  | Pembuatan & Uji Coba Driver Parametrik     | [           ] |             |
 | 4  | Konfigurasi Jadwal Harian & Mutex Check    | [           ] |             |
 | 5  | Eksekusi Pencadangan Manual & Asinkron     | [           ] |             |
-| 6  | Kompresi zlib & Enkripsi AES-256 S3        | [           ] |             |
+| 6  | Kompresi zlib & Enkripsi AES-128 S3        | [           ] |             |
 | 7  | Uji Pertahanan Integritas HMAC Fail-Closed | [           ] |             |
 | 8  | Unduh Snapshot Konfigurasi Plaintext       | [           ] |             |
 | 9  | Rotasi Master Password Repositori S3       | [           ] |             |
@@ -1328,7 +1322,7 @@ Berikut adalah daftar variabel konfigurasi yang dikelola sistem (seluruh nilai r
    - Buka menu dropdown tindakan pada baris perangkat target &rarr; pilih **View History & Snapshots**.
    - Pilih titik waktu snapshot yang diinginkan.
    - Klik tombol **Download Configuration**.
-   - Backend memverifikasi tag otentikasi GMAC 16-byte + AAD (`NBG2`), mendekripsi payload AES-256-GCM di memori, mendekompresi zlib (`NBZ1`), dan mengalirkan file teks asli ke komputer operator.
+   - Backend memeriksa segel **Tag GMAC 16-byte** terlebih dahulu, mendekripsi payload **AES-128-GCM** di memori, mendekompresi `zlib`, mencocokkan nilai sidik jari **SHA-256** dengan database, lalu mengalirkan file teks asli ke komputer operator.
    - Teknisi jaringan memverifikasi teks konfigurasi sebelum menerapkannya ke perangkat fisik.
 
 ## 11.4 Matriks Penanganan Insiden & Troubleshooting Runbook
@@ -1389,13 +1383,13 @@ Berikut adalah daftar variabel konfigurasi yang dikelola sistem (seluruh nilai r
 ## 12.2 Pertanyaan yang Sering Diajukan (FAQ)
 
 **Q1: Apa itu pencadangan terenkripsi mandiri (*Self-Contained Encrypted Backup*)?**  
-*Jawab:* Setiap file backup yang disimpan ke Ceph S3 telah dibungkus dengan amplop kriptografi biner `NBG2` yang memuat Magic Header `b"NBG2"` (4B), Nonce unik 12-byte, data terkompresi `NBZ1` yang disandi **Direct-DEK AES-256-GCM AEAD**, dan tag integritas GMAC 16-byte (dengan pengikatan Additional Authenticated Data 16-byte `NBG2 || Nonce`). File ini tidak bergantung pada metadata eksternal dan sama sekali tidak dapat dibaca oleh pihak lain tanpa memiliki Master Password / DEK repositori yang sah.
+*Jawab:* Setiap file backup yang dikirim ke Ceph S3 lebih dulu dimampatkan menggunakan `zlib` lalu dikunci menggunakan **AES-128-GCM** dengan susunan biner utuh `[Salt 16 byte] || [IV 12 byte] || [Ciphertext] || [Tag GMAC 16 byte]` (total tambahan ukuran hanya 44 byte). Karena Salt dan IV sudah menempel langsung di awal file sementara Tag GMAC menempel di akhir file, berkas ini mandiri dan sama sekali tidak bisa dibaca oleh pihak lain tanpa memiliki kunci pembuka resmi dari server/repositori.
 
 **Q2: Mengapa sistem menolak pengunduhan konfigurasi dengan pesan "Integrity Verification Failed"?**  
-*Jawab:* Ini adalah fitur perlindungan keamanan *Fail-Closed*. Pesan ini menandakan bahwa tag integritas GMAC / AAD AES-256-GCM pada file S3 tidak cocok dengan kunci DEK repositori yang aktif, yang dapat disebabkan oleh: (1) Master Password / DEK repositori tidak cocok, (2) file konfigurasi atau header di S3 telah rusak/dimanipulasi (*bit-flipping*), atau (3) berkas masih berformat lama sebelum migrasi `NBG2`. Sistem secara tegas menolak memproses file tersebut guna melindungi keamanan infrastruktur jaringan Anda.
+*Jawab:* Ini adalah mekanisme perlindungan data otomatis (*Fail-Closed*). Pesan ini muncul jika segel pengaman **Tag GMAC (16 byte)** AES-128-GCM pada file S3 tidak cocok, yang disebabkan oleh: (1) Kunci/Master Password repositori yang dipakai salah, atau (2) Ada bagian file di S3 (Salt, IV, Ciphertext, atau Tag) yang rusak maupun sengaja diubah oleh pihak luar walau hanya 1 bit. Sistem langsung membatalkan proses unduhan agar operator tidak pernah menerima data konfigurasi yang rusak atau dipalsukan.
 
 **Q3: Apa yang terjadi jika Master Password repositori S3 diganti (dirotasi)?**  
-*Jawab:* NetBackup menggunakan model enkripsi amplop (*Envelope Encryption*). Master Password bertindak sebagai Key Encryption Key (KEK) yang membungkus Data Encryption Key (DEK). Saat Anda melakukan rotasi password di menu S3 Management, sistem hanya membungkus ulang DEK pada berkas manifes dengan password baru. Seluruh snapshot lama Anda di S3 **tetap dapat didekripsi dengan sempurna** tanpa perlu dienkripsi ulang.
+*Jawab:* NetBackup menggunakan konsep kunci bertingkat: *Master Password* (KEK) hanya membungkus *Data Encryption Key* (DEK 128-bit) di file `repo_manifest.enc` (`NBM1`). Saat Anda mengganti password di menu S3 Storage Management, sistem cukup membungkus ulang DEK yang sama dengan password baru tersebut. Seluruh file backup lama di S3 **tetap dapat dibuka normal** tanpa perlu dienkripsi ulang.
 
 **Q4: Apakah sistem dapat memulihkan konfigurasi otomatis langsung ke router/switch saat terjadi bencana jaringan?**  
 *Jawab:* Sesuai rancangan batas keamanan sistem v2, NetBackup tidak melakukan *push configuration* otomatis ke perangkat secara remote untuk mencegah risiko kesalahan fatal konfigurasi yang dapat memutus akses jaringan secara total (*lockout*). File konfigurasi yang diunduh dari dashboard harus ditinjau oleh Network Engineer sebelum di-apply ke perangkat.

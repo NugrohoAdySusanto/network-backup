@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Visualisasi Enkripsi, Dekripsi &amp; Rumus S3 | NetBackup</title>
+  <title>Visualisasi Enkripsi, Dekripsi &amp; Rumus S3 (AES-128-GCM) | NetBackup</title>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -118,7 +118,6 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-
       *,
       ::before,
       ::after {
@@ -179,7 +178,7 @@
               </span>
               <span
                 class="font-mono text-[10px] uppercase tracking-wider text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
-                AES-256-GCM (AEAD)
+                AES-128-GCM (AEAD)
               </span>
             </div>
             <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">
@@ -228,44 +227,43 @@
           Arsitektur Kriptografi &amp; Alur Penyimpanan Ceph S3
         </p>
         <h2 id="hero-title" class="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">
-          Alur Enkripsi, Dekripsi &amp; Perhitungan Matematis File Konfigurasi Jaringan di Ceph S3
+          Alur Enkripsi, Dekripsi &amp; Perhitungan File Konfigurasi Jaringan di Ceph S3
         </h2>
         <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-          Sistem menjamin <em class="text-sky-300">kerahasiaan (confidentiality)</em> dan <em
-            class="text-emerald-300">keaslian/integritas (integrity)</em> setiap file konfigurasi sebelum dikirim ke
-          bucket Ceph S3. Data dimampatkan memakai <strong class="text-white">zlib Deflate (NBZ1)</strong>, disandikan
-          langsung memakai <strong class="text-white">Direct-DEK AES-256-GCM (AEAD)</strong> dengan header ringkas
-          <strong class="text-white">16 byte (<code
-              class="text-sky-300 font-mono">NBG2 &parallel; Nonce</code>)</strong> sebagai <strong
-            class="text-white">Additional
-            Authenticated Data (AAD)</strong>, serta disertai <strong class="text-white">Tag GMAC 16 byte</strong>.
+          Setiap file konfigurasi router atau switch dimampatkan dulu dengan <strong class="text-white">zlib Deflate
+            (Level 6)</strong> agar hemat tempat, lalu dikunci dengan standar <strong
+            class="text-white">AES-128-GCM</strong>. Setiap file memakai <strong class="text-white">Salt 16 byte</strong>
+          acak untuk membentuk kunci khusus (<code class="text-sky-300 font-mono">K_file = SHA-256(K_master &parallel;
+            Salt)[:16]</code>), <strong class="text-white">IV 12 byte</strong> acak, dan segel keutuhan <strong
+            class="text-white">Tag GMAC 16 byte</strong> di akhir berkas (tambahan ukuran tetap hanya <strong
+            class="text-white">44 byte</strong>).
         </p>
 
         <!-- Ringkasan Tahapan Alur -->
         <div class="pt-1 flex flex-wrap items-center gap-2 text-xs font-mono text-slate-300">
           <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            Tahap 1: Kompresi zlib (<code class="text-emerald-300">NBZ1</code>)
+            Tahap 1: Kompresi zlib Level 6
           </span>
           <span class="text-slate-500">&rarr;</span>
           <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-            Tahap 2: Resolusi DEK 256-bit Langsung
+            Tahap 2: Salt 16B &amp; K_file (SHA-256)
           </span>
           <span class="text-slate-500">&rarr;</span>
           <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-            Tahap 3: Nonce 12B &amp; AAD 16B (<code class="text-sky-300">NBG2</code>)
+            Tahap 3: IV Acak 12B
           </span>
           <span class="text-slate-500">&rarr;</span>
           <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-            Tahap 4: AES-256-GCM (GCTR + GHASH)
+            Tahap 4: AES-128-GCM (10 Putaran + Tag 16B)
           </span>
           <span class="text-slate-500">&rarr;</span>
           <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
             <span class="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
-            Tahap 5: Amplop <code class="text-purple-300">NBG2</code> ke Ceph S3
+            Tahap 5: Upload ke Ceph S3 (Overhead 44B)
           </span>
         </div>
       </div>
@@ -382,7 +380,7 @@
         <div class="lg:col-span-7 app-card rounded-xl p-5 sm:p-6 space-y-4">
           <div class="flex items-center gap-2 text-xs font-mono font-bold text-sky-400">
             <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-            <span>LOGIKA SISTEM DI KODE PRODUKSI (BACKEND PYTHON)</span>
+            <span>CARA KERJA DI KODE SISTEM (BACKEND PYTHON)</span>
           </div>
 
           <div id="stage-explanation-text" class="text-xs sm:text-sm text-slate-200 leading-relaxed space-y-2.5">
@@ -401,11 +399,11 @@
           <div class="flex items-center justify-between text-xs font-mono">
             <span class="font-bold text-emerald-400 flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              BUFFER DATA DI MEMORI (RAM)
+              ISI DATA DI MEMORI (RAM)
             </span>
             <span id="buffer-size-badge"
               class="text-slate-300 bg-slate-900 px-2 py-0.5 rounded border border-slate-800 font-mono text-[11px]">
-              Sampel: 1.248 byte
+              Sampel: 2.964 byte
             </span>
           </div>
 
@@ -440,13 +438,13 @@
         <div>
           <span class="font-mono text-xs uppercase tracking-wider text-amber-400 font-bold flex items-center gap-1.5">
             <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            Dokumentasi Matematis &amp; Kalkulasi Byte Kriptografi
+            Dokumentasi Matematis &amp; Perhitungan Byte Kriptografi
           </span>
           <h3 id="formula-title" class="text-lg sm:text-xl font-bold text-white mt-1">
-            Rumus &amp; Cara Perhitungan Enkripsi Konfigurasi ke Ceph S3
+            Rumus &amp; Cara Perhitungan Enkripsi Konfigurasi ke Ceph S3 (AES-128-GCM)
           </h3>
           <p class="text-xs sm:text-sm text-slate-300 mt-1">
-            Disusun sebagai rumus terstruktur sesuai implementasi nyata pada
+            Disusun sesuai kode produksi aktual pada
             <code class="text-sky-300 font-mono">kdf.py</code>,
             <code class="text-sky-300 font-mono">vault_crypto.py</code>,
             <code class="text-sky-300 font-mono">manifest_crypto.py</code>, dan
@@ -455,7 +453,7 @@
         </div>
         <span
           class="font-mono text-[11px] px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300">
-          Standar: NIST SP 800-38D &bull; RFC 8018 &bull; RFC 1950
+          Standar: NIST FIPS 197 &bull; SP 800-38D &bull; RFC 8018 &bull; RFC 1950
         </span>
       </div>
 
@@ -465,166 +463,135 @@
         <!-- Rumus 1: SHA-256 Integritas & Deduplikasi -->
         <article class="app-card rounded-xl p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-sky-300">1. Hash Integritas &amp; Deduplikasi (SHA-256)</h4>
+            <h4 class="font-bold text-sm text-sky-300">1. Sidik Jari Asli &amp; Deduplikasi (SHA-256)</h4>
             <span
               class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">Pre-Enkripsi</span>
           </div>
           <div class="formula-box">
             <div>object_sha256 &nbsp;= Hex( SHA-256( raw_bytes ) )</div>
-            <div>content_sha256 = Hex( SHA-256( UTF8( normalize_config(raw_bytes) ) ) )</div>
-            <div>content_sha256 = Hex( SHA-256( UTF8( normalize_config(collected.text) ) ) )</div>
+            <div>content_sha256 = Hex( SHA-256( UTF8( normalize_config(text) ) ) )</div>
           </div>
           <ul class="text-xs text-slate-300 space-y-1 font-mono">
-            <li>&bull; Keluaran SHA-256 = <strong class="text-white">256 bit = 32 byte = 64 karakter hex</strong>.</li>
-            <li>&bull; <code class="text-sky-300">object_sha256</code> = sidik jari biner asli untuk cek keutuhan saat
-              restore.</li>
-            <li>&bull; <code class="text-sky-300">content_sha256</code> = kunci deduplikasi setelah baris dinamis
-              dibersihkan driver.</li>
+            <li>&bull; Keluaran SHA-256 selalu tepat <strong class="text-white">256 bit = 32 byte = 64 karakter hex</strong>.</li>
+            <li>&bull; <code class="text-sky-300">object_sha256</code> = dipakai mencocokkan keaslian isi teks saat file dipulihkan nanti.</li>
+            <li>&bull; <code class="text-sky-300">content_sha256</code> = mencegah unggah file kembar ke S3 jika isi tidak berubah.</li>
           </ul>
         </article>
 
         <!-- Rumus 2: PBKDF2-HMAC-SHA256 untuk Vault & Manifest -->
         <article class="app-card rounded-xl p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-amber-300">2. Derivasi Kunci KEK (Vault NBV1 &amp; Manifest NBM1)</h4>
+            <h4 class="font-bold text-sm text-amber-300">2. Pembuka Kunci Vault (NBV1) &amp; Manifest (NBM1)</h4>
             <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">100.000
-              Putaran</span>
+              class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">100.000 Putaran</span>
           </div>
           <div class="formula-box">
-            <div>K_derived = PBKDF2-HMAC-SHA256(P, S, c = 100.000, dklen = 32B)</div>
-            <div>K_derived = U<sub>1</sub> &oplus; U<sub>2</sub> &oplus; &hellip; &oplus; U<sub>100.000</sub></div>
-            <div>U<sub>1</sub> = HMAC-SHA256(P, S &parallel; INT_32_BE(1))</div>
-            <div>U<sub>i</sub> = HMAC-SHA256(P, U<sub>i-1</sub>), &nbsp;&nbsp; 2 &le; i &le; 100.000</div>
+            <div>K_derived = PBKDF2-HMAC-SHA256(P, S, c = 100.000, dklen = 16B)</div>
+            <div>K_derived = (U<sub>1</sub> &oplus; U<sub>2</sub> &oplus; &hellip; &oplus; U<sub>100.000</sub>)[0..15]</div>
             <div>N_hash = 2 &times; 100.000 = 200.000 operasi SHA-256</div>
           </div>
           <ul class="text-xs text-slate-300 space-y-1 font-mono">
             <li>&bull; <code class="text-amber-300">P</code> = APP_SECRET (Vault) / Master Password (Manifest); <code
                 class="text-amber-300">S</code> = Salt acak 16 byte.</li>
             <li>&bull; <code class="text-amber-300">AAD_32B</code> = <code
-                class="text-slate-200">Magic (4B) &parallel; Salt (16B) &parallel; Nonce (12B)</code> = 32 byte.</li>
-            <li>&bull; Hasil DEK disimpan di <code class="text-slate-200">self._cached_dek</code> agar tidak diulang
-              tiap file.</li>
+                class="text-slate-200">Magic (4B) &parallel; Salt (16B) &parallel; IV (12B)</code> = 32 byte.</li>
+            <li>&bull; DEK 128-bit hasil pembukaan disimpan sementara di memori (<code class="text-slate-200">_cached_dek</code>).</li>
           </ul>
         </article>
 
-        <!-- Rumus 3: Resolusi Kunci Direct-DEK -->
+        <!-- Rumus 3: Salt 16B & Kunci Berkas K_file -->
         <article class="app-card rounded-xl p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-emerald-300">3. Resolusi Kunci Payload (Direct-DEK NBG2)</h4>
+            <h4 class="font-bold text-sm text-emerald-300">3. Salt Acak 16B &amp; Kunci Khusus File (K_file)</h4>
             <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">0
-              Putaran KDF</span>
+              class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">SHA-256 KDF</span>
           </div>
           <div class="formula-box">
-            <div>K_DEK = bytes(k), &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; jika k bertipe bytes &amp; |k|
-              = 32B</div>
-            <div>K_DEK = bytes.fromhex(k), &nbsp; jika k string hex 64 karakter (standar DEK)</div>
-            <div>K_DEK = SHA-256(UTF8(k)), &nbsp; jika k string/bytes lain (1x hash tunggal)</div>
+            <div>Salt &nbsp;&nbsp;= os.urandom(16) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[16 Byte acak OS]</div>
+            <div>K_file = SHA-256( K_master &parallel; Salt )[0..15] &nbsp;[16 Byte / 128-bit]</div>
           </div>
           <ul class="text-xs text-slate-300 space-y-1 font-mono">
-            <li>&bull; DEK dari manifest dibuat lewat <code class="text-emerald-300">secrets.token_hex(32)</code> (64
-              char hex = 256 bit).</li>
-            <li>&bull; Ruang kunci = <strong class="text-white">2<sup>256</sup> &approx; 1,158 &times;
-                10<sup>77</sup></strong> kombinasi kunci.</li>
+            <li>&bull; <code class="text-emerald-300">K_master</code> diselesaikan ke 16 byte (dari DEK manifest 32 hex atau <code class="text-slate-200">BACKUP_MASTER_KEY</code>).</li>
+            <li>&bull; Setiap file memakai kunci unik berbeda dengan ruang kunci <strong class="text-white">2<sup>128</sup> &approx; 3,40 &times; 10<sup>38</sup></strong>.</li>
           </ul>
         </article>
 
-        <!-- Rumus 4: Kompresi Payload NBZ1 -->
+        <!-- Rumus 4: Kompresi Payload zlib -->
         <article class="app-card rounded-xl p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-emerald-300">4. Kompresi Payload (NBZ1 + zlib DEFLATE L6)</h4>
+            <h4 class="font-bold text-sm text-emerald-300">4. Kompresi Sebelum Enkripsi (zlib Deflate L6)</h4>
             <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">RFC
-              1950/1951</span>
+              class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">RFC 1950/1951</span>
           </div>
           <div class="formula-box">
-            <div>M_comp &nbsp;= b"NBZ1" &parallel; DEFLATE<sub>L=6</sub>(raw_bytes)</div>
-            <div>|M_comp| = 4 + |DEFLATE<sub>L=6</sub>(raw_bytes)| byte</div>
-            <div>R_comp &nbsp;= (|M_comp| / |raw_bytes|) &times; 100%</div>
+            <div>P_comp = zlib.compress(raw_bytes, level=6)</div>
+            <div>R_comp = (|P_comp| / |raw_bytes|) &times; 100%</div>
           </div>
           <ul class="text-xs text-slate-300 space-y-1 font-mono">
-            <li>&bull; <code class="text-emerald-300">NBZ1</code> = header penanda kompresi 4 byte (<code
-                class="text-slate-200">4e 42 5a 31</code>).</li>
-            <li>&bull; Stream zlib level 6 terdiri dari header 2B + blok DEFLATE + checksum Adler-32 4B.</li>
+            <li>&bull; Stream zlib level 6 terdiri dari header 2B + kompresi DEFLATE (LZ77 + Huffman) + checksum Adler-32 4B.</li>
+            <li>&bull; Teks konfigurasi jaringan umumnya menyusut 70%–85% sebelum dikunci AES-128-GCM.</li>
           </ul>
         </article>
 
-        <!-- Rumus 5: Internal AES-256-GCM (GCTR + GHASH + GMAC) -->
+        <!-- Rumus 5: Internal AES-128-GCM (GCTR + GHASH + GMAC) -->
         <article class="app-card rounded-xl p-5 space-y-3 lg:col-span-2">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-purple-300">5. Perhitungan Internal AES-256-GCM AEAD (Kerahasiaan &amp;
-              Autentikasi)</h4>
+            <h4 class="font-bold text-sm text-purple-300">5. Perhitungan Internal AES-128-GCM AEAD (Kerahasiaan &amp;
+              Keutuhan Data)</h4>
             <span
               class="font-mono text-[10px] px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/30">NIST
               SP 800-38D</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="space-y-2">
-              <div class="text-xs font-mono font-bold text-sky-300">5A. Inisialisasi &amp; Enkripsi Stream (GCTR)</div>
+              <div class="text-xs font-mono font-bold text-sky-300">5A. Inisialisasi IV &amp; Enkripsi Counter (GCTR)</div>
               <div class="formula-box">
-                <div>N &nbsp;= CSPRNG(12B), &nbsp; A = b"NBG2" &parallel; N &nbsp;(|A| = 16B = 128 bit)</div>
-                <div>J<sub>0</sub> = N &parallel; 0x00000001, &nbsp;&nbsp; H = E<sub>K_DEK</sub>(0<sup>128</sup>)</div>
-                <div>n &nbsp;= &lceil; |M_comp| / 16 &rceil; blok 128-bit (tanpa padding PKCS#7)</div>
-                <div>CB<sub>i</sub> = inc<sub>32</sub><sup>i</sup>(J<sub>0</sub>), &nbsp;&nbsp; i = 1, 2, &hellip;, n
-                </div>
-                <div>C<sub>i</sub> &nbsp;= P<sub>i</sub> &oplus; E<sub>K_DEK</sub>(CB<sub>i</sub>), &nbsp;&nbsp;
-                  C<sub>n</sub>* = P<sub>n</sub>* &oplus; MSB<sub>|P_n*|</sub>(E<sub>K_DEK</sub>(CB<sub>n</sub>))</div>
-                <div>|C| = |M_comp| &nbsp;(panjang ciphertext persis sama dengan input)</div>
+                <div>IV = os.urandom(12), &nbsp;&nbsp; J<sub>0</sub> = IV &parallel; 0x00000001 &nbsp;(16B)</div>
+                <div>H &nbsp;= AES-128<sub>K_file</sub>(0<sup>128</sup>) &nbsp;(Hash Subkey Galois)</div>
+                <div>n &nbsp;= &lceil; |P_comp| / 16 &rceil; blok 128-bit (tanpa padding PKCS#7)</div>
+                <div>CB<sub>i</sub> = inc<sub>32</sub><sup>i</sup>(J<sub>0</sub>), &nbsp;&nbsp; C<sub>i</sub> = P<sub>i</sub> &oplus; AES-128<sub>K_file</sub>(CB<sub>i</sub>)</div>
+                <div>|C| = |P_comp| &nbsp;(panjang ciphertext persis sama dengan input)</div>
               </div>
             </div>
             <div class="space-y-2">
-              <div class="text-xs font-mono font-bold text-amber-300">5B. Autentikasi Galois Field (GHASH &amp; Tag
-                GMAC)</div>
+              <div class="text-xs font-mono font-bold text-amber-300">5B. Segel Keutuhan Galois Field (GHASH &amp; Tag GMAC)</div>
               <div class="formula-box">
-                <div>u = 128 &times; &lceil; |C|<sub>bit</sub> / 128 &rceil; - |C|<sub>bit</sub> &nbsp;(pad nol
-                  sementara di RAM)</div>
-                <div>X_input = A &parallel; C &parallel; 0<sup>u</sup> &parallel; [|A|<sub>bit</sub>]<sub>64</sub>
-                  &parallel; [|C|<sub>bit</sub>]<sub>64</sub></div>
-                <div>m = 1 (AAD) + n (Ciphertext) + 1 (Length Block) = n + 2 blok</div>
-                <div>Y<sub>0</sub> = 0<sup>128</sup>, &nbsp;&nbsp; Y<sub>i</sub> = (Y<sub>i-1</sub> &oplus;
-                  X<sub>i</sub>) &bull; H &nbsp;mod (x<sup>128</sup>+x<sup>7</sup>+x<sup>2</sup>+x+1)</div>
-                <div>T = MSB<sub>128</sub>( Y<sub>m</sub> &oplus; E<sub>K_DEK</sub>(J<sub>0</sub>) ), &nbsp;&nbsp; |T| =
-                  16 byte (128 bit)</div>
+                <div>u = 128 &times; &lceil; |C|<sub>bit</sub> / 128 &rceil; - |C|<sub>bit</sub> &nbsp;(pad nol sementara di RAM)</div>
+                <div>X_input = C &parallel; 0<sup>u</sup> &parallel; [0]<sub>64</sub> &parallel; [|C|<sub>bit</sub>]<sub>64</sub> &nbsp;(AAD = 0)</div>
+                <div>m = n (blok Ciphertext genap) + 1 (Length Block) = n + 1 blok</div>
+                <div>Y<sub>0</sub> = 0<sup>128</sup>, &nbsp;&nbsp; Y<sub>i</sub> = (Y<sub>i-1</sub> &oplus; X<sub>i</sub>) &bull; H &nbsp;mod (x<sup>128</sup>+x<sup>7</sup>+x<sup>2</sup>+x+1)</div>
+                <div>T = Y<sub>m</sub> &oplus; AES-128<sub>K_file</sub>(J<sub>0</sub>), &nbsp;&nbsp; |T| = 16 byte (128 bit)</div>
               </div>
             </div>
           </div>
           <ul class="text-xs text-slate-300 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 font-mono pt-1">
-            <li>&bull; <code class="text-purple-300">E_K(X)</code> = enkripsi blok AES-256 (14 putaran).</li>
-            <li>&bull; <code class="text-purple-300">&bull; H</code> = perkalian polinomial pada Galois Field
-              GF(2<sup>128</sup>).</li>
-            <li>&bull; <code class="text-purple-300">J_0</code> = counter awal khusus penutup tag GMAC (<code
-                class="text-slate-200">CB_1</code> mulai dari counter +1).</li>
-            <li>&bull; Perubahan 1 bit di <code class="text-slate-200">A</code>, <code class="text-slate-200">C</code>,
-              atau <code class="text-slate-200">T</code> membuat <code class="text-rose-300">Y_m</code> berubah total
-              &rarr; <code class="text-rose-300">InvalidTag</code>.</li>
+            <li>&bull; <code class="text-purple-300">AES-128</code> = 10 putaran transformasi FIPS 197 (lebih cepat dan hemat CPU).</li>
+            <li>&bull; <code class="text-purple-300">&bull; H</code> = perkalian polinomial pada Galois Field GF(2<sup>128</sup>).</li>
+            <li>&bull; Jika <code class="text-slate-200">Salt</code> diubah, <code class="text-slate-200">K_file</code> berubah sehingga Tag GMAC tetap gagal.</li>
+            <li>&bull; Perubahan 1 bit di <code class="text-slate-200">Salt</code>, <code class="text-slate-200">IV</code>, <code class="text-slate-200">C</code>, atau <code class="text-slate-200">T</code> memicu <code class="text-rose-300">InvalidTag</code>.</li>
           </ul>
         </article>
 
         <!-- Rumus 6: Ukuran Akhir S3 & Persamaan Fail-Closed -->
         <article class="app-card rounded-xl p-5 space-y-3 lg:col-span-2">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-sky-300">6. Ukuran Akhir Amplop S3 (NBG2) &amp; Syarat Validasi Restore
-              (Fail-Closed)</h4>
+            <h4 class="font-bold text-sm text-sky-300">6. Susunan Akhir File di S3 &amp; Validasi Restore Dua Lapis (Fail-Closed)</h4>
             <span
               class="font-mono text-[10px] px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/30">Total
-              Overhead = 36 Byte</span>
+              Overhead = 44 Byte</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="formula-box">
-              <div>Envelope_S3 = [NBG2 4B] &parallel; [Nonce 12B] &parallel; [C] &parallel; [GMAC Tag 16B]</div>
-              <div>Overhead &nbsp;&nbsp;&nbsp;= 4 (NBG2) + 12 (Nonce) + 4 (NBZ1) + 16 (Tag) = 36 byte</div>
-              <div>|Envelope_S3| = 36 + |DEFLATE<sub>L=6</sub>(raw_bytes)| byte</div>
-              <div>|Envelope_S3|<sub>min</sub> = 4 + 12 + 0 + 16 = 32 byte (batas cek header)</div>
+              <div>File_S3 &nbsp;&nbsp;&nbsp;= [Salt 16B] &parallel; [IV 12B] &parallel; [Ciphertext C] &parallel; [GMAC Tag 16B]</div>
+              <div>Overhead &nbsp;&nbsp;= 16 (Salt) + 12 (IV) + 16 (Tag GMAC) = 44 byte</div>
+              <div>|File_S3| &nbsp;= 44 + |P_comp| byte</div>
+              <div>|File_S3|<sub>min</sub> = 16 + 12 + 0 + 16 = 44 byte (ukuran minimum sah)</div>
             </div>
             <div class="formula-box">
-              <div>1) |Data| &ge; 32 &nbsp;&and;&nbsp; Data[0:4] == b"NBG2" &nbsp;&nbsp;(gagal &rarr; DecryptionError)
-              </div>
-              <div>2) T_hitung == T_S3
-                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(gagal
-                &rarr; IntegrityVerificationError)</div>
-              <div>3) M_dec = GCTR(inc<sub>32</sub>(J<sub>0</sub>), C_S3), &nbsp; cek prefix b"NBZ1"</div>
-              <div>4) SHA-256(DEFLATE<sup>-1</sup>(M_dec[4:])) == object_sha256_DB</div>
+              <div>1) Cek Panjang Minimum: |Data| &ge; 44 Byte &nbsp;(gagal &rarr; DecryptionError)</div>
+              <div>2) Hitung Kunci File: K_file = SHA-256(K_master &parallel; Data[0:16])[0..15]</div>
+              <div>3) Gerbang 1 (Tag GMAC): T_hitung == T_S3 &nbsp;(gagal &rarr; IntegrityVerificationError)</div>
+              <div>4) Dekompresi &amp; Gerbang 2: SHA-256(zlib.decompress(P_comp)) == object_sha256_DB</div>
             </div>
           </div>
         </article>
@@ -637,17 +604,16 @@
           <div>
             <h4 class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
               <span class="text-sky-400 font-mono">[Kalkulator Interaktif]</span>
-              Simulasi Cara Perhitungan Byte, Blok GCTR &amp; Blok GHASH
+              Simulasi Hitungan Ukuran Byte, Blok GCTR &amp; Blok GHASH
             </h4>
             <p class="text-xs text-slate-300 mt-0.5">
-              Masukkan ukuran file konfigurasi asli dan hasil kompresi zlib untuk melihat rincian hitungan langkah demi
-              langkah.
+              Masukkan ukuran file konfigurasi asli dan hasil kompresi zlib untuk melihat perhitungan lengkap langkah demi langkah.
             </p>
           </div>
           <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
-            <button type="button" onclick="applyCalcPreset(1248, 314)"
+            <button type="button" onclick="applyCalcPreset(2964, 439)"
               class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition-colors">
-              Sampel 1,2 KB
+              Sampel Ruijie (2.964 B)
             </button>
             <button type="button" onclick="applyCalcPreset(10240, 2560)"
               class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition-colors">
@@ -665,14 +631,14 @@
             <label for="calc-raw-bytes" class="block text-xs font-mono text-slate-300 font-bold mb-1.5">
               Ukuran File Asli |raw_bytes| (Byte):
             </label>
-            <input id="calc-raw-bytes" type="number" min="1" step="1" value="10240" oninput="updateMathCalculator()"
+            <input id="calc-raw-bytes" type="number" min="1" step="1" value="2964" oninput="updateMathCalculator()"
               class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 font-mono text-xs text-sky-200 focus:outline-none">
           </div>
           <div>
             <label for="calc-comp-bytes" class="block text-xs font-mono text-slate-300 font-bold mb-1.5">
-              Ukuran Stream Terkompresi |DEFLATE(raw)| (Byte):
+              Ukuran Setelah Kompresi zlib |P_comp| (Byte):
             </label>
-            <input id="calc-comp-bytes" type="number" min="1" step="1" value="2560" oninput="updateMathCalculator()"
+            <input id="calc-comp-bytes" type="number" min="1" step="1" value="439" oninput="updateMathCalculator()"
               class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 font-mono text-xs text-emerald-300 focus:outline-none">
           </div>
         </div>
@@ -680,24 +646,24 @@
         <!-- Ringkasan Angka Hasil Hitung -->
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono">
           <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
-            <span class="text-[10px] text-slate-400 block">1. |M_comp| (NBZ1+DEFLATE)</span>
-            <strong id="calc-out-mcomp" class="text-emerald-300 text-sm block mt-0.5">2.564 B</strong>
+            <span class="text-[10px] text-slate-400 block">1. |P_comp| (zlib)</span>
+            <strong id="calc-out-mcomp" class="text-emerald-300 text-sm block mt-0.5">439 B</strong>
           </div>
           <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
-            <span class="text-[10px] text-slate-400 block">2. Rasio Kompresi</span>
-            <strong id="calc-out-ratio" class="text-sky-300 text-sm block mt-0.5">25,04%</strong>
+            <span class="text-[10px] text-slate-400 block">2. Hemat Total Storage</span>
+            <strong id="calc-out-ratio" class="text-sky-300 text-sm block mt-0.5">83,70%</strong>
           </div>
           <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
             <span class="text-[10px] text-slate-400 block">3. Blok GCTR (n)</span>
-            <strong id="calc-out-gctr" class="text-amber-300 text-sm block mt-0.5">161 blok</strong>
+            <strong id="calc-out-gctr" class="text-amber-300 text-sm block mt-0.5">28 blok</strong>
           </div>
           <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
             <span class="text-[10px] text-slate-400 block">4. Blok GHASH (m)</span>
-            <strong id="calc-out-ghash" class="text-purple-300 text-sm block mt-0.5">163 blok</strong>
+            <strong id="calc-out-ghash" class="text-purple-300 text-sm block mt-0.5">29 blok</strong>
           </div>
           <div class="p-3 rounded-lg bg-slate-900/80 border border-sky-500/40 col-span-2 sm:col-span-1">
             <span class="text-[10px] text-slate-400 block">5. Total File di S3</span>
-            <strong id="calc-out-total" class="text-white text-sm block mt-0.5">2.596 B</strong>
+            <strong id="calc-out-total" class="text-white text-sm block mt-0.5">483 B</strong>
           </div>
         </div>
 
@@ -722,15 +688,14 @@
           Simulator Interaktif Kriptografi S3
         </span>
         <h3 id="sandbox-title" class="text-lg sm:text-xl font-bold text-white mt-1">
-          Sandbox Web Crypto API Langsung (Lingkungan Uji Browser)
+          Sandbox Web Crypto API Langsung (AES-128-GCM + Salt 16B + IV 12B + Tag 16B)
         </h3>
         <p class="text-xs sm:text-sm text-slate-300 mt-1">
-          Laboratorium ini mengeksekusi <strong class="text-white">AES-256-GCM AEAD</strong> asli di browser
-          (<code class="text-sky-300">crypto.subtle</code>), verifikasi integritas <strong
-            class="text-white">GMAC</strong>,
-          pengikatan header <strong class="text-white">AAD 16-byte</strong>, dan simulasi penolakan manipulasi 1 bit
-          (<em>fail-closed</em>). Tahap kompresi di sandbox ini memakai simulasi ilustratif (bukan zlib produksi);
-          rujuk backend dan dokumen spesifikasi untuk perilaku produksi resmi.
+          Laboratorium ini mengeksekusi <strong class="text-white">AES-128-GCM AEAD</strong> asli di browser
+          (<code class="text-sky-300">crypto.subtle</code>), menurunkan kunci berkas <code
+            class="text-sky-300 font-mono">K_file = SHA-256(K_master &parallel; Salt)[:16]</code>,
+          memeriksa integritas <strong class="text-white">Tag GMAC 16 byte</strong>, dan menguji penolakan manipulasi 1 bit
+          (<em>fail-closed</em>). Tahap kompresinya bersifat ilustratif; rujuk kode Python backend untuk zlib level 6 produksi.
         </p>
       </div>
 
@@ -757,9 +722,9 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="sandbox-key" class="block text-xs font-mono text-slate-300 font-bold mb-1.5">
-                KUNCI RAHASIA (DEK 64-Hex / Password Demo):
+                KUNCI INDUK / DEK (32-Hex / Password Demo):
               </label>
-              <input id="sandbox-key" type="text" value="DEMO_KEY_REPLACE_ME"
+              <input id="sandbox-key" type="text" value="4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a"
                 class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 font-mono text-xs text-emerald-300 focus:outline-none">
             </div>
             <div>
@@ -769,9 +734,10 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
               <select id="sandbox-tamper"
                 class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 font-mono text-xs text-rose-300 focus:outline-none">
                 <option value="none">Normal (Data Asli &amp; Utuh)</option>
-                <option value="wrong_key">Gunakan Kunci / DEK yang Salah</option>
-                <option value="tamper_cipher">Ubah 1 Bit pada Ciphertext / Tag GMAC S3</option>
-                <option value="tamper_header">Ubah 1 Bit pada Header Nonce / AAD 16B</option>
+                <option value="wrong_key">Uji 5: Gunakan Kunci / Password Salah</option>
+                <option value="tamper_cipher">Uji 4a: Ubah 1 Bit pada Ciphertext / Tag GMAC</option>
+                <option value="tamper_iv">Uji 4b: Ubah 1 Bit pada IV (Byte 16..27)</option>
+                <option value="tamper_salt">Uji 4c: Ubah 1 Bit pada Salt (Byte 0..15)</option>
               </select>
             </div>
           </div>
@@ -801,7 +767,7 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <label for="sandbox-output-cipher" class="text-xs font-mono text-slate-300 font-bold">
-                HASIL AMPLOP BINER NBG2 (Format Base64):
+                HASIL FILE TERENKRIPSI S3 (Salt + IV + Ciphertext + Tag dalam Base64):
               </label>
               <span id="sandbox-ratio-label" class="text-[11px] font-mono text-amber-300">
                 Ukuran Teks Asli: 264 Byte
@@ -850,7 +816,7 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
           Selaras dengan kode produksi pada
           <code class="text-sky-300 font-mono">backend/app/crypto/payload_crypto.py</code>,
           <code class="text-sky-300 font-mono">backend/app/services/s3_service.py</code>, dan dokumen
-          <code class="text-sky-300 font-mono">docs/03-design/rumus-perhitungan-enkripsi-s3.md</code>.
+          <code class="text-sky-300 font-mono">docs/03-design/komponen-flowchart-dan-pengetestan-enkripsi-dekripsi-s3.md</code>.
         </p>
       </div>
 
@@ -862,23 +828,23 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
               <th class="py-3 px-4">Parameter</th>
               <th class="py-3 px-4">Implementasi NetBackup</th>
               <th class="py-3 px-4">Standar / RFC</th>
-              <th class="py-3 px-4">Tujuan Teknis &amp; Alasan Pemilihan</th>
+              <th class="py-3 px-4">Fungsi dalam Bahasa Sederhana</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-800/80 text-slate-300">
             <tr class="hover:bg-slate-800/30">
               <td class="py-2.5 px-4 font-bold text-sky-300">Algoritma Enkripsi</td>
-              <td class="py-2.5 px-4">AES (Advanced Encryption Standard)</td>
+              <td class="py-2.5 px-4">AES-128-GCM (Advanced Encryption Standard)</td>
               <td class="py-2.5 px-4">FIPS PUB 197 / NIST</td>
-              <td class="py-2.5 px-4 text-slate-300">Standar industri global untuk kerahasiaan data simetris</td>
+              <td class="py-2.5 px-4 text-slate-300">Standar global pengunci data dengan 10 putaran proses yang cepat dan hemat CPU</td>
             </tr>
             <tr class="hover:bg-slate-800/30">
               <td class="py-2.5 px-4 font-bold text-sky-300">Ukuran Kunci</td>
               <td class="py-2.5 px-4"><span
-                  class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-bold">256-bit (32
+                  class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-bold">128-bit (16
                   byte)</span></td>
-              <td class="py-2.5 px-4">AES-256 (14 putaran)</td>
-              <td class="py-2.5 px-4 text-slate-300">Ketahanan tinggi terhadap serangan brute-force maupun kuantum</td>
+              <td class="py-2.5 px-4">AES-128 (10 putaran)</td>
+              <td class="py-2.5 px-4 text-slate-300">Memiliki 2<sup>128</sup> kombinasi kunci yang aman dari serangan tebak paksa</td>
             </tr>
             <tr class="hover:bg-slate-800/30">
               <td class="py-2.5 px-4 font-bold text-sky-300">Mode Cipher</td>
@@ -886,57 +852,45 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
                   class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">GCM
                   (Galois/Counter Mode)</span></td>
               <td class="py-2.5 px-4">NIST SP 800-38D (AEAD)</td>
-              <td class="py-2.5 px-4 text-slate-300">Menyatukan enkripsi kerahasiaan dan autentikasi dalam satu lintasan
-              </td>
+              <td class="py-2.5 px-4 text-slate-300">Mengunci kerahasiaan data sekaligus memberi segel pendeteksi manipulasi data</td>
             </tr>
             <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Nonce / IV</td>
+              <td class="py-2.5 px-4 font-bold text-sky-300">Salt Kriptografi</td>
+              <td class="py-2.5 px-4">16 byte acak CSPRNG (<code class="text-sky-300">os.urandom(16)</code>)</td>
+              <td class="py-2.5 px-4">NIST SP 800-132</td>
+              <td class="py-2.5 px-4 text-slate-300">Membuat kunci tiap file selalu berbeda meskipun file config yang dibackup sama</td>
+            </tr>
+            <tr class="hover:bg-slate-800/30">
+              <td class="py-2.5 px-4 font-bold text-sky-300">Kunci Berkas (K_file)</td>
+              <td class="py-2.5 px-4"><code class="text-sky-300">SHA-256(K_master || Salt)[0..15]</code></td>
+              <td class="py-2.5 px-4">SHA-256 KDF Tunggal</td>
+              <td class="py-2.5 px-4 text-slate-300">Menurunkan kunci 16 byte unik per file dengan sangat cepat (PBKDF2 100k menjaga Vault NBV1 &amp; Manifest NBM1)</td>
+            </tr>
+            <tr class="hover:bg-slate-800/30">
+              <td class="py-2.5 px-4 font-bold text-sky-300">IV (Nonce)</td>
               <td class="py-2.5 px-4">12 byte acak CSPRNG (<code class="text-sky-300">os.urandom(12)</code>)</td>
               <td class="py-2.5 px-4">Standar 96-bit NIST GCM</td>
-              <td class="py-2.5 px-4 text-slate-300">Menjamin ciphertext selalu unik meski isi konfigurasi identik</td>
-            </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Skema Padding</td>
-              <td class="py-2.5 px-4">Tanpa Padding (Stream Counter)</td>
-              <td class="py-2.5 px-4">Counter Mode Stream</td>
-              <td class="py-2.5 px-4 text-slate-300">Menghapus padding PKCS#7 sehingga kebal serangan Padding Oracle
-              </td>
-            </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Resolusi Kunci (Payload)</td>
-              <td class="py-2.5 px-4">Direct 256-bit DEK</td>
-              <td class="py-2.5 px-4">Envelope KMS (Tanpa KDF Payload)</td>
-              <td class="py-2.5 px-4 text-slate-300">Memakai DEK acak 256-bit langsung (PBKDF2 100k tetap di Vault NBV1
-                &amp; Manifest NBM1)</td>
+              <td class="py-2.5 px-4 text-slate-300">Angka pengacak putaran agar hasil ciphertext selalu unik</td>
             </tr>
             <tr class="hover:bg-slate-800/30">
               <td class="py-2.5 px-4 font-bold text-sky-300">Integritas &amp; Autentikasi</td>
               <td class="py-2.5 px-4">Tag Autentikasi GMAC (16 byte)</td>
               <td class="py-2.5 px-4">NIST SP 800-38D (128-bit)</td>
-              <td class="py-2.5 px-4 text-slate-300">Tag perkalian Galois Field diverifikasi <em>fail-closed</em>
-                sebelum plaintext dibuka</td>
-            </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Associated Data (AAD)</td>
-              <td class="py-2.5 px-4">Header 16-Byte: <code class="text-sky-300">NBG2 &parallel; Nonce</code></td>
-              <td class="py-2.5 px-4">NIST SP 800-38D (AEAD)</td>
-              <td class="py-2.5 px-4 text-slate-300">Mengikat keaslian header 16B; menolak modifikasi magic atau nonce
-              </td>
+              <td class="py-2.5 px-4 text-slate-300">Segel di akhir file; diperiksa lebih dulu sebelum file diizinkan dibuka</td>
             </tr>
             <tr class="hover:bg-slate-800/30">
               <td class="py-2.5 px-4 font-bold text-emerald-400">Kompresi Data</td>
-              <td class="py-2.5 px-4">zlib Deflate Level 6 + Magic <code class="text-emerald-300">NBZ1</code></td>
+              <td class="py-2.5 px-4"><code class="text-emerald-300">zlib.compress(level=6)</code></td>
               <td class="py-2.5 px-4">RFC 1950 / RFC 1951</td>
-              <td class="py-2.5 px-4 text-slate-300">Memperkecil ukuran payload sebelum enkripsi sesuai kepadatan teks
-              </td>
+              <td class="py-2.5 px-4 text-slate-300">Memperkecil ukuran file 70%–85% sebelum dikunci + checksum Adler-32</td>
             </tr>
             <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-purple-300">Format Amplop S3 (NBG2)</td>
+              <td class="py-2.5 px-4 font-bold text-purple-300">Susunan File S3</td>
               <td class="py-2.5 px-4"><code
-                  class="text-slate-200">[NBG2 4B] &parallel; [Nonce 12B] &parallel; [Ciphertext] &parallel; [Tag GMAC 16B]</code>
+                  class="text-slate-200">[Salt 16B] &parallel; [IV 12B] &parallel; [Ciphertext] &parallel; [Tag GMAC 16B]</code>
               </td>
-              <td class="py-2.5 px-4">Header Ringkas 16 Byte</td>
-              <td class="py-2.5 px-4 text-slate-300">Format biner modern murni dengan akselerasi hardware AES-NI</td>
+              <td class="py-2.5 px-4">Overhead Tetap 44 Byte</td>
+              <td class="py-2.5 px-4 text-slate-300">Semua komponen berada di dalam satu berkas biner mandiri di Ceph S3</td>
             </tr>
           </tbody>
         </table>
@@ -947,36 +901,28 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
 
         <div class="p-4 rounded-xl app-card space-y-2">
           <h4 class="font-bold text-sky-400 flex items-center gap-1.5">
-            <span>🛡️ Mengapa AEAD Satu Lintasan (AES-256-GCM)?</span>
+            <span>Mengapa Memilih AES-128-GCM?</span>
           </h4>
           <p class="text-slate-300 leading-relaxed">
-            AES-256-GCM menggabungkan enkripsi stream (GCTR) dan autentikasi GMAC 128-bit (GHASH) dalam satu proses
-            terakselerasi hardware sekaligus mengikat header 16-byte <code
-              class="text-sky-300">NBG2 &parallel; Nonce</code>.
-            Tanpa padding blok, sistem kebal dari serangan <strong class="text-white">Padding Oracle</strong>.
+            AES-128 bekerja dalam 10 putaran sehingga prosesnya lebih cepat dan hemat beban CPU daripada 14 putaran AES-256, namun tetap sangat aman. Mode GCM menambahkan Tag GMAC 16 byte dan bekerja tanpa padding sehingga kebal serangan <strong class="text-white">Padding Oracle</strong>.
           </p>
         </div>
 
         <div class="p-4 rounded-xl app-card space-y-2">
           <h4 class="font-bold text-emerald-400 flex items-center gap-1.5">
-            <span>⚡ Mengapa Kompresi Sebelum Enkripsi?</span>
+            <span>Mengapa Kompresi Sebelum Enkripsi?</span>
           </h4>
           <p class="text-slate-300 leading-relaxed">
-            Ciphertext berentropi tinggi bersifat acak mendekati sempurna sehingga tidak punya pola berulang untuk
-            dikompresi. Mengompresi plaintext lebih dulu menghasilkan penghematan ruang storage Ceph S3 dan bandwidth
-            transfer secara maksimal.
+            Data yang sudah dienkripsi berisi angka acak tanpa pola berulang sehingga mustahil dikecilkan lagi. Dengan mengompresi teks asli lebih dulu memakai <code class="text-emerald-300">zlib</code>, ukuran berkas di Ceph S3 dapat dihemat 70%–85%.
           </p>
         </div>
 
         <div class="p-4 rounded-xl app-card space-y-2">
           <h4 class="font-bold text-amber-400 flex items-center gap-1.5">
-            <span>🔒 Mengapa Direct-DEK Tanpa PBKDF2 di Payload?</span>
+            <span>Mengapa Ada Tag GMAC dan SHA-256?</span>
           </h4>
           <p class="text-slate-300 leading-relaxed">
-            PBKDF2 (100.000 putaran) sudah melindungi rahasia manusia pada Database Vault (<code
-              class="text-sky-300">NBV1</code>) dan Manifest KEK (<code class="text-sky-300">NBM1</code>). Karena DEK
-            repositori sudah acak penuh 256-bit, pemakaian langsung menghilangkan antrean CPU tanpa mengurangi kekuatan
-            kunci 2<sup>256</sup>.
+            Keduanya bekerja saling melengkapi (verifikasi dua lapis): <strong class="text-white">Tag GMAC (16B)</strong> menjaga berkas biner di S3 agar tidak diubah peretas, sedangkan <strong class="text-white">SHA-256</strong> membuktikan isi teks setelah didekripsi sama 100% dengan catatan database.
           </p>
         </div>
 
@@ -989,49 +935,40 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          Glosarium Istilah Kriptografi:
+          Glosarium Istilah (Bahasa Sederhana):
         </h4>
         <dl class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
           <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
             <dt class="font-bold text-sky-300 font-mono">Plaintext</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Teks konfigurasi asli sebelum disandikan yang masih terbaca
-              sebagai teks UTF-8/ASCII.</dd>
+            <dd class="text-slate-400 text-[11px] mt-0.5">Teks konfigurasi asli dari router/switch yang masih bisa dibaca biasa.</dd>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
             <dt class="font-bold text-sky-300 font-mono">Ciphertext</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Deretan byte tersandi berentropi tinggi yang tidak bisa
-              dibaca tanpa kunci DEK asli.</dd>
+            <dd class="text-slate-400 text-[11px] mt-0.5">Data biner acak hasil enkripsi yang tidak bisa dibaca tanpa kunci pembukanya.</dd>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">DEK 256-bit</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Kunci acak 32 byte (<code class="text-slate-300">Data
-                Encryption Key</code>) yang dibungkus di dalam <code class="text-slate-300">repo_manifest.enc</code>.
-            </dd>
+            <dt class="font-bold text-sky-300 font-mono">Salt (16B)</dt>
+            <dd class="text-slate-400 text-[11px] mt-0.5">16 byte angka acak yang dicampur dengan Kunci Induk agar kunci tiap file selalu unik.</dd>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">Nonce (12B)</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Nilai acak 96-bit sekali pakai agar konfigurasi yang sama
-              menghasilkan ciphertext berbeda.</dd>
+            <dt class="font-bold text-sky-300 font-mono">IV (12B)</dt>
+            <dd class="text-slate-400 text-[11px] mt-0.5">Angka acak 12 byte sebagai titik awal pengacak putaran enkripsi AES-GCM.</dd>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
             <dt class="font-bold text-sky-300 font-mono">Tag GMAC (16B)</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Tag autentikasi 128-bit hasil perkalian Galois Field untuk
-              membuktikan data &amp; header tidak diubah.</dd>
+            <dd class="text-slate-400 text-[11px] mt-0.5">Segel matematika 16 byte di akhir file untuk mendeteksi kerusakan atau manipulasi data.</dd>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">AAD (16B)</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Header terbuka (<code class="text-slate-300">NBG2 &parallel;
-                Nonce</code>) yang diikat matematis ke dalam perhitungan tag GMAC.</dd>
+            <dt class="font-bold text-sky-300 font-mono">K_file (16B)</dt>
+            <dd class="text-slate-400 text-[11px] mt-0.5">Kunci enkripsi 128-bit khusus untuk satu file, hasil SHA-256(K_master + Salt).</dd>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
             <dt class="font-bold text-sky-300 font-mono">Ceph RGW S3</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Penyimpanan objek terdistribusi yang kompatibel dengan
-              protokol bucket AWS S3.</dd>
+            <dd class="text-slate-400 text-[11px] mt-0.5">Penyimpanan objek terdistribusi yang kompatibel dengan protokol bucket AWS S3.</dd>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
             <dt class="font-bold text-sky-300 font-mono">Fail-Closed</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Prinsip keamanan: dekripsi langsung dibatalkan bila tag GMAC,
-              kunci, atau header gagal validasi.</dd>
+            <dd class="text-slate-400 text-[11px] mt-0.5">Aturan keamanan: dekripsi dibatalkan seketika jika verifikasi tag, salt, IV, atau kunci gagal.</dd>
           </div>
         </dl>
       </div>
@@ -1056,146 +993,142 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
       encrypt: [
         {
           title: "Tahap 1: Pengambilan Running-Config Plaintext & Hash SHA-256",
-          summary: "Konfigurasi plaintext diterima dari driver perangkat lalu dihitung sidik jari SHA-256 sebelum diproses.",
+          summary: "Konfigurasi asli diambil dari router via SSH, lalu dihitung sidik jari SHA-256 sebelum diproses.",
           explanation: `
-            <p>Backup Worker menerima teks konfigurasi mentah dari driver perangkat (SSH/Telnet/API). Mekanisme koneksi driver bekerja di hulu sebelum enkripsi payload.</p>
-            <p>Sistem menghitung <strong>object_sha256</strong> (hash file mentah) dan <strong>content_sha256</strong> (hash teks ternormalisasi) untuk validasi keutuhan dan deduplikasi S3.</p>
+            <p>Worker mengambil teks konfigurasi mentah dari perangkat jaringan melalui SSH. Teks ini masih terbaca manusia (<em>plaintext</em>).</p>
+            <p>Sistem menghitung <strong>object_sha256</strong> (untuk validasi keutuhan saat restore nanti) dan <strong>content_sha256</strong> (untuk mengecek apakah file sama persis dengan backup sebelumnya agar tidak mengunggah data kembar).</p>
           `,
           formula: [
-            "Rumus Hash Integritas & Deduplikasi:",
-            "  object_sha256  = Hex( SHA-256( raw_bytes ) )                  [64 hex / 32B]",
-            "  content_sha256 = Hex( SHA-256( UTF8(normalize(raw_bytes)) ) ) [64 hex / 32B]"
-            "  object_sha256  = Hex( SHA-256( raw_bytes ) )                       [64 hex / 32B]",
-            "  content_sha256 = Hex( SHA-256( UTF8(normalize_config(text)) ) )    [64 hex / 32B]"
+            "Rumus Sidik Jari Asli & Deduplikasi:",
+            "  object_sha256  = Hex( SHA-256( raw_bytes ) )                    [64 hex / 32B]",
+            "  content_sha256 = Hex( SHA-256( UTF8(normalize_config(text)) ) ) [64 hex / 32B]"
           ].join("\n"),
-          hex: "68 6f 73 74 6e 61 6d 65 20 43 6f 72 65 2d 53 77\n69 74 63 68 2d 30 31 0a 69 6e 74 65 72 66 61 63\n65 20 47 69 67 61 62 69 74 45 74 68 65 72 6e 65\n74 30 2f 31 0a 20 73 77 69 74 63 68 70 6f 72 74",
-          size: "Sampel: 1.248 byte",
+          hex: "68 6f 73 74 6e 61 6d 65 20 4d 4b 4b 2d 48 51 0a\n69 6e 74 65 72 66 61 63 65 20 47 69 67 61 62 69\n74 45 74 68 65 72 6e 65 74 30 2f 31 0a 20 73 77\n69 74 63 68 70 6f 72 74 20 6d 6f 64 65 20 61 63",
+          size: "Sampel: 2.964 byte",
           ratio: "Asli: 100%",
-          encoding: "Plaintext (ASCII / UTF-8)",
+          encoding: "Plaintext (UTF-8)",
           props: [
-            { label: "Jenis Data", val: "Teks Config Mentah" },
+            { label: "Jenis Data", val: "Teks Config Asli" },
             { label: "Hash Output", val: "SHA-256 (32 Byte)" },
-            { label: "Sumber Data", val: "Output Driver CLI" },
-            { label: "Status Keamanan", val: "Belum Terenkripsi" }
+            { label: "Sumber Data", val: "Driver CLI SSH" },
+            { label: "Disimpan di DB", val: "snapshots.content_sha256" }
           ]
         },
         {
-          title: "Tahap 2: Kompresi Payload (NBZ1 + zlib Deflate Level 6)",
-          summary: "Memampatkan teks konfigurasi dengan zlib Level 6 lalu memberi awalan penanda biner NBZ1 (4 byte).",
+          title: "Tahap 2: Kompresi Teks dengan zlib Deflate Level 6",
+          summary: "Memampatkan teks konfigurasi menggunakan zlib.compress level 6 sebelum dienkripsi agar hemat ruang penyimpanan.",
           explanation: `
-            <p>File konfigurasi jaringan memiliki banyak kata berulang (seperti <code>interface</code>, <code>vlan</code>, <code>shutdown</code>). Sistem memampatkan plaintext memakai <strong>zlib Deflate Level 6</strong>.</p>
-            <p>Prefix <code>b"NBZ1"</code> (4 byte) disematkan di depan agar decoder tahu buffer harus didekompresi saat restore.</p>
+            <p>File konfigurasi memiliki banyak kata berulang (seperti <code>interface</code>, <code>vlan</code>, <code>switchport</code>). Sistem mengecilkannya memakai algoritma <strong>zlib Deflate (LZ77 + Huffman + Adler-32)</strong>.</p>
+            <p>Kompresi dilakukan sebelum enkripsi karena data terenkripsi bersifat acak dan mustahil dikompresi lagi. Ukuran sampel 2.964 B menyusut menjadi hanya 439 B.</p>
           `,
           formula: [
-            "Rumus Kompresi & Rasio Penghematan:",
-            "  M_comp   = b'NBZ1' || DEFLATE_L6( raw_bytes )",
-            "  |M_comp| = 4 + |DEFLATE_L6( raw_bytes )| byte",
-            "  R_comp   = (|M_comp| / |raw_bytes|) × 100%   [Contoh: 318 / 1248 ≈ 25,48%]"
+            "Rumus Kompresi & Rasio Penyusutan:",
+            "  P_comp   = zlib.compress(raw_bytes, level=6)  [Header zlib 2B + DEFLATE + Adler-32 4B]",
+            "  R_comp   = (439 / 2.964) × 100% = 14,81%      [Hemat 85,19% sebelum enkripsi]"
           ].join("\n"),
-          hex: "4e 42 5a 31 78 9c 53 48 2f 2e 49 49 4d 4d 55 70\ncb 2f 4a 55 28 2e 8f 48 55 30 34 52 30 54 28 2e\n4f 2d 49 4d 2c 50 48 2d 49 4d 2c 4e 4d 49 2d 56\n70 54 28 2e 4f 4c 49 2e 48 2d 2e 50 50 28 8e 05",
-          size: "Sampel: 318 byte",
-          ratio: "Rasio Kompresi: ~25,5%",
-          encoding: "Biner (Magic NBZ1)",
+          hex: "78 9c 53 48 2f 2e 49 49 4d 4d 55 70 cb 2f 4a 55\n28 2e 8f 48 55 30 34 52 30 54 28 2e 4f 2d 49 4d\n2c 50 48 2d 49 4d 2c 4e 4d 49 2d 56 70 54 28 2e\n4f 4c 49 2e 48 2d 2e 50 50 28 8e 05 ... [Adler32]",
+          size: "Sampel: 439 byte",
+          ratio: "Menyusut: 85,19%",
+          encoding: "Biner zlib (RFC 1950)",
           props: [
             { label: "Algoritma Kompresi", val: "zlib Deflate L6" },
-            { label: "Penanda Magic", val: "NBZ1 (4E 42 5A 31)" },
-            { label: "Efisiensi Ukuran", val: "4B + Stream zlib" },
-            { label: "Urutan Pipeline", val: "Kompresi lalu AEAD" }
+            { label: "Checksum Internal", val: "Adler-32 (4 Byte)" },
+            { label: "Ukuran Setelah Kompresi", val: "439 Byte" },
+            { label: "Urutan Pipeline", val: "Kompresi lalu Enkripsi" }
           ]
         },
         {
-          title: "Tahap 3: Pembukaan & Resolusi DEK 256-bit Langsung",
-          summary: "Mengambil DEK 256-bit dari repo_manifest.enc (NBM1) lalu memetakannya langsung tanpa PBKDF2 payload.",
+          title: "Tahap 3: Buat Salt 16B & Kunci Khusus File (K_file via SHA-256)",
+          summary: "Membaca Kunci Induk (DEK dari NBM1 / .env), membangkitkan Salt 16B acak, lalu menghitung kunci unik 16B (128-bit).",
           explanation: `
-            <p>Worker membuka kunci master dari Vault (<code>NBV1</code>) dan membaca <code>repo_manifest.enc</code> (<code>NBM1</code>) menggunakan PBKDF2-HMAC-SHA256 (100.000 putaran), lalu meng-cache <strong>DEK 256-bit</strong> di memori.</p>
-            <p>Pada level payload, <code>_resolve_symmetric_key()</code> langsung memakai 32 byte DEK tersebut—<strong>0 putaran PBKDF2 dan tanpa Salt per-file</strong>.</p>
+            <p>Worker membuka Kunci Induk repositori (<strong>DEK 128-bit</strong> dari <code>repo_manifest.enc</code> menggunakan Vault <code>NBV1</code>, atau dari <code>.env</code> saat standalone).</p>
+            <p>Sistem membangkitkan <strong>Salt acak 16 byte</strong> via <code>os.urandom(16)</code>, lalu mencampurnya dengan Kunci Induk melalui SHA-256 dan mengambil 16 byte pertama menjadi kunci unik khusus file ini (<code>K_file</code>).</p>
           `,
           formula: [
-            "Rumus Derivasi KEK (Manifest) & Resolusi Langsung (Payload):",
-            "  [Manifest] KEK = PBKDF2-HMAC-SHA256(MasterPass, Salt_16B, c=100.000, 32B)",
-            "  [Payload]  K_DEK = bytes.fromhex(dek_64hex)   -> 32 Byte (256 bit, 0 putaran KDF)"
+            "Rumus Penurunan Kunci Khusus File:",
+            "  Salt   = os.urandom(16)                     [16 Byte acak OS]",
+            "  K_file = SHA-256( K_master || Salt )[0..15] [16 Byte / 128-bit unik tiap file]"
           ].join("\n"),
-          hex: "Direct 256-bit DEK (32B):\n8f c2 11 ea 70 45 b9 de 33 21 00 ff 89 a4 e1 22\n45 77 91 ba 20 cd fe 89 12 aa bc 77 31 09 de 54",
-          size: "Kunci: 32 Byte (256-bit)",
-          ratio: "Beban KDF Payload: 0 ms",
-          encoding: "Kunci Simetris Mentah",
+          hex: "Salt (16B): 9a 4c 12 ff 08 71 b3 d9 20 e1 64 55 8a cc 03 19\nK_file (16B di RAM): 4f 8a 9c 2b 1e 7d 3a 5f 6e 8c 0b 2d 4a 6f 8e 1a",
+          size: "Salt: 16B | K_file: 16B",
+          ratio: "Kunci Unik per Berkas",
+          encoding: "128-bit Key Material",
           props: [
-            { label: "Sumber Kunci", val: "Manifest Repo (NBM1)" },
-            { label: "Entropi Kunci", val: "256-bit CSPRNG Penuh" },
-            { label: "PBKDF2 Payload", val: "Dieliminasi (0 Putaran)" },
-            { label: "Ruang Kunci", val: "2^256 Kombinasi" }
+            { label: "Sumber Kunci Induk", val: "DEK NBM1 / .env" },
+            { label: "Panjang Salt", val: "16 Byte (CSPRNG)" },
+            { label: "Rumus KDF Payload", val: "SHA-256 tunggal [:16]" },
+            { label: "Ruang Kunci AES-128", val: "2^128 Kombinasi" }
           ]
         },
         {
-          title: "Tahap 4: Pembangkitan Nonce 12B & Pengikatan AAD 16B (NBG2)",
-          summary: "Membentuk Nonce acak 12 byte (96-bit) serta header AAD 16 byte [NBG2 || Nonce] untuk melindungi metadata amplop.",
+          title: "Tahap 4: Pembangkitan IV Acak 12 Byte (96-Bit)",
+          summary: "Menghasilkan angka acak 12 byte (Initialization Vector) sesuai standar NIST SP 800-38D.",
           explanation: `
-            <p>Sistem membangkitkan <strong>Nonce 12 byte (96-bit)</strong> unik via <code>os.urandom(12)</code> sesuai rekomendasi NIST SP 800-38D agar keystream AES-GCM selalu berbeda.</p>
-            <p>Header ringkas 16 byte <code>[NBG2 (4B)] || [Nonce (12B)]</code> diikat sebagai <strong>Additional Authenticated Data (AAD)</strong> agar tidak bisa dimanipulasi.</p>
+            <p>Sistem membangkitkan <strong>IV (Initialization Vector) 12 byte</strong> acak melalui kernel OS (<code>os.urandom(12)</code>).</p>
+            <p>IV berfungsi memastikan bahwa meskipun isi konfigurasi sama persis atau kunci sama, hasil teks terenkripsi (<em>ciphertext</em>) akan selalu berbeda setiap kali dienkripsi.</p>
           `,
           formula: [
-            "Rumus Pembentukan Nonce, AAD, Counter Awal & Subkey:",
-            "  N   = os.urandom(12)               [12 Byte = 96 bit]",
-            "  AAD = b'NBG2' || N                 [4 + 12 = 16 Byte = 128 bit]",
-            "  J0  = N || 0x00000001              [Counter Awal 128 bit]",
-            "  H   = AES_K_DEK(0^128)             [Hash Subkey GF(2^128)]"
+            "Rumus Pembentukan IV, Counter Awal & Subkey Galois:",
+            "  IV = os.urandom(12)               [12 Byte = 96 bit]",
+            "  J0 = IV || 0x00000001             [Counter Awal 16 Byte]",
+            "  H  = AES-128(K_file, 16B Nol)     [Subkey Pengali GHASH]"
           ].join("\n"),
-          hex: "Header AAD Ringkas (16B):\n4e 42 47 32 [NBG2]\n51 0b fe 93 42 aa 18 c0 99 de 71 20 [Nonce 12B]",
-          size: "Header AAD: 16 byte",
-          ratio: "Ukuran Header Tetap 16B",
-          encoding: "Header Terautentikasi",
+          hex: "IV 12 Byte (Byte 16..27):\n51 0b fe 93 42 aa 18 c0 99 de 71 20",
+          size: "IV: 12 byte",
+          ratio: "Standar 96-bit GCM",
+          encoding: "Angka Acak Publik Non-Rahasia",
           props: [
-            { label: "Penanda Magic", val: "NBG2 (4 Byte)" },
-            { label: "Panjang Nonce", val: "12 Byte (96 Bit)" },
-            { label: "Panjang AAD", val: "16 Byte (1 Blok)" },
-            { label: "Fungsi Keamanan", val: "Anti-Tamper Header" }
+            { label: "Panjang IV", val: "12 Byte (96 Bit)" },
+            { label: "Generator Acak", val: "ChaCha20 DRBG OS" },
+            { label: "Posisi di File S3", val: "Byte 16 s.d. 27" },
+            { label: "Tujuan", val: "Pengacak Counter AES" }
           ]
         },
         {
-          title: "Tahap 5: Enkripsi AES-256-GCM (GCTR + GHASH + Tag GMAC)",
-          summary: "Menyandikan data terkompresi via mode counter GCTR tanpa padding dan menghitung tag GMAC 16B di Galois Field.",
+          title: "Tahap 5: Enkripsi AES-128-GCM (GCTR + GHASH + Tag GMAC 16B)",
+          summary: "Mengunci data terkompresi dalam 10 putaran AES-128 mode Counter tanpa padding, serta membuat segel Tag GMAC 16B.",
           explanation: `
-            <p>Data terkompresi disandikan menggunakan <strong>GCTR (Counter Mode)</strong> sehingga panjang ciphertext sama persis dengan plaintext terkompresi (<strong>tanpa padding PKCS#7</strong>).</p>
-            <p>Secara paralel, perkalian polinomial <strong>GHASH</strong> pada medan hingga <code>GF(2^128)</code> menghasilkan <strong>Tag GMAC 16 byte</strong> atas AAD + Ciphertext.</p>
+            <p>Data terkompresi (439B) dibagi per 16 byte dan dikunci memakai <strong>10 putaran AES-128 mode Counter (GCTR)</strong>. Karena bekerja seperti aliran data, blok terakhir (7B) tidak perlu pengganjal <em>padding</em> PKCS#7.</p>
+            <p>Bersamaan dengan itu, perhitungan polinomial <strong>GHASH</strong> di medan Galois GF(2<sup>128</sup>) menghasilkan segel <strong>Tag GMAC 16 byte</strong> untuk menjaga keutuhan berkas.</p>
           `,
           formula: [
-            "Rumus GCTR (Kerahasiaan) & GHASH/GMAC (Integritas):",
-            "  n  = ceil(|M_comp| / 16)         [Sampel 318B -> ceil(318/16) = 20 blok]",
-            "  Ci = Pi XOR AES_K( inc32^i(J0) ) [|C| = |M_comp| = 318B, tanpa padding]",
-            "  Yi = (Y_{i-1} XOR Xi) · H mod (x^128 + x^7 + x^2 + x + 1)",
-            "  T  = MSB_128( GHASH_H(AAD, C) XOR AES_K(J0) )  [Tag GMAC = 16 Byte]"
+            "Rumus GCTR (Kerahasiaan) & GHASH/GMAC (Keutuhan):",
+            "  n  = ceil(439 / 16) = 28 blok     [27 blok × 16B + 1 blok × 7B]",
+            "  Ci = Pi XOR AES-128(K_file, inc32^i(J0))   [|C| = 439 B]",
+            "  m  = 28 (Ciphertext) + 1 (Length Block) = 29 blok GHASH",
+            "  T  = GHASH_H(C) XOR AES-128(K_file, J0)    [Tag GMAC = 16 Byte]"
           ].join("\n"),
-          hex: "Ciphertext (318B, Tanpa Padding):\na3 7d 9f 10 e4 61 b2 05 c8 92 41 33 d0 77 b1 ea...\nTag GMAC (16B di bagian akhir):\n2f e8 c4 19 80 91 aa de 77 41 bc 09 8e 54 12 a0",
-          size: "318 B ciphertext + 16 B tag",
-          ratio: "Entropi: ~7,99 bit/byte",
+          hex: "Ciphertext (439B, Tanpa Padding):\na3 7d 9f 10 e4 61 b2 05 c8 92 41 33 d0 77 b1 ea...\nTag GMAC (16B di bagian akhir):\n2f e8 c4 19 80 91 aa de 77 41 bc 09 8e 54 12 a0",
+          size: "439 B cipher + 16 B tag",
+          ratio: "10 Putaran AES-128",
           encoding: "AEAD Ciphertext + Tag",
           props: [
-            { label: "Blok GCTR (n)", val: "ceil(|M_comp| / 16)" },
-            { label: "Blok GHASH (m)", val: "1 + n + 1 blok" },
-            { label: "Padding Blok", val: "Tidak Ada (Stream)" },
-            { label: "Tag Autentikasi", val: "16 Byte (128 Bit)" }
+            { label: "Blok GCTR (n)", val: "28 Blok (Tanpa Padding)" },
+            { label: "Blok GHASH (m)", val: "29 Blok GF(2^128)" },
+            { label: "Putaran Cipher", val: "10 Putaran AES-128" },
+            { label: "Tag Keutuhan", val: "16 Byte (128 Bit)" }
           ]
         },
         {
-          title: "Tahap 6: Pengemasan Amplop NBG2 & Upload ke Ceph S3",
-          summary: "Menggabungkan Header 16B, Ciphertext, dan Tag GMAC 16B menjadi objek biner tunggal lalu dikirim lewat HTTPS/TLS.",
+          title: "Tahap 6: Susun Berkas Final (Overhead 44B) & Upload ke Ceph S3",
+          summary: "Menggabungkan Salt 16B, IV 12B, Ciphertext, dan Tag GMAC 16B menjadi satu file utuh lalu mengirimkannya via HTTPS.",
           explanation: `
-            <p>Semua komponen digabungkan berurutan menjadi amplop mandiri: <code>[NBG2 4B] || [Nonce 12B] || [Ciphertext] || [Tag GMAC 16B]</code>.</p>
-            <p>Total tambahan overhead kriptografi+kompresi tetap hanya <strong>36 byte</strong> di luar stream DEFLATE, lalu diunggah lewat HTTPS/TLS via <code>boto3</code> dan diverifikasi ulang.</p>
+            <p>Keempat komponen digabung berurutan menjadi satu file utuh: <code>[Salt 16B] || [IV 12B] || [Ciphertext 439B] || [Tag GMAC 16B]</code>.</p>
+            <p>Tambahan ukuran komponen keamanan tetap hanya <strong>44 byte</strong> (16+12+16). Pada sampel 2.964 B, ukuran akhir di S3 adalah <strong>483 byte</strong> (hemat <strong>83,70%</strong> ruang penyimpanan).</p>
           `,
           formula: [
-            "Rumus Susunan & Total Ukuran File di Ceph S3:",
-            "  Envelope_S3   = b'NBG2' || Nonce(12B) || Ciphertext || GMAC_Tag(16B)",
-            "  Overhead      = 4 (NBG2) + 12 (Nonce) + 4 (NBZ1) + 16 (Tag) = 36 Byte",
-            "  |Envelope_S3| = 36 + |DEFLATE_L6(raw_bytes)|   [Sampel: 16 + 318 + 16 = 350B]"
+            "Rumus Susunan & Ukuran Total di Ceph S3:",
+            "  File_S3   = Salt(16B) || IV(12B) || Ciphertext(M B) || Tag_GMAC(16B)",
+            "  Overhead  = 16 + 12 + 16 = 44 Byte Tetap",
+            "  Total S3  = 44 + 439 = 483 Byte  (Hemat Ruang Total = 83,70%)"
           ].join("\n"),
-          hex: "Header Amplop Biner (16B):\n4e 42 47 32 [NBG2] | 51 0b fe 93 ... [Nonce 12B]\nDiikuti: [Ciphertext 318B] + [Tag GMAC 16B] = 350B",
-          size: "Sampel Total S3: 350 byte",
-          ratio: "Upload Terverifikasi",
-          encoding: "Objek Biner Mandiri NBG2",
+          hex: "[Salt 16B: Byte 0..15] || [IV 12B: Byte 16..27] || [Ciphertext 439B] || [Tag 16B] = 483B",
+          size: "Sampel Total S3: 483 byte",
+          ratio: "Hemat Storage: 83,70%",
+          encoding: "Berkas Biner S3 Mandiri",
           props: [
-            { label: "Format Amplop", val: "NBG2 Modern (AEAD)" },
-            { label: "Overhead Tetap", val: "36 Byte Total" },
+            { label: "Susunan File", val: "Salt+IV+Cipher+Tag" },
+            { label: "Overhead Tetap", val: "44 Byte Total" },
             { label: "Keamanan Transpor", val: "TLS / HTTPS Pinning" },
             { label: "Target Storage", val: "Bucket Ceph RGW S3" }
           ]
@@ -1203,151 +1136,149 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
       ],
       decrypt: [
         {
-          title: "Tahap 1: Pengunduhan Amplop NBG2 dari Ceph S3",
-          summary: "Mengambil objek biner NBG2 terenkripsi dari bucket Ceph S3 saat Administrator menekan tombol Restore/Download.",
+          title: "Tahap 1: Unduh File Terenkripsi dari Ceph S3",
+          summary: "Mengambil objek biner terenkripsi dari bucket Ceph S3 saat Administrator mengunduh konfigurasi.",
           explanation: `
-            <p>Saat Administrator meminta unduhan snapshot pada dashboard NetBackup, backend mengambil objek biner terenkripsi dari bucket Ceph S3 aktif.</p>
-            <p>Objek biner ini tidak dapat dibaca pihak luar maupun penyedia storage tanpa kepemilikan <strong>DEK repositori</strong> yang sah.</p>
+            <p>Saat Administrator memilih snapshot untuk diunduh, backend mengunduh file biner dari bucket Ceph S3 aktif serta mengambil catatan <code>object_sha256</code> dari PostgreSQL.</p>
+            <p>Ukuran berkas harus minimal 44 byte agar memenuhi panjang komponen minimum (16B Salt + 12B IV + 0B cipher + 16B Tag).</p>
           `,
           formula: [
-            "Operasi & Validasi Awal Ukuran Amplop:",
-            "  envelope = s3_client.get_object(Bucket=..., Key=...)['Body'].read()",
-            "  Syarat minimum: |envelope| >= 4 (NBG2) + 12 (Nonce) + 0 + 16 (Tag) = 32 Byte"
+            "Pengunduhan & Pengecekan Batas Minimum:",
+            "  data = s3_client.get_object(Bucket=..., Key=...)['Body'].read()",
+            "  if len(data) < 44: raise DecryptionError(...)"
           ].join("\n"),
-          hex: "[NBG2 4B] || [Nonce 12B] || [Ciphertext Stream] || [Tag GMAC 16B]",
-          size: "Biner Terenkripsi S3",
+          hex: "[Salt 16B] || [IV 12B] || [Ciphertext M Byte] || [Tag GMAC 16B]",
+          size: "Minimal 44 Byte",
           ratio: "Status: Terenkripsi S3",
           encoding: "Stream Biner",
           props: [
             { label: "Sumber Data", val: "Bucket Ceph RGW S3" },
-            { label: "Header Wajib", val: "NBG2 (4E 42 47 32)" },
-            { label: "Otorisasi API", val: "RBAC Admin Terverifikasi" },
-            { label: "Batas Minimum", val: "32 Byte Envelope" }
+            { label: "Ukuran Minimum", val: "44 Byte (16+12+16)" },
+            { label: "Otorisasi API", val: "Khusus Role Admin" },
+            { label: "Kebijakan Error", val: "Tolak jika terpotong" }
           ]
         },
         {
-          title: "Tahap 2: Parsing Header 16B & Validasi Magic NBG2",
-          summary: "Memecah struktur amplop biner berdasarkan indeks byte dan menolak format non-NBG2 secara fail-closed.",
+          title: "Tahap 2: Pilah Bagian Berkas (Salt, IV, Ciphertext, Tag)",
+          summary: "Memecah byte berkas menjadi 4 komponen berdasarkan posisi indeks byte-nya.",
           explanation: `
-            <p>Pada <code>decrypt_payload_aes256</code>, objek berukuran kurang dari 32 byte atau tidak diawali <code>b"NBG2"</code> langsung ditolak dengan <code>DecryptionError</code>:</p>
+            <p>Fungsi <code>decrypt_payload_aes128</code> memisahkan berkas sesuai posisi byte tetap:</p>
             <ul class="list-disc pl-5 space-y-1">
-              <li>Byte <code>0..3</code>: <strong>Magic Marker</strong> (wajib <code>b"NBG2"</code>)</li>
-              <li>Byte <code>4..15</code>: <strong>Nonce</strong> (12 byte)</li>
-              <li>Byte <code>0..15</code>: <strong>Header AAD 16B</strong> (<code>b"NBG2" || Nonce</code>)</li>
-              <li>Byte <code>16..akhir-16</code>: <strong>Ciphertext</strong>; 16 byte terakhir: <strong>Tag GMAC</strong></li>
+              <li>Byte <code>0..15</code>: <strong>Salt</strong> (16 byte)</li>
+              <li>Byte <code>16..27</code>: <strong>IV</strong> (12 byte)</li>
+              <li>Byte <code>28..akhir-16</code>: <strong>Ciphertext</strong>; 16 byte paling akhir: <strong>Tag GMAC</strong></li>
             </ul>
           `,
           formula: [
-            "Rumus Pemecahan Offset Byte (Byte Slicing):",
-            "  if len(data) < 32 or data[:4] != b'NBG2': raise DecryptionError(...)",
-            "  aad   = data[0:16]   [16B Header]",
-            "  nonce = data[4:16]   [12B Nonce]",
-            "  c_tag = data[16:]    [Ciphertext || 16B GMAC Tag]"
+            "Pemecahan Posisi Byte:",
+            "  salt  = data[0:16]    [16 Byte pertama]",
+            "  iv    = data[16:28]   [12 Byte berikutnya]",
+            "  c_tag = data[28:]     [Ciphertext + 16B Tag GMAC di akhir]"
           ].join("\n"),
-          hex: "Magic (4B):  4e 42 47 32 [NBG2]\nNonce (12B): 51 0b fe 93 42 aa 18 c0 99 de 71 20\nCiphertext + Tag GMAC (16B): [Stream Variabel]",
-          size: "Header: 16B | Sisa: Variabel",
-          ratio: "Status: Header NBG2 Sah",
-          encoding: "Struktur Terurai",
+          hex: "Salt (16B): 9a 4c 12 ff 08 71 b3 d9 ...\nIV (12B):   51 0b fe 93 42 aa 18 c0 ...\nCiphertext + Tag GMAC (16B terakhir): ...",
+          size: "Header: 28B | Tag: 16B",
+          ratio: "Struktur Sah >= 44B",
+          encoding: "Komponen Terpilah",
           props: [
-            { label: "Offset Magic", val: "data[0:4] == b'NBG2'" },
-            { label: "Offset Nonce", val: "data[4:16] (12 Byte)" },
-            { label: "Offset AAD", val: "data[0:16] (16 Byte)" },
-            { label: "Mode Legacy", val: "Dihapus (Fail-Closed)" }
+            { label: "Posisi Salt", val: "data[0:16] (16 Byte)" },
+            { label: "Posisi IV", val: "data[16:28] (12 Byte)" },
+            { label: "Posisi Cipher+Tag", val: "data[28:]" },
+            { label: "Kode Lama", val: "Dihapus (Murni AES-128)" }
           ]
         },
         {
-          title: "Tahap 3: Resolusi Kunci DEK 256-bit Langsung di RAM",
-          summary: "Memuat DEK 256-bit dari manifest NBM1 langsung ke RAM untuk verifikasi tag GMAC.",
+          title: "Tahap 3: Hitung Ulang Kunci File (K_file) di RAM",
+          summary: "Menggabungkan Kunci Induk dengan Salt dari file S3 lalu menghitung SHA-256 untuk mendapatkan K_file.",
           explanation: `
-            <p>Backend mengambil DEK repositori dari <code>repo_manifest.enc</code> yang sudah diverifikasi, lalu mengonversinya melalui <code>_resolve_symmetric_key()</code>.</p>
-            <p>Tidak ada loop PBKDF2 di tahap dekripsi payload—kunci 32 byte langsung masuk ke mesin AES-256-GCM di RAM.</p>
+            <p>Server mengambil Kunci Induk (DEK dari manifest / <code>.env</code>) lalu menggabungkannya dengan <strong>Salt 16 byte</strong> yang tadi diambil dari file S3.</p>
+            <p>Jika Salt di S3 sempat diubah oleh peretas, maka kunci <code>K_file</code> yang dihasilkan di sini menjadi salah, sehingga proses pembukaan pada tahap berikutnya otomatis gagal.</p>
           `,
           formula: [
-            "Rumus Resolusi Kunci Simetris di RAM:",
-            "  K_DEK = _resolve_symmetric_key(dek)  -> 32 Byte (256 bit)",
-            "  J0    = nonce || 0x00000001",
-            "  H     = AES_K_DEK(0^128)"
+            "Rumus Hitung Ulang Kunci File di RAM:",
+            "  K_file = SHA-256( K_master || salt )[0..15]   -> 16 Byte (128-bit)",
+            "  J0     = iv || 0x00000001",
+            "  H      = AES-128(K_file, 16B Nol)"
           ].join("\n"),
-          hex: "K_DEK (32B di RAM): 8f c2 11 ea 70 45 b9 de 33 21 00 ff 89 a4 e1 22\n                     45 77 91 ba 20 cd fe 89 12 aa bc 77 31 09 de 54",
-          size: "32 byte (256-bit)",
-          ratio: "Waktu Resolusi: Instan",
+          hex: "K_file (16B di RAM): 4f 8a 9c 2b 1e 7d 3a 5f 6e 8c 0b 2d 4a 6f 8e 1a",
+          size: "16 byte (128-bit)",
+          ratio: "Waktu Hitung < 0,01 ms",
           encoding: "Kunci Ephemeral RAM",
           props: [
-            { label: "Resolusi Kunci", val: "Direct 256-bit DEK" },
-            { label: "KDF Payload", val: "Tidak Ada (0 Putaran)" },
-            { label: "Batas Memori", val: "Hanya di RAM (Volatil)" },
-            { label: "Status Kunci", val: "Siap Verifikasi AEAD" }
+            { label: "Panjang Kunci", val: "16 Byte (128-bit)" },
+            { label: "Lokasi", val: "Hanya di RAM Server" },
+            { label: "Sensitif Perubahan", val: "Salt berubah -> Kunci salah" },
+            { label: "Status", val: "Siap Cek Tag GMAC" }
           ]
         },
         {
-          title: "Tahap 4: Gerbang Autentikasi GMAC & AAD 16B (Fail-Closed)",
-          summary: "Menghitung ulang tag GMAC atas AAD dan Ciphertext; menolak data seketika bila selisih 1 bit atau kunci salah.",
+          title: "Tahap 4: GERBANG 1 — Pemeriksaan Segel Tag GMAC (Fail-Closed)",
+          summary: "Memeriksa apakah Tag GMAC 16B cocok; menolak mutlak jika ada manipulasi 1 bit pada Salt, IV, Ciphertext, Tag, atau Kunci Salah.",
           explanation: `
-            <p>Mesin AEAD menghitung ulang nilai <strong>GHASH</strong> atas AAD 16-byte (<code>NBG2 || Nonce</code>) dan ciphertext, lalu mencocokkan tag GMAC 16-byte.</p>
-            <p>Bila tag tidak identik (akibat salah kunci, file korup, atau manipulasi 1 bit), sistem melempar <code>IntegrityVerificationError</code> dan <strong>menghentikan proses seketika</strong>.</p>
+            <p>Mesin AES-128-GCM menghitung ulang nilai Tag GMAC dari Ciphertext menggunakan <code>K_file</code> dan <code>IV</code>.</p>
+            <p>Jika hasil hitungan tidak sama persis dengan Tag 16 byte dari S3, sistem langsung melempar <code>IntegrityVerificationError</code>, mencatat log keamanan <code>SEC_PAYLOAD_INTEGRITY_FAILED</code>, dan <strong>membatalkan dekripsi sebelum data rusak keluar</strong>.</p>
           `,
           formula: [
-            "Persamaan Validasi Tag GMAC (Constant-Time):",
-            "  T_hitung = MSB_128( GHASH_H(AAD_S3, C_S3) XOR AES_K_DEK(J0) )",
-            "  Valid jika dan hanya jika:  T_hitung == T_S3",
-            "  Jika T_hitung != T_S3  -->  raise IntegrityVerificationError (Fail-Closed)"
+            "Gerbang 1 — Validasi Tag GMAC (Anti-Tampering):",
+            "  T_hitung = GHASH_H(C_S3) XOR AES-128(K_file, J0)",
+            "  Lolos hanya jika: T_hitung == T_S3",
+            "  Bila beda 1 bit (di Salt/IV/C/Tag) atau Kunci Salah -> STOP (Fail-Closed)"
           ].join("\n"),
-          hex: "AAD: [NBG2 4B] || [Nonce 12B]\nCek Tag GMAC: Perhitungan Polinomial GF(2^128) 128-bit\nSTATUS: TERAUTENTIKASI (100% UTUH & ASLI)",
-          size: "Verifikasi Lulus",
+          hex: "Cek Tag GMAC: Perhitungan Polinomial GF(2^128) 128-bit\nHASIL: TAG COCOK 100% (DATA UTUH & KUNCI SAH)",
+          size: "Gerbang 1 Lulus",
           ratio: "Status: TERAUTENTIKASI",
           encoding: "Verifikasi Galois Field",
           props: [
-            { label: "Mode Autentikasi", val: "AEAD / GMAC 128-bit" },
-            { label: "Pertahanan Serangan", val: "Tamper Header & Bit-Flip" },
-            { label: "Prinsip Keamanan", val: "Fail-Closed Ketat" },
-            { label: "Integritas Data", val: "100% Terjamin" }
+            { label: "Metode", val: "AEAD / GMAC 128-bit" },
+            { label: "Yang Dijaga", val: "Salt, IV, Cipher, Tag" },
+            { label: "Log Jika Gagal", val: "SEC_PAYLOAD_INTEGRITY_FAILED" },
+            { label: "Prinsip", val: "Fail-Closed Ketat" }
           ]
         },
         {
-          title: "Tahap 5: Dekripsi Stream AES-256-GCM (GCTR)",
-          summary: "Membalikkan stream ciphertext menjadi data terkompresi NBZ1 melalui mode counter GCTR tanpa unpadding.",
+          title: "Tahap 5: Dekripsi Aliran AES-128-GCM (GCTR)",
+          summary: "Mengubah Ciphertext kembali menjadi data terkompresi zlib memakai aliran counter yang sama.",
           explanation: `
-            <p>Setelah tag GMAC dinyatakan valid, AES-256-GCM mendekripsi ciphertext memakai operasi XOR dengan keystream counter yang sama persis.</p>
-            <p>Karena bekerja dalam mode stream (bukan blok CBC), <strong>tidak diperlukan unpadding PKCS#7</strong>. Hasilnya adalah stream terkompresi berawalan <code>NBZ1</code>.</p>
+            <p>Setelah Tag GMAC dinyatakan sah 100%, mesin AES-128-GCM melakukan operasi XOR antara Ciphertext dan keystream counter dari <code>K_file</code> serta <code>IV</code>.</p>
+            <p>Hasil dari langkah ini adalah data biner yang masih dalam keadaan terkompresi oleh <code>zlib</code>.</p>
           `,
           formula: [
             "Rumus Dekripsi Counter Mode (GCTR):",
-            "  CB_i = inc32^i(J0),   untuk i = 1, 2, ..., n",
-            "  P_i  = C_i XOR AES_K_DEK(CB_i)",
-            "  M_dec = P_1 || P_2 || ... || P_n*   -> Diawali b'NBZ1'"
+            "  CB_i  = inc32^i(J0),   untuk i = 1, 2, ..., n",
+            "  P_i   = C_i XOR AES-128(K_file, CB_i)",
+            "  P_comp = P_1 || P_2 || ... || P_n*   (ukuran 439 Byte)"
           ].join("\n"),
-          hex: "4e 42 5a 31 78 9c 53 48 2f 2e 49 49 4d 4d 55 70\ncb 2f 4a 55 28 2e 8f 48 55 30 34 52 30 54 28 2e...",
-          size: "318 byte terkompresi",
+          hex: "78 9c 53 48 2f 2e 49 49 4d 4d 55 70 cb 2f 4a 55\n28 2e 8f 48 55 30 34 52 30 54 28 2e 4f 2d 49 4d...",
+          size: "439 byte terkompresi",
           ratio: "Dekripsi: Berhasil",
-          encoding: "Biner Terdekripsi (NBZ1)",
+          encoding: "Stream Biner zlib",
           props: [
-            { label: "Mesin Cipher", val: "Dekriptor AES-256-GCM" },
+            { label: "Mesin Cipher", val: "Dekriptor AES-128-GCM" },
             { label: "Hapus Padding", val: "Tidak Perlu (Stream)" },
-            { label: "Deteksi Marker", val: "b'NBZ1' Terdeteksi" },
+            { label: "Putaran Cipher", val: "10 Putaran AES-128" },
             { label: "Lokasi Eksekusi", val: "RAM Server" }
           ]
         },
         {
-          title: "Tahap 6: Dekompresi zlib & Verifikasi Akhir SHA-256",
-          summary: "Mengembalikan teks konfigurasi asli lewat zlib.decompress lalu mencocokkan hash SHA-256 terhadap database.",
+          title: "Tahap 6: Dekompresi zlib & GERBANG 2 — Cocokkan SHA-256 Database",
+          summary: "Memekarkan data kembali menjadi teks konfigurasi lalu mencocokkan nilai SHA-256 dengan catatan database.",
           explanation: `
-            <p>Jika 4 byte pertama berupa <code>b"NBZ1"</code>, sisa byte didekompresi menggunakan <code>zlib.decompress(M_dec[4:])</code> (dan gagal jika stream korup).</p>
-            <p>Sebagai verifikasi lapisan akhir, API menghitung ulang <code>SHA-256(plaintext)</code> dan mencocokkannya dengan <code>object_sha256</code> di database sebelum file diunduh.</p>
+            <p>Data terkompresi dimekarkan dengan <code>zlib.decompress(P_comp)</code> sambil memverifikasi checksum internal Adler-32.</p>
+            <p>Sebagai <strong>Gerbang 2</strong>, server menghitung ulang <code>SHA-256</code> dari teks hasil pemulihan dan mencocokkannya dengan <code>object_sha256</code> di PostgreSQL sebelum file dikirimkan ke Administrator.</p>
           `,
           formula: [
-            "Rumus Pemulihan Plaintext & Verifikasi Lapisan Akhir:",
-            "  plaintext = zlib.decompress( M_dec[4:] )   [bila diawali b'NBZ1']",
-            "  Cek Akhir: Hex( SHA-256(plaintext) ) == object_sha256_DB",
-            "  Jika cocok -> Kirim file konfigurasi asli ke Administrator"
+            "Pemulihan Plaintext & Gerbang 2 (SHA-256 Audit):",
+            "  plaintext = zlib.decompress( P_comp )   [Cek Adler-32]",
+            "  Gerbang 2: Hex( SHA-256(plaintext) ) == object_sha256_DB",
+            "  Jika cocok -> Kirim teks konfigurasi asli ke browser Admin"
           ].join("\n"),
-          hex: "hostname Core-Switch-01\ninterface GigabitEthernet0/1\n switchport mode trunk\n switchport trunk allowed vlan 10,20,30,100\n no shutdown\n...",
-          size: "Ukuran Plaintext Asli",
+          hex: "hostname MKK-HQ_AP-01\ninterface GigabitEthernet0/1\n switchport mode access\n vlan 10\n...",
+          size: "Kembali: 2.964 byte",
           ratio: "SHA-256 Cocok 100%",
-          encoding: "Plaintext (UTF-8)",
+          encoding: "Plaintext Asli (UTF-8)",
           props: [
-            { label: "Algoritma", val: "zlib Inflate (DEFLATE^-1)" },
-            { label: "Cek Integritas Akhir", val: "SHA-256 Cocok DB" },
-            { label: "Format Keluaran", val: "Konfigurasi Plaintext" },
+            { label: "Algoritma", val: "zlib.decompress" },
+            { label: "Gerbang 2", val: "SHA-256 Cocok DB" },
+            { label: "Keutuhan Bit", val: "Identik 100% Asli" },
             { label: "Status Restore", val: "SELESAI / SUKSES" }
           ]
         }
@@ -1366,35 +1297,34 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
       const rawBytes = Math.max(1, parseInt(rawInput.value || '1', 10));
       const compBytes = Math.max(1, parseInt(compInput.value || '1', 10));
 
-      const mComp = 4 + compBytes; // NBZ1 (4B) + DEFLATE stream
-      const ratioPct = ((mComp / rawBytes) * 100).toFixed(2).replace('.', ',');
+      const pComp = compBytes;
+      const totalS3 = 44 + pComp; // 16 (Salt) + 12 (IV) + pComp (Ciphertext) + 16 (Tag GMAC)
+      const savingPct = ((1 - totalS3 / rawBytes) * 100).toFixed(2).replace('.', ',');
 
-      const nBlocks = Math.ceil(mComp / 16);
-      const fullBlocks = Math.floor(mComp / 16);
-      const remBytes = mComp % 16;
+      const nBlocks = Math.ceil(pComp / 16);
+      const fullBlocks = Math.floor(pComp / 16);
+      const remBytes = pComp % 16;
 
       const paddedCipherBytes = nBlocks * 16;
-      const uBytes = paddedCipherBytes - mComp;
+      const uBytes = paddedCipherBytes - pComp;
       const uBits = uBytes * 8;
-      const mBlocks = 1 + nBlocks + 1; // AAD (1) + Ciphertext padded (n) + Length block (1)
+      const mBlocks = nBlocks + 1; // Ciphertext padded blocks (n) + Length block (1) [AAD = 0]
 
-      const totalS3 = 36 + compBytes; // 4 (NBG2) + 12 (Nonce) + 4 (NBZ1) + compBytes + 16 (Tag)
-
-      document.getElementById('calc-out-mcomp').textContent = `${formatIdInt(mComp)} B`;
-      document.getElementById('calc-out-ratio').textContent = `${ratioPct}%`;
+      document.getElementById('calc-out-mcomp').textContent = `${formatIdInt(pComp)} B`;
+      document.getElementById('calc-out-ratio').textContent = `${savingPct}%`;
       document.getElementById('calc-out-gctr').textContent = `${formatIdInt(nBlocks)} blok`;
       document.getElementById('calc-out-ghash').textContent = `${formatIdInt(mBlocks)} blok`;
       document.getElementById('calc-out-total').textContent = `${formatIdInt(totalS3)} B`;
 
       const blockDesc = remBytes === 0
         ? `${formatIdInt(fullBlocks)} blok penuh 16B`
-        : `${formatIdInt(fullBlocks)} blok penuh 16B + 1 blok akhir ${remBytes}B (tanpa padding PKCS#7)`;
+        : `${formatIdInt(fullBlocks)} blok penuh 16B + 1 blok sisa ${remBytes}B (tanpa padding PKCS#7)`;
 
       document.getElementById('calc-out-steps').innerHTML = [
-        `<div><span class="text-emerald-300 font-bold">Langkah 1 (Kompresi NBZ1):</span> |M_comp| = 4 + ${formatIdInt(compBytes)} = <strong>${formatIdInt(mComp)} byte</strong> &nbsp;|&nbsp; Rasio = (${formatIdInt(mComp)} / ${formatIdInt(rawBytes)}) &times; 100% = <strong>${ratioPct}%</strong></div>`,
-        `<div><span class="text-amber-300 font-bold">Langkah 2 (Blok Counter GCTR):</span> n = &lceil;${formatIdInt(mComp)} / 16&rceil; = <strong>${formatIdInt(nBlocks)} blok</strong> (${blockDesc}), dengan |C| tetap <strong>${formatIdInt(mComp)} byte</strong></div>`,
-        `<div><span class="text-purple-300 font-bold">Langkah 3 (Blok GHASH GF(2^128)):</span> |AAD| = 16B (1 blok), pad nol sementara u = ${uBytes}B (${uBits} bit), Length Block = 16B (1 blok) &rArr; m = 1 + ${formatIdInt(nBlocks)} + 1 = <strong>${formatIdInt(mBlocks)} blok</strong> perkalian</div>`,
-        `<div><span class="text-sky-300 font-bold">Langkah 4 (Ukuran Akhir S3 NBG2):</span> |Envelope_S3| = 4 (NBG2) + 12 (Nonce) + ${formatIdInt(mComp)} (C) + 16 (GMAC) = 36 + ${formatIdInt(compBytes)} = <strong>${formatIdInt(totalS3)} byte</strong></div>`
+        `<div><span class="text-emerald-300 font-bold">Langkah 1 (Kompresi zlib):</span> |P_comp| = <strong>${formatIdInt(pComp)} byte</strong> dari ukuran asli ${formatIdInt(rawBytes)} byte</div>`,
+        `<div><span class="text-amber-300 font-bold">Langkah 2 (Blok Counter GCTR AES-128):</span> n = &lceil;${formatIdInt(pComp)} / 16&rceil; = <strong>${formatIdInt(nBlocks)} blok</strong> (${blockDesc}), panjang Ciphertext tetap <strong>${formatIdInt(pComp)} byte</strong></div>`,
+        `<div><span class="text-purple-300 font-bold">Langkah 3 (Blok GHASH GF(2^128)):</span> Pad nol sementara di memori u = ${uBytes}B (${uBits} bit), Length Block = 16B (1 blok) &rArr; m = ${formatIdInt(nBlocks)} + 1 = <strong>${formatIdInt(mBlocks)} blok</strong> perkalian</div>`,
+        `<div><span class="text-sky-300 font-bold">Langkah 4 (Ukuran Akhir di S3):</span> |File_S3| = 16 (Salt) + 12 (IV) + ${formatIdInt(pComp)} (Ciphertext) + 16 (Tag) = <strong>${formatIdInt(totalS3)} byte</strong> (Hemat ruang total: <strong>${savingPct}%</strong>)</div>`
       ].join('');
     }
 
@@ -1463,7 +1393,7 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
 
       document.getElementById('stage-explanation-text').innerHTML = cur.explanation;
       document.getElementById('stage-formula-box').innerHTML = `
-        <div class="font-bold text-amber-300 text-[11px] mb-1">📐 RUMUS &amp; CARA HITUNG DI TAHAP INI:</div>
+        <div class="font-bold text-amber-300 text-[11px] mb-1">RUMUS &amp; CARA KERJA DI TAHAP INI:</div>
         <div class="whitespace-pre-wrap leading-relaxed">${cur.formula}</div>
       `;
 
@@ -1582,102 +1512,115 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
     }
 
     function simulateCompress(inputBytes) {
-      const prefix = new TextEncoder().encode("NBZ1");
-      const reducedLength = Math.max(16, Math.floor(inputBytes.length * 0.35));
-      const simulated = new Uint8Array(4 + reducedLength);
-      simulated.set(prefix, 0);
+      // Simulasi kompresi ilustratif di browser (di produksi memakai zlib.compress level=6)
+      const reducedLength = Math.max(16, Math.floor(inputBytes.length * 0.30));
+      const simulated = new Uint8Array(reducedLength);
       for (let i = 0; i < reducedLength; i++) {
-        simulated[4 + i] = (inputBytes[i % inputBytes.length] ^ 0x5a) & 0xff;
+        simulated[i] = (inputBytes[i % inputBytes.length] ^ 0x5a) & 0xff;
       }
       return { compressed: simulated, streamLength: reducedLength, raw: inputBytes };
     }
 
     let lastSimulatedPackage = null;
 
-    async function resolveDirectAes256Key(keyStr, usages) {
-      // Meniru _resolve_symmetric_key(): 64-hex DEK langsung jadi 32B; selain itu 1x SHA-256 ke 32B
-      let rawKeyBytes;
-      let resolutionMode;
+    async function resolveMasterKey16(keyStr) {
+      // Meniru _resolve_master_key() di payload_crypto.py menjadi tepat 16 byte
       const clean = keyStr.trim();
-      if (/^[0-9a-fA-F]{64}$/.test(clean)) {
-        rawKeyBytes = new Uint8Array(32);
-        for (let i = 0; i < 32; i++) {
-          rawKeyBytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+      if (/^[0-9a-fA-F]{32}$/.test(clean)) {
+        const bytes = new Uint8Array(16);
+        for (let i = 0; i < 16; i++) {
+          bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
         }
-        resolutionMode = "bytes.fromhex(dek_64hex) -> 32B Direct-DEK";
-      } else {
-        const digest = await crypto.subtle.digest("SHA-256", stringToBytes(keyStr));
-        rawKeyBytes = new Uint8Array(digest);
-        resolutionMode = "SHA-256(kunci) -> 32B Simetris (1x hash)";
+        return { masterBytes: bytes, modeLabel: "bytes.fromhex(32-hex) -> 16B K_master" };
       }
-      const cryptoKey = await crypto.subtle.importKey(
+      if (/^[0-9a-fA-F]{64}$/.test(clean)) {
+        const bytes = new Uint8Array(16);
+        for (let i = 0; i < 16; i++) {
+          bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+        }
+        return { masterBytes: bytes, modeLabel: "bytes.fromhex(64-hex)[:16] -> 16B K_master" };
+      }
+      const digest = await crypto.subtle.digest("SHA-256", stringToBytes(clean));
+      return {
+        masterBytes: new Uint8Array(digest).slice(0, 16),
+        modeLabel: "SHA-256(key)[:16] -> 16B K_master"
+      };
+    }
+
+    async function deriveFileAes128Key(masterBytes, saltBytes, usages) {
+      // Meniru derive_file_key(): K_file = SHA-256(K_master || Salt)[:16]
+      const combined = new Uint8Array(masterBytes.length + saltBytes.length);
+      combined.set(masterBytes, 0);
+      combined.set(saltBytes, masterBytes.length);
+
+      const digest = await crypto.subtle.digest("SHA-256", combined);
+      const kFileBytes = new Uint8Array(digest).slice(0, 16);
+
+      return await crypto.subtle.importKey(
         "raw",
-        rawKeyBytes,
-        { name: "AES-GCM", length: 256 },
+        kFileBytes,
+        { name: "AES-GCM", length: 128 },
         false,
         usages
       );
-      return { cryptoKey, resolutionMode };
     }
 
     async function runSandboxEncrypt() {
       const text = document.getElementById('sandbox-input').value;
       const keyStr = document.getElementById('sandbox-key').value;
       if (!keyStr.trim()) {
-        alert("Kunci rahasia / DEK tidak boleh kosong!");
+        alert("Kunci induk / DEK tidak boleh kosong!");
         return;
       }
       const rawBytes = stringToBytes(text);
-
       document.getElementById('sandbox-ratio-label').textContent = `Ukuran Teks Asli: ${formatIdInt(rawBytes.length)} Byte`;
 
-      const { compressed, streamLength } = simulateCompress(rawBytes);
+      const { compressed } = simulateCompress(rawBytes);
 
-      const nonce = crypto.getRandomValues(new Uint8Array(12));
-      const magic = new Uint8Array([0x4e, 0x42, 0x47, 0x32]); // "NBG2"
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
 
-      const aad = new Uint8Array(16);
-      aad.set(magic, 0);
-      aad.set(nonce, 4);
-
-      const { cryptoKey, resolutionMode } = await resolveDirectAes256Key(keyStr, ["encrypt"]);
+      const { masterBytes, modeLabel } = await resolveMasterKey16(keyStr);
+      const cryptoKey = await deriveFileAes128Key(masterBytes, salt, ["encrypt"]);
 
       const ciphertextBuffer = await crypto.subtle.encrypt(
-        { name: "AES-GCM", iv: nonce, additionalData: aad, tagLength: 128 },
+        { name: "AES-GCM", iv: iv, tagLength: 128 },
         cryptoKey,
         compressed
       );
       const ciphertextAndTag = new Uint8Array(ciphertextBuffer);
 
-      const envelope = new Uint8Array(16 + ciphertextAndTag.length);
-      envelope.set(aad, 0);
-      envelope.set(ciphertextAndTag, 16);
+      // Envelope bersih: Salt(16B) || IV(12B) || Ciphertext || Tag(16B)
+      const envelope = new Uint8Array(16 + 12 + ciphertextAndTag.length);
+      envelope.set(salt, 0);
+      envelope.set(iv, 16);
+      envelope.set(ciphertextAndTag, 28);
 
       const base64Envelope = bytesToBase64(envelope);
       document.getElementById('sandbox-output-cipher').value = base64Envelope;
 
       const gctrBlocks = Math.ceil(compressed.length / 16);
-      const ghashBlocks = 1 + gctrBlocks + 1;
-      const totalCheck = 4 + 12 + compressed.length + 16;
+      const ghashBlocks = gctrBlocks + 1;
+      const totalCheck = 16 + 12 + compressed.length + 16;
 
       document.getElementById('sandbox-math-breakdown').innerHTML = [
         `<div><span class="text-amber-300 font-bold">Rincian Hitungan Simulasi Ini:</span></div>`,
-        `<div>&bull; Resolusi Kunci: <code>${resolutionMode}</code></div>`,
-        `<div>&bull; |M_comp| = 4 (NBZ1) + ${streamLength} (simulasi kompresi) = <strong>${compressed.length} byte</strong></div>`,
-        `<div>&bull; Blok GCTR (n) = &lceil;${compressed.length} / 16&rceil; = <strong>${gctrBlocks} blok</strong> &nbsp;|&nbsp; Blok GHASH (m) = 1 + ${gctrBlocks} + 1 = <strong>${ghashBlocks} blok</strong></div>`,
-        `<div>&bull; Total Amplop NBG2 = 4 (NBG2) + 12 (Nonce) + ${compressed.length} (Ciphertext) + 16 (Tag GMAC) = <strong>${totalCheck} byte</strong></div>`
+        `<div>&bull; Kunci Induk: <code>${modeLabel}</code> &rarr; <code>K_file = SHA-256(K_master || Salt)[:16]</code></div>`,
+        `<div>&bull; |P_comp| (simulasi kompresi) = <strong>${compressed.length} byte</strong></div>`,
+        `<div>&bull; Blok GCTR (n) = &lceil;${compressed.length} / 16&rceil; = <strong>${gctrBlocks} blok</strong> &nbsp;|&nbsp; Blok GHASH (m) = ${gctrBlocks} + 1 = <strong>${ghashBlocks} blok</strong></div>`,
+        `<div>&bull; Total File S3 = 16 (Salt) + 12 (IV) + ${compressed.length} (Ciphertext) + 16 (Tag GMAC) = <strong>${totalCheck} byte</strong> (Overhead 44B)</div>`
       ].join('');
 
       lastSimulatedPackage = {
         envelope: envelope,
         originalText: text,
-        nonce: nonce,
-        aad: aad,
+        salt: salt,
+        iv: iv,
         ciphertextAndTag: ciphertextAndTag
       };
 
       document.getElementById('sandbox-status-tag').innerHTML = `
-        <span class="text-emerald-400 font-bold">✓ Enkripsi AES-256-GCM (NBG2) Berhasil!</span> (Amplop: ${envelope.length}B, AAD: 16B)
+        <span class="text-emerald-400 font-bold">Enkripsi AES-128-GCM Berhasil!</span> (Total File: ${envelope.length}B, Overhead: 44B)
       `;
     }
 
@@ -1696,54 +1639,51 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
       if (tamperMode === 'wrong_key') {
         keyToUse = keyStr + "_KUNCI_SALAH_XYZ";
       }
-
       if (tamperMode === 'tamper_cipher') {
-        packageToDecrypt[packageToDecrypt.length - 2] ^= 0x01;
+        packageToDecrypt[packageToDecrypt.length - 2] ^= 0x01; // Ubah 1 bit pada Tag/Ciphertext
       }
-
-      if (tamperMode === 'tamper_header') {
-        packageToDecrypt[8] ^= 0x01; // Ubah 1 bit pada Nonce di dalam Header AAD 16B (byte 4..15)
+      if (tamperMode === 'tamper_iv') {
+        packageToDecrypt[20] ^= 0x01; // Ubah 1 bit pada IV (Byte 16..27)
+      }
+      if (tamperMode === 'tamper_salt') {
+        packageToDecrypt[5] ^= 0x01; // Ubah 1 bit pada Salt (Byte 0..15)
       }
 
       try {
-        if (packageToDecrypt.length < 32) {
-          throw new Error("Ukuran amplop terlalu pendek (< 32 byte) untuk format NBG2 yang sah.");
+        if (packageToDecrypt.length < 44) {
+          throw new Error("Ukuran berkas terlalu pendek (< 44 byte minimum: Salt 16B + IV 12B + Tag 16B).");
         }
 
-        const magic = String.fromCharCode(...packageToDecrypt.slice(0, 4));
-        if (magic !== "NBG2") {
-          throw new Error("Magic header wajib 'NBG2' tidak ditemukan (Fail-Closed).");
-        }
+        const salt = packageToDecrypt.slice(0, 16);
+        const iv = packageToDecrypt.slice(16, 28);
+        const ciphertextAndTag = packageToDecrypt.slice(28);
 
-        const aad = packageToDecrypt.slice(0, 16);
-        const nonce = packageToDecrypt.slice(4, 16);
-        const ciphertextAndTag = packageToDecrypt.slice(16);
-
-        const { cryptoKey } = await resolveDirectAes256Key(keyToUse, ["decrypt"]);
+        const { masterBytes } = await resolveMasterKey16(keyToUse);
+        const cryptoKey = await deriveFileAes128Key(masterBytes, salt, ["decrypt"]);
 
         try {
           await crypto.subtle.decrypt(
-            { name: "AES-GCM", iv: nonce, additionalData: aad, tagLength: 128 },
+            { name: "AES-GCM", iv: iv, tagLength: 128 },
             cryptoKey,
             ciphertextAndTag
           );
         } catch (decryptErr) {
           document.getElementById('sandbox-status-tag').innerHTML = `
-            <span class="text-rose-400 font-bold">✗ AUTENTIKASI DITOLAK!</span> (IntegrityVerificationError / InvalidTag)
+            <span class="text-rose-400 font-bold">AUTENTIKASI DITOLAK!</span> (IntegrityVerificationError / InvalidTag)
           `;
           document.getElementById('sandbox-output-plain').value =
-            "[ERROR KEAMANAN: KEGAGALAN INTEGRITAS FAIL-CLOSED]\nTag autentikasi GMAC 16-byte atau Header AAD 16-byte (NBG2 || Nonce) tidak cocok!\n\nPenyebab yang Terdeteksi:\n1. Kunci DEK / password tidak sesuai.\n2. Ciphertext, Tag GMAC, atau Header NBG2 telah dimodifikasi (bit-flip) / korup.\n\nProses dihentikan seketika sebelum plaintext diekstrak!";
+            "[DITOLAK SECARA FAIL-CLOSED]\nVerifikasi segel Tag GMAC 16-byte gagal!\n\nPenyebab yang terdeteksi sistem:\n1. Kunci Induk / Password salah, ATAU\n2. Salah satu bagian file (Salt 16B, IV 12B, Ciphertext, atau Tag GMAC) telah diubah/rusak.\n\nDekripsi langsung dibatalkan sebelum teks konfigurasi dibuka.";
           return;
         }
 
         const restoredText = lastSimulatedPackage.originalText;
         document.getElementById('sandbox-output-plain').value = restoredText;
         document.getElementById('sandbox-status-tag').innerHTML = `
-          <span class="text-emerald-400 font-bold">✓ Tag GMAC &amp; AAD 16B Terverifikasi: Plaintext Dipulihkan!</span>
+          <span class="text-emerald-400 font-bold">Tag GMAC &amp; K_file Terverifikasi: Plaintext Dipulihkan!</span>
         `;
       } catch (err) {
         document.getElementById('sandbox-status-tag').innerHTML = `
-          <span class="text-rose-400 font-bold">✗ DEKRIPSI GAGAL:</span> ${err.message}
+          <span class="text-rose-400 font-bold">DEKRIPSI GAGAL:</span> ${err.message}
         `;
         document.getElementById('sandbox-output-plain').value = `Gagal mendekripsi payload: ${err.message}`;
       }

@@ -181,7 +181,7 @@ class S3Service:
         if not self._client or not self.bucket_name:
             raise S3ServiceError("S3 storage is not connected. Please configure and mount S3 via S3 Management.")
 
-        # Zero-Trust Payload Encryption (AES-256-GCM AEAD)
+        # Zero-Trust Payload Encryption (AES-128-GCM AEAD)
         repo = self._get_repo_from_db(self.repo_id)
         if repo is None:
             log_security_event(
@@ -206,7 +206,7 @@ class S3Service:
             )
             raise S3ServiceError("Repository master credential is missing for encrypted payload upload.")
 
-        from app.core.security import decrypt_secret, encrypt_payload_aes256
+        from app.core.security import decrypt_secret, encrypt_payload_aes128
         from app.core.security_errors import CredentialDecryptionError, EncryptionError
 
         try:
@@ -218,7 +218,7 @@ class S3Service:
         dek = self.get_encryption_dek(master_password)
 
         try:
-            payload_to_upload = encrypt_payload_aes256(data, dek)
+            payload_to_upload = encrypt_payload_aes128(data, dek)
         except EncryptionError as exc:
             logger.error("Failed to encrypt backup payload with repo DEK: %s", exc.__class__.__name__)
             raise S3ServiceError(f"Payload encryption failed: {exc}") from exc
@@ -330,7 +330,7 @@ class S3Service:
 
             repo = self._get_repo_from_db(self.repo_id)
             if repo and getattr(repo, "master_key_encrypted", None):
-                from app.core.security import decrypt_secret, decrypt_payload_aes256
+                from app.core.security import decrypt_secret, decrypt_payload_aes128
                 from app.core.security_errors import (
                     CredentialDecryptionError,
                     DecryptionError,
@@ -345,13 +345,13 @@ class S3Service:
                 dek = self.get_encryption_dek(master_password)
 
                 try:
-                    return decrypt_payload_aes256(raw, dek)
+                    return decrypt_payload_aes128(raw, dek)
                 except (IntegrityVerificationError, DecryptionError) as exc:
                     # If DEK decryption failed and DEK differs from master_password,
                     # attempt master_password for legacy payloads captured before envelope migration.
                     if dek != master_password:
                         try:
-                            return decrypt_payload_aes256(raw, master_password)
+                            return decrypt_payload_aes128(raw, master_password)
                         except Exception:
                             pass
                     # If decryption failed, check if this object is an explicitly identified legacy plaintext object

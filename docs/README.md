@@ -4,9 +4,9 @@ Dokumentasi ini menjelaskan keadaan aplikasi yang tercermin pada kode di branch 
 
 > [!TIP]
 > **Dokumentasi Tunggal Terpadu (Master Consolidated Document):**  
-> Bagi pembaca, penguji, atau dosen penilai yang memerlukan **satu dokumen komprehensif** yang menggabungkan seluruh aspek (Plan, Product, Architecture, Requirements, Database ERD aktual 12 tabel, API Contract, Driver Contract, Spesifikasi Kriptografi Terpadu AES-256-GCM, Implementation Checkpoints C01-C25, Testing QA 112/112, Runbook Deployment, hingga Manual Pengguna & FAQ), silakan membuka:  
+> Bagi pembaca, penguji, atau dosen penilai yang memerlukan **satu dokumen komprehensif** yang menggabungkan seluruh aspek (Plan, Product, Architecture, Requirements, Database ERD aktual 12 tabel, API Contract, Driver Contract, Spesifikasi Kriptografi Terpadu **AES-128-GCM**, Implementation Checkpoints C01-C26, Testing QA 112/112, Runbook Deployment, hingga Manual Pengguna & FAQ), silakan membuka:  
 > 📄 **[DOKUMENTASI LENGKAP SISTEM NETBACKUP](DOKUMENTASI-LENGKAP-SISTEM-NETBACKUP.md)**  
-> Seluruh diagram dan tabel dalam dokumen master tersebut telah diaudit dan disinkronkan dengan kode sumber aplikasi.
+> Seluruh diagram, rumus, dan penjelasan dalam dokumen telah disinkronkan dengan kode sumber aplikasi memakai bahasa yang jelas dan mudah dipahami.
 
 ## Pilih dokumen berdasarkan peran
 
@@ -38,6 +38,7 @@ Dokumentasi ini menjelaskan keadaan aplikasi yang tercermin pada kode di branch 
 - [Technical Design Document](02-architecture/BACKEND-ARCHITECTURE-DATABASE-SCHEMA-v1.0.md)
 - [Arsitektur dan Skema Database](02-architecture/DATABASE-SCHEMA-ERD-v1.0.md)
 - [Spesifikasi Enkripsi Backup S3](03-design/enkripsi-backup-s3.md)
+- [Komponen, Flowchart, dan Pengetestan Enkripsi-Dekripsi S3](03-design/komponen-flowchart-dan-pengetestan-enkripsi-dekripsi-s3.md)
 - [Rumus dan Perhitungan Enkripsi S3](03-design/rumus-perhitungan-enkripsi-s3.md)
 - [Kontrak REST API](02-architecture/API-CONTRACT-v1.0.md)
 - [Kontrak Backup Driver](02-architecture/BACKUP-DRIVER-CONTRACT-v1.0.md)
@@ -56,7 +57,7 @@ Dokumentasi ini menjelaskan keadaan aplikasi yang tercermin pada kode di branch 
 
 ### Dokumen pendukung yang dipertahankan
 
-- Checkpoint implementasi pada [`03-implementation/`](03-implementation/) (termasuk [C22: System Audit & Security Logs](03-implementation/CHECKPOINT-C22-SYSTEM-AUDIT-AND-SECURITY-LOGS.md), [C23: Schedule Enforcement & Driver Hardening](03-implementation/CHECKPOINT-C23-SCHEDULE-ENFORCEMENT-AND-DRIVER-HARDENING.md), [C24: S3 Lifecycle & UI/UX Modernization](03-implementation/CHECKPOINT-C24-UI-UX-REFINEMENT-AND-S3-LIFECYCLE.md), dan [C25: AES-256-GCM AEAD Modernization](03-implementation/CHECKPOINT-C25-AES-256-GCM-AEAD-PAYLOAD-ENCRYPTION.md))
+- Checkpoint implementasi pada [`03-implementation/`](03-implementation/) (termasuk [C22: System Audit & Security Logs](03-implementation/CHECKPOINT-C22-SYSTEM-AUDIT-AND-SECURITY-LOGS.md), [C23: Schedule Enforcement & Driver Hardening](03-implementation/CHECKPOINT-C23-SCHEDULE-ENFORCEMENT-AND-DRIVER-HARDENING.md), [C24: S3 Lifecycle & UI/UX Modernization](03-implementation/CHECKPOINT-C24-UI-UX-REFINEMENT-AND-S3-LIFECYCLE.md), [C25: Catatan Modernisasi AEAD Sebelumnya](03-implementation/CHECKPOINT-C25-AES-256-GCM-AEAD-PAYLOAD-ENCRYPTION.md), dan [C26: Standardisasi Final AES-128-GCM & Pengetestan Sistem](03-implementation/CHECKPOINT-C26-STANDARDISASI-AES-128-GCM.md))
 - Mockup referensi pada [`04-reference/`](04-reference/)
 
 Dokumen pendukung tidak dihapus. Jika isinya berbeda dari dokumen arsitektur utama, gunakan dokumen arsitektur utama dan source code sebagai acuan implementasi terkini.

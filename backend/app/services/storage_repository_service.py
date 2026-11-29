@@ -18,7 +18,7 @@ from app.core.security import (
     validate_password_policy,
     verify_and_read_repo_manifest,
 )
-from app.crypto.payload_crypto import decrypt_payload_aes256, encrypt_payload_aes256
+from app.crypto.payload_crypto import decrypt_payload_aes128, encrypt_payload_aes128
 from app.models.backup_job import BackupJob
 from app.models.backup_setting import DeviceBackupSetting
 from app.models.config_object import ConfigObject
@@ -540,7 +540,7 @@ class StorageRepositoryService:
             key_material = dek or master_pwd
             if key_material:
                 json_bytes = json.dumps(settings_payload).encode("utf-8")
-                encrypted = encrypt_payload_aes256(json_bytes, key_material=key_material)
+                encrypted = encrypt_payload_aes128(json_bytes, key_material=key_material)
                 s3.put_repo_settings(encrypted)
                 logger.info("Persisted encrypted repo settings for %d devices to S3 bucket %s", len(settings_payload), repo.bucket)
         except Exception as exc:
@@ -576,7 +576,7 @@ class StorageRepositoryService:
                 encrypted = s3.get_repo_settings()
                 key_material = dek or master_pwd
                 if key_material:
-                    decrypted = decrypt_payload_aes256(encrypted, key_material=key_material)
+                    decrypted = decrypt_payload_aes128(encrypted, key_material=key_material)
                     settings_list = json.loads(decrypted.decode("utf-8"))
                     logger.info("Loaded %d device settings from S3 repo_settings.enc for bucket %s", len(settings_list), repo.bucket)
         except Exception as exc:

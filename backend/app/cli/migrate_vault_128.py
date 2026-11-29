@@ -7,10 +7,10 @@ from app.core.security import decrypt_secret, encrypt_secret
 from app.database import get_engine
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("migrate_vault_256")
+logger = logging.getLogger("migrate_vault_128")
 
 
-def migrate_credentials_to_aes256():
+def migrate_credentials_to_aes128():
     engine = get_engine()
     migrated_count = 0
     with engine.connect() as conn:
@@ -37,7 +37,7 @@ def migrate_credentials_to_aes256():
             )
             migrated_count += 1
             logger.info(
-                "Migrated repository '%s' (%s) credentials to AES-256 (length: %d)",
+                "Migrated repository '%s' (%s) credentials to AES-128 (length: %d)",
                 name,
                 repo_id,
                 len(new_secret),
@@ -45,8 +45,8 @@ def migrate_credentials_to_aes256():
 
         conn.commit()
 
-    logger.info("Successfully migrated %d storage repositories to AES-256.", migrated_count)
+    logger.info("Successfully migrated %d storage repositories to AES-128.", migrated_count)
 
 
 if __name__ == "__main__":
-    migrate_credentials_to_aes256()
+    migrate_credentials_to_aes128()

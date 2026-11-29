@@ -289,3 +289,65 @@ async def test_security_middleware_passes_benign_request():
     response = await security_audit_middleware(request, dummy_call_next)
     assert response.status_code == 200
     assert response.body == b"clean"
+
+
+@pytest.mark.asyncio
+async def test_security_middleware_logs_non_api_404_probe(monkeypatch):
+    recorded = []
+
+    def fake_record(**kwargs):
+        recorded.append(kwargs)
+
+    monkeypatch.setattr("app.core.security_middleware.AuditLogService.record_event_standalone", fake_record)
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/.env",
+        "query_string": b"",
+        "headers": [(b"host", b"localhost"), (b"user-agent", b"curl/8.5.0")],
+    }
+    request = Request(scope)
+
+    async def dummy_call_next(req):
+        return Response(content="Not Found", status_code=404)
+
+    response = await security_audit_middleware(request, dummy_call_next)
+    assert response.status_code == 404
+    assert len(recorded) == 1
+    assert recorded[0]["category"] == "SECURITY"
+    assert recorded[0]["event_type"] == "SUSPICIOUS_PATH_PROBE"
+    assert recorded[0]["endpoint"] == "GET /.env"
+
+
+@pytest.mark.asyncio
+async def test_security_middleware_mirror_inspects_root_query(monkeypatch):
+    recorded = []
+
+    def fake_record(**kwargs):
+        recorded.append(kwargs)
+
+    monkeypatch.setattr("app.core.security_middleware.AuditLogService.record_event_standalone", fake_record)
+
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/_security_inspect",
+        "query_string": b"",
+        "headers": [
+            (b"host", b"localhost"),
+            (b"user-agent", b"Mozilla/5.0"),
+            (b"x-original-uri", b"/?search=' UNION SELECT 1,2--"),
+            (b"x-original-method", b"GET"),
+        ],
+    }
+    request = Request(scope)
+
+    async def dummy_call_next(req):
+        raise AssertionError("Mirror inspection should not call downstream handlers")
+
+    response = await security_audit_middleware(request, dummy_call_next)
+    assert response.status_code == 400
+    assert len(recorded) == 1
+    assert recorded[0]["event_type"] == "SQLI_ATTEMPT"
+    assert recorded[0]["endpoint"] == "GET /"

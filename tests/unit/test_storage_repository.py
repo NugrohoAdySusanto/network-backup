@@ -14,26 +14,18 @@ def test_secret_encryption_and_decryption_roundtrip():
     secret = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
     encrypted = encrypt_secret(secret)
     assert encrypted != secret
-    # Length of base64 envelope for AES-256-GCM (4B magic + 16B salt + 12B nonce + ciphertext + 16B tag)
+    # Length of base64 envelope for AES-128-GCM (4B magic + 16B salt + 12B nonce + ciphertext + 16B tag)
     assert len(encrypted) >= 80
     decrypted = decrypt_secret(encrypted)
     assert decrypted == secret
 
 
-def test_database_credential_vault_legacy_fernet_fallback():
-    import base64
-    import hashlib
-    from cryptography.fernet import Fernet
-    from app.config import settings
+def test_database_credential_vault_corrupt_data_rejected():
+    from app.core.security_errors import CredentialDecryptionError
 
-    # Simulate a legacy credential encrypted under Fernet (AES-128)
-    key_bytes = hashlib.sha256(settings.app_secret.encode("utf-8")).digest()
-    fernet = Fernet(base64.urlsafe_b64encode(key_bytes))
-    legacy_ciphertext = fernet.encrypt(b"LegacySecretValue128").decode("utf-8")
-
-    # decrypt_secret should seamlessly decrypt legacy tokens
-    recovered = decrypt_secret(legacy_ciphertext)
-    assert recovered == "LegacySecretValue128"
+    # decrypt_secret should reject invalid tokens fail-closed
+    with pytest.raises(CredentialDecryptionError):
+        decrypt_secret("invalid-corrupt-vault-string-12345")
 
 
 def test_repo_manifest_encryption_and_password_verification():
@@ -54,7 +46,7 @@ def test_repo_manifest_encryption_and_password_verification():
     assert verified is not None
     assert verified["repo_id"] == repo_id
     assert verified["magic"] == "NETWORK_BACKUP_REPO_V1"
-    assert verified["cipher"] == "AES-256-GCM"
+    assert verified["cipher"] == "AES-128-GCM"
 
     # Verify that wrong password raises RepositoryManifestVerificationError fail-closed
     with pytest.raises(RepositoryManifestVerificationError):
@@ -99,29 +91,29 @@ def test_test_connection_enforces_ssl_for_https():
     assert "SSL Certificate Validation is required for HTTPS endpoints" in res["message"]
 
 
-def test_payload_encryption_and_decryption_aes256():
-    from app.core.security import encrypt_payload_aes256, decrypt_payload_aes256
+def test_payload_encryption_and_decryption_aes128():
+    from app.core.security import encrypt_payload_aes128, decrypt_payload_aes128
     from app.core.security_errors import IntegrityVerificationError
 
     config_data = b"hostname Core-Router-01\ninterface GigabitEthernet0/1\n ip address 10.0.0.1 255.255.255.0\n"
     master_pass = "MyMasterPassword2026!"
 
-    encrypted = encrypt_payload_aes256(config_data, master_pass)
+    encrypted = encrypt_payload_aes128(config_data, master_pass)
     assert encrypted != config_data
     assert len(encrypted) >= 80
 
-    decrypted = decrypt_payload_aes256(encrypted, master_pass)
+    decrypted = decrypt_payload_aes128(encrypted, master_pass)
     assert decrypted == config_data
 
     # Wrong password raises IntegrityVerificationError fail-closed (no plaintext returned)
     with pytest.raises(IntegrityVerificationError):
-        decrypt_payload_aes256(encrypted, "WrongPass123!")
+        decrypt_payload_aes128(encrypted, "WrongPass123!")
 
     # Tampered ciphertext raises IntegrityVerificationError
     tampered = bytearray(encrypted)
     tampered[-2] ^= 0x01
     with pytest.raises(IntegrityVerificationError):
-        decrypt_payload_aes256(bytes(tampered), master_pass)
+        decrypt_payload_aes128(bytes(tampered), master_pass)
 
 
 def test_credential_vault_fail_closed_on_corrupt_data():
@@ -257,14 +249,14 @@ def test_s3_download_rejected_when_master_key_missing():
 
 def test_s3_valid_encrypted_object_decrypts_correctly():
     from unittest.mock import MagicMock, patch
-    from app.core.security import encrypt_payload_aes256, encrypt_secret
+    from app.core.security import encrypt_payload_aes128, encrypt_secret
     from app.services.s3_service import S3Service
 
     master_password = "MasterKeyTestSecretPass123!"
     master_key_encrypted = encrypt_secret(master_password)
 
     plain_config = b"hostname CoreRouter\ninterface GigabitEthernet0/1\n ip address 10.0.0.1 255.255.255.0\n"
-    encrypted_blob = encrypt_payload_aes256(plain_config, master_password)
+    encrypted_blob = encrypt_payload_aes128(plain_config, master_password)
 
     s3 = S3Service(
         endpoint_url="http://s3.example.com",
@@ -665,39 +657,36 @@ def test_password_rotation_re_wraps_dek_and_payload_remains_decryptable():
 
 
 def test_password_rotation_legacy_repo_migration_preserves_restore():
-    """Rotating a legacy repository without envelope DEK preserves restore capability for existing backups."""
-    from app.core.security import encrypt_secret, _derive_keys_aes256_hmac
+    """Rotating a repository without envelope DEK preserves restore capability for existing backups."""
+    from app.core.security import encrypt_secret
+    from app.crypto.kdf import derive_key_aes128_gcm
     from app.models.storage_repository import StorageRepository
     from app.services.s3_service import S3Service
     from app.services.storage_repository_service import StorageRepositoryService
-    import hashlib, hmac, json, os
-    from cryptography.hazmat.primitives import padding
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    import json, os
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     repo_id = uuid.uuid4()
     old_password = "LegacyMasterKey123!"
     new_password = "NewRotatedKey456!"
 
-    # Create a legacy manifest WITHOUT dek or dek_hex
+    # Create a manifest WITHOUT embedded dek or dek_hex (falls back to master password)
     salt = os.urandom(16)
-    iv = os.urandom(16)
-    enc_key, mac_key = _derive_keys_aes256_hmac(old_password, salt)
-    legacy_payload = {
+    nonce = os.urandom(12)
+    enc_key = derive_key_aes128_gcm(old_password, salt)
+    manifest_payload = {
         "magic": "NETWORK_BACKUP_REPO_V1",
-        "cipher": "AES-256-CBC+HMAC-SHA256",
+        "cipher": "AES-128-GCM",
         "repo_id": str(repo_id),
         "status": "active",
     }
-    plaintext = json.dumps(legacy_payload).encode("utf-8")
-    padder = padding.PKCS7(128).padder()
-    padded = padder.update(plaintext) + padder.finalize()
-    cipher = Cipher(algorithms.AES(enc_key), modes.CBC(iv))
-    ciphertext = cipher.encryptor().update(padded) + cipher.encryptor().finalize()
-    mac = hmac.new(mac_key, salt + iv + ciphertext, hashlib.sha256).digest()
-    legacy_manifest_bytes = salt + iv + mac + ciphertext
+    plaintext = json.dumps(manifest_payload).encode("utf-8")
+    header = b"NBM1" + salt + nonce
+    ciphertext = AESGCM(enc_key).encrypt(nonce, plaintext, header)
+    manifest_bytes = header + ciphertext
 
     s3_storage: dict[str, bytes] = {
-        "repo_manifest.enc": legacy_manifest_bytes,
+        "repo_manifest.enc": manifest_bytes,
     }
 
     mock_repo = StorageRepository(

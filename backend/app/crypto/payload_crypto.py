@@ -1,16 +1,18 @@
 """
 Point 3: At-Rest Network Config Payload Cryptography Module.
-Encrypts and decrypts captured network device configurations before storing in S3 object storage.
+Encrypts and decrypts captured network device configurations before storing in Ceph S3 object storage.
 
-Standards:
-- Compression: DEFLATE / zlib (RFC 1950 / RFC 1951) with magic marker 'NBZ1'
-- AEAD Cipher: AES-256 in GCM mode (NIST SP 800-38D / NIST FIPS 197)
-- Direct 256-bit Key: Key material resolved directly from repository DEK (no PBKDF2 stretching)
-- Nonce: 12 bytes (96 bits) cryptographically random (CSPRNG)
-- Authentication Tag: 16 bytes (128 bits) GMAC tag over ciphertext and AAD
-- Additional Authenticated Data (AAD): Envelope prefix [b"NBG2" || nonce] (16 bytes)
-- Envelope Format (v3 Simplified AES-256-GCM):
-    [magic (4B, b"NBG2")] || [nonce (12B)] || [ciphertext] || [gmac_tag (16B)]
+Standards and Architecture Reference:
+- Document: docs/03-design/komponen-flowchart-dan-pengetestan-enkripsi-dekripsi-s3.md
+- Compression: DEFLATE via zlib (level=6, RFC 1950) with Adler-32 checksum (Compress-then-Encrypt)
+- Master Key (K_master): 16-byte symmetric key loaded from settings.backup_master_key (.env)
+- Cryptographic Salt (S): 16 bytes CSPRNG (os.urandom(16)) stored at bytes 0..15 in S3 payload
+- Key Derivation Function (KDF): SHA-256(K_master || Salt)[:16] (128-bit key K_file)
+- Initialization Vector (IV): 12 bytes CSPRNG (os.urandom(12)) NIST SP 800-38D, stored at bytes 16..27
+- AEAD Cipher: AES-128 in GCM mode (NIST SP 800-38D / FIPS 197)
+- GMAC Tag (T): 16 bytes (128 bits) authentication tag stored at the last 16 bytes
+- Final S3 Envelope Format (Total overhead: 44 bytes):
+    [Salt (16B)] || [IV (12B)] || [Ciphertext (M Bytes)] || [Tag GMAC (16B)]
 """
 from __future__ import annotations
 
@@ -29,72 +31,107 @@ from app.core.security_errors import (
 )
 from app.core.security_logging import log_security_event
 
-MAGIC_GCM_HEADER = b"NBG2"
+ENVELOPE_HEADER_SIZE = 28  # 16 bytes Salt + 12 bytes IV
+SALT_SIZE = 16
+IV_SIZE = 12
+TAG_SIZE = 16
+MIN_ENVELOPE_SIZE = SALT_SIZE + IV_SIZE + TAG_SIZE  # 44 bytes
 
 
-def _resolve_symmetric_key(key: str | bytes) -> bytes:
+def _resolve_master_key(key_material: str | bytes | None = None) -> bytes:
     """
-    Resolves a 32-byte (256-bit) symmetric key from key material:
-    - If 32 raw bytes: used directly.
-    - If 64-char hex string (standard DEK token): decoded directly to 32 bytes.
-    - Otherwise (passphrase/master password): hashed with single-pass SHA-256 to produce 32 bytes.
+    Resolves a 16-byte (128-bit) symmetric master key for AES-128-GCM derivation:
+    - If None: read from settings.backup_master_key.
+    - If 16 raw bytes: used directly.
+    - If 32-character hex string (16 bytes hex): decoded directly.
+    - If 64-character hex string (32 bytes hex DEK): decoded and truncated/hashed to 16 bytes.
+    - Otherwise (passphrase/raw bytes): hashed with single-pass SHA-256 and truncated to 16 bytes.
     """
-    if isinstance(key, bytes):
-        if len(key) == 32:
-            return key
-        return hashlib.sha256(key).digest()
-    if isinstance(key, str):
-        if len(key) == 64:
+    if key_material is None:
+        from app.config import settings
+        key_material = getattr(settings, "backup_master_key", "")
+
+    if isinstance(key_material, bytes):
+        if len(key_material) == 16:
+            return key_material
+        return hashlib.sha256(key_material).digest()[:16]
+
+    if isinstance(key_material, str):
+        key_str = key_material.strip()
+        if len(key_str) == 32:
             try:
-                return bytes.fromhex(key)
+                return bytes.fromhex(key_str)
             except ValueError:
                 pass
-        return hashlib.sha256(key.encode("utf-8")).digest()
-    raise SecurityError("Invalid key material type for symmetric key derivation.")
+        elif len(key_str) == 64:
+            try:
+                return bytes.fromhex(key_str)[:16]
+            except ValueError:
+                pass
+        return hashlib.sha256(key_str.encode("utf-8")).digest()[:16]
+
+    raise SecurityError("Invalid key material type for master key.")
 
 
-def encrypt_payload_aes256(
+def derive_file_key(master_key: bytes, salt: bytes) -> bytes:
+    """
+    Derives a 16-byte (128-bit) file encryption key (K_file):
+    K_file = SHA-256(K_master || Salt)[:16]
+    """
+    return hashlib.sha256(master_key + salt).digest()[:16]
+
+
+def encrypt_payload_aes128(
     raw_bytes: bytes,
+    key_material: str | bytes | None = None,
     master_password: str | None = None,
-    key_material: str | None = None,
 ) -> bytes:
     """
-    Compresses payload using zlib (level 6) and encrypts using simplified AES-256-GCM (AEAD).
-    The header (b"NBG2" + nonce 12B) is bound as Additional Authenticated Data (AAD)
-    to guarantee envelope tampering prevention without PBKDF2 overhead.
+    Compresses payload using zlib (level 6) and encrypts using AES-128-GCM.
 
-    Envelope format:
-      [b"NBG2" (4B)] || [nonce (12B)] || [ciphertext + 16B GMAC tag]
+    Pipeline:
+    1. Resolve Master Key (K_master) from key_material or settings.backup_master_key.
+    2. Compress plaintext: P_comp = zlib.compress(raw_bytes, level=6).
+    3. Generate 16-byte CSPRNG Salt.
+    4. Derive 16-byte file key: K_file = SHA-256(K_master || Salt)[:16].
+    5. Generate 12-byte CSPRNG IV.
+    6. Encrypt with AES-128-GCM: Ciphertext + 16B Tag = AESGCM(K_file).encrypt(IV, P_comp, None).
+    7. Assemble envelope: Salt (16B) || IV (12B) || Ciphertext (M Bytes) || Tag (16B).
+       Total fixed overhead = 44 bytes.
     """
     key = key_material or master_password
-    if not key:
+    try:
+        master_key = _resolve_master_key(key)
+    except Exception as exc:
         log_security_event(
             event_code="SEC_PAYLOAD_ENCRYPT_FAILED",
             component="payload",
             operation="encrypt_payload",
             result="FAILURE",
             error_class="EncryptionError",
-            details="Missing encryption key / master password",
+            details=f"Master key resolution failed: {exc}",
         )
-        raise EncryptionError("Encryption key or master password is required for payload encryption.")
+        raise EncryptionError(f"Master key resolution failed: {exc}") from exc
 
     try:
-        compressed_bytes = b"NBZ1" + zlib.compress(raw_bytes, level=6)
-        nonce = os.urandom(12)
-        enc_key = _resolve_symmetric_key(key)
+        compressed_bytes = zlib.compress(raw_bytes, level=6)
+        salt = os.urandom(SALT_SIZE)  # 16 bytes
+        k_file = derive_file_key(master_key, salt)  # 16 bytes
+        iv = os.urandom(IV_SIZE)  # 12 bytes
 
-        header = MAGIC_GCM_HEADER + nonce  # 16 bytes AAD
-        aesgcm = AESGCM(enc_key)
-        ciphertext_and_tag = aesgcm.encrypt(nonce, compressed_bytes, header)
+        aesgcm = AESGCM(k_file)
+        # AESGCM.encrypt returns ciphertext concatenated with 16-byte authentication tag
+        ciphertext_and_tag = aesgcm.encrypt(iv, compressed_bytes, None)
 
         log_security_event(
             event_code="SEC_PAYLOAD_ENCRYPT_SUCCESS",
             component="payload",
             operation="encrypt_payload",
             result="SUCCESS",
-            details="Simplified AES-256-GCM AEAD encryption succeeded",
+            details="AES-128-GCM AEAD payload encryption succeeded (overhead: 44 bytes)",
         )
-        return header + ciphertext_and_tag
+        # Envelope: Salt (16B) + IV (12B) + Ciphertext + Tag (16B)
+        return salt + iv + ciphertext_and_tag
     except Exception as exc:
         log_security_event(
             event_code="SEC_PAYLOAD_ENCRYPT_FAILED",
@@ -107,46 +144,56 @@ def encrypt_payload_aes256(
         raise EncryptionError(f"Payload encryption failed: {exc}") from exc
 
 
-def decrypt_payload_aes256(
+def decrypt_payload_aes128(
     data: bytes,
+    key_material: str | bytes | None = None,
     master_password: str | None = None,
-    key_material: str | None = None,
 ) -> bytes:
     """
-    Decrypts configuration payload using simplified AES-256-GCM (AEAD) fail-closed.
-    Envelope must begin with magic marker b"NBG2" (minimum 32 bytes).
+    Decrypts configuration payload using AES-128-GCM with fail-closed integrity verification.
+
+    Envelope layout:
+      [Salt (16B)] || [IV (12B)] || [Ciphertext (M Bytes)] || [Tag GMAC (16B)]
+    Minimum size: 44 bytes (16 + 12 + 0 + 16).
     """
     key = key_material or master_password
-    if not key:
-        log_security_event(
-            event_code="SEC_PAYLOAD_DECRYPT_FAILED",
-            component="payload",
-            operation="decrypt_payload",
-            result="FAILURE",
-            error_class="DecryptionError",
-            details="Missing decryption key / master password",
-        )
-        raise DecryptionError("Decryption key or master password is required for payload decryption.")
-
-    if not data or len(data) < 32 or not data.startswith(MAGIC_GCM_HEADER):
-        log_security_event(
-            event_code="SEC_PAYLOAD_DECRYPT_FAILED",
-            component="payload",
-            operation="decrypt_payload",
-            result="FAILURE",
-            error_class="DecryptionError",
-            details="Payload envelope invalid, too short, or unrecognized magic marker",
-        )
-        raise DecryptionError("Payload is not a valid NBG2 encrypted envelope (minimum 32 bytes).")
-
-    nonce = data[4:16]
-    ciphertext_and_tag = data[16:]
-    aad = data[:16]  # 16-byte AAD header: b"NBG2" (4B) + nonce (12B)
-
-    enc_key = _resolve_symmetric_key(key)
     try:
-        aesgcm = AESGCM(enc_key)
-        decrypted = aesgcm.decrypt(nonce, ciphertext_and_tag, aad)
+        master_key = _resolve_master_key(key)
+    except Exception as exc:
+        log_security_event(
+            event_code="SEC_PAYLOAD_DECRYPT_FAILED",
+            component="payload",
+            operation="decrypt_payload",
+            result="FAILURE",
+            error_class="DecryptionError",
+            details=f"Master key resolution failed: {exc}",
+        )
+        raise DecryptionError(f"Master key resolution failed: {exc}") from exc
+
+    if not data or len(data) < MIN_ENVELOPE_SIZE:
+        log_security_event(
+            event_code="SEC_PAYLOAD_DECRYPT_FAILED",
+            component="payload",
+            operation="decrypt_payload",
+            result="FAILURE",
+            error_class="DecryptionError",
+            details=f"Payload envelope invalid or shorter than {MIN_ENVELOPE_SIZE} bytes",
+        )
+        raise DecryptionError(
+            f"Payload envelope is invalid or too short (minimum {MIN_ENVELOPE_SIZE} bytes: 16B Salt + 12B IV + 16B Tag)."
+        )
+
+    salt = data[:SALT_SIZE]  # 0..15 (16B)
+    iv = data[SALT_SIZE:ENVELOPE_HEADER_SIZE]  # 16..27 (12B)
+    ciphertext_and_tag = data[ENVELOPE_HEADER_SIZE:]  # 28..end (Ciphertext + 16B Tag)
+
+    k_file = derive_file_key(master_key, salt)
+
+    try:
+        aesgcm = AESGCM(k_file)
+        # AESGCM.decrypt validates the GMAC tag at the end of ciphertext_and_tag.
+        # If tampered or wrong key, raises InvalidTag (Gate 1: GMAC Verification)
+        compressed = aesgcm.decrypt(iv, ciphertext_and_tag, None)
     except InvalidTag as exc:
         log_security_event(
             event_code="SEC_PAYLOAD_INTEGRITY_FAILED",
@@ -157,7 +204,7 @@ def decrypt_payload_aes256(
             details="Payload GCM authentication tag mismatch or wrong key",
         )
         raise IntegrityVerificationError(
-            "Payload authentication failed: invalid key material or corrupted ciphertext."
+            "Payload authentication failed: invalid key material or corrupted ciphertext/tag."
         ) from exc
     except Exception as exc:
         log_security_event(
@@ -168,34 +215,30 @@ def decrypt_payload_aes256(
             error_class="DecryptionError",
             details=f"Payload GCM decryption error: {exc}",
         )
-        raise DecryptionError(f"Payload AES-GCM decryption failed: {exc}") from exc
+        raise DecryptionError(f"Payload AES-128-GCM decryption failed: {exc}") from exc
 
-    # Decompress zlib if payload is compressed with 'NBZ1'
-    if decrypted.startswith(b"NBZ1"):
-        try:
-            decompressed = zlib.decompress(decrypted[4:])
-            log_security_event(
-                event_code="SEC_PAYLOAD_DECRYPT_SUCCESS",
-                component="payload",
-                operation="decrypt_payload_zlib",
-                result="SUCCESS",
-            )
-            return decompressed
-        except Exception as zerr:
-            log_security_event(
-                event_code="SEC_PAYLOAD_DECRYPT_FAILED",
-                component="payload",
-                operation="decrypt_payload_zlib",
-                result="FAILURE",
-                error_class="DecryptionError",
-                details=f"Decompression failed: {zerr}",
-            )
-            raise DecryptionError(f"Decompression of decrypted payload failed: {zerr}") from zerr
+    # Decompress zlib stream
+    try:
+        decompressed = zlib.decompress(compressed)
+        log_security_event(
+            event_code="SEC_PAYLOAD_DECRYPT_SUCCESS",
+            component="payload",
+            operation="decrypt_payload_zlib",
+            result="SUCCESS",
+        )
+        return decompressed
+    except Exception as zerr:
+        log_security_event(
+            event_code="SEC_PAYLOAD_DECRYPT_FAILED",
+            component="payload",
+            operation="decrypt_payload_zlib",
+            result="FAILURE",
+            error_class="DecryptionError",
+            details=f"Decompression failed: {zerr}",
+        )
+        raise DecryptionError(f"Decompression of decrypted payload failed: {zerr}") from zerr
 
-    log_security_event(
-        event_code="SEC_PAYLOAD_DECRYPT_SUCCESS",
-        component="payload",
-        operation="decrypt_payload",
-        result="SUCCESS",
-    )
-    return decrypted
+
+# Standard clean aliases
+encrypt_payload = encrypt_payload_aes128
+decrypt_payload = decrypt_payload_aes128

@@ -207,7 +207,7 @@ Pada halaman **Audit & Security Logs**, pilih filter kategori dan tingkat kepara
 
 ### Apa itu backup terenkripsi?
 
-File konfigurasi diubah menjadi object yang tidak dapat dibaca langsung sebelum dikirim ke S3. Saat download, backend memverifikasi bahwa object tidak berubah lalu memulihkan file aslinya. Detail teknis berada di [Spesifikasi Enkripsi Backup S3](../03-design/enkripsi-backup-s3.md).
+Sebelum dikirim ke penyimpanan objek Ceph S3, file teks konfigurasi dikecilkan ukurannya (dikompresi) lalu dikunci dengan standar **AES-128-GCM** sehingga isinya berubah menjadi kode biner acak yang tidak bisa dibaca oleh pihak luar. Saat admin mengunduh (*restore*) file, server lebih dulu memeriksa **Tag GMAC (16 byte)** untuk memastikan file belum pernah diubah atau rusak, membukanya kembali menjadi teks asli, lalu mencocokkan nilai sidik jari **SHA-256** dengan catatan database sebelum dikirimkan. Penjelasan sederhana dan lengkapnya dapat dibaca di [Komponen, Flowchart, dan Pengetestan Enkripsi-Dekripsi S3](../03-design/komponen-flowchart-dan-pengetestan-enkripsi-dekripsi-s3.md) serta [Spesifikasi Enkripsi Backup S3](../03-design/enkripsi-backup-s3.md).
 
 ### Mengapa backup tidak langsung selesai?
 

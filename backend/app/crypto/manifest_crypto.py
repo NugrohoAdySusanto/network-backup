@@ -4,20 +4,19 @@ Implements master-key envelope wrapping for repository Data Encryption Keys (DEK
 
 Standards:
 - Envelope Encryption (NIST SP 800-57 Part 1)
-- AEAD Cipher: AES-256 in GCM mode (NIST SP 800-38D / NIST FIPS 197)
-- Key Derivation Function (KDF): PBKDF2-HMAC-SHA256 (RFC 8018) deriving 256-bit key with 100,000 iterations
+- Modern AEAD Cipher: AES-128 in GCM mode (NIST SP 800-38D / NIST FIPS 197)
+- Key Derivation Function (KDF): PBKDF2-HMAC-SHA256 (RFC 8018) deriving 128-bit key with 100,000 iterations
 - Nonce: 12 bytes (96 bits) cryptographically random (CSPRNG)
 - Salt: 16 bytes cryptographically random (CSPRNG)
 - Authentication Tag: 16 bytes (128 bits) GMAC tag appended to ciphertext
 - Additional Authenticated Data (AAD): Envelope prefix [b"NBM1" || salt || nonce] (32 bytes)
-- Modern Envelope Format (v2 GCM):
+- Modern Envelope Format (AES-128-GCM):
     [magic (4B, b"NBM1")] || [salt (16B)] || [nonce (12B)] || [ciphertext] || [gmac_tag (16B)]
-- Legacy Envelope Format (v1 CBC):
+- Legacy Envelope Format (v1 CBC - Read-Only Fallback for Existing Repositories):
     [salt (16B)] || [iv (16B)] || [hmac (32B)] || [ciphertext (PKCS#7 padded)]
 """
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
 import json
@@ -37,7 +36,7 @@ from app.core.security_errors import (
     RepositoryManifestVerificationError,
 )
 from app.core.security_logging import log_security_event
-from app.crypto.kdf import derive_key_aes256_gcm, derive_keys_aes256_hmac
+from app.crypto.kdf import derive_key_aes128_gcm
 
 MAGIC_MANIFEST_HEADER = b"NBM1"
 
@@ -48,12 +47,12 @@ def create_repo_manifest(
     dek: str | None = None,
 ) -> bytes:
     """
-    Creates an encrypted repository manifest using AES-256-GCM (AEAD).
+    Creates an encrypted repository manifest using AES-128-GCM (AEAD).
     The master_password acts as the Key Encryption Key (KEK) wrapping the
     repository Data Encryption Key (DEK).
     Header [b"NBM1" (4B) || salt (16B) || nonce (12B)] is bound as AAD.
 
-    Envelope format (AES-256-GCM v2):
+    Envelope format (AES-128-GCM):
       [b"NBM1" (4B)] || [salt (16B)] || [nonce (12B)] || [ciphertext + 16B GMAC tag]
     """
     if not master_password:
@@ -62,14 +61,14 @@ def create_repo_manifest(
     try:
         salt = os.urandom(16)
         nonce = os.urandom(12)
-        enc_key = derive_key_aes256_gcm(master_password, salt)
+        enc_key = derive_key_aes128_gcm(master_password, salt)
 
-        # Generate new random 256-bit DEK or preserve provided DEK across rotation
-        repo_dek = dek or secrets.token_hex(32)
+        # Generate new random 128-bit DEK (32 hex characters / 16 bytes) or preserve provided DEK across rotation
+        repo_dek = dek or secrets.token_hex(16)
 
         payload = {
             "magic": "NETWORK_BACKUP_REPO_V1",
-            "cipher": "AES-256-GCM",
+            "cipher": "AES-128-GCM",
             "repo_id": repo_id or str(uuid.uuid4()),
             "dek": repo_dek,
             "dek_hex": repo_dek,
@@ -98,60 +97,57 @@ def create_repo_manifest(
             operation="create_repo_manifest",
             result="FAILURE",
             error_class="EncryptionError",
-            details="Manifest encryption failed",
+            details=f"Manifest creation error: {exc}",
         )
         raise EncryptionError(f"Repository manifest encryption failed: {exc}") from exc
 
 
-def get_repo_dek(manifest: dict, master_password: str) -> str:
-    """
-    Extracts the Data Encryption Key (DEK) from a decrypted repository manifest.
-    If the manifest is from a legacy repository that lacks an envelope DEK,
-    falls back cleanly to master_password for backward compatibility.
-    """
-    if not manifest:
-        return master_password
-    return manifest.get("dek") or manifest.get("dek_hex") or master_password
-
-
-def verify_and_read_repo_manifest(data: bytes, master_password: str) -> dict:
+def verify_and_read_repo_manifest(
+    data: bytes,
+    master_password: str,
+) -> dict:
     """
     Verifies and decrypts repository manifest data fail-closed.
-    Primary: Modern AES-256-GCM AEAD (prefixed with b"NBM1").
-    Fallback 1: Legacy AES-256-CBC + HMAC-SHA256 (length >= 80 bytes).
-    Fallback 2: Legacy Fernet (AES-128-CBC) ONLY when data matches known legacy format.
-    Raises RepositoryManifestVerificationError or IntegrityVerificationError on any failure.
+    Primary: Modern AES-128-GCM AEAD (prefixed with b"NBM1").
+    Fallback 1: Transitional 256-bit GCM (prefixed with b"NBM1").
+    Fallback 2: Legacy AES-CBC + HMAC-SHA256 envelope (length >= 80 bytes).
     """
     if not master_password:
-        raise RepositoryManifestVerificationError("Master password is required to verify manifest.")
-    if not data or len(data) < 32:
-        raise RepositoryManifestVerificationError("Repository manifest data is empty or too short.")
+        raise RepositoryManifestVerificationError("Master password is required for manifest verification.")
 
-    # Branch 1: Modern AES-256-GCM AEAD (Starts with b"NBM1")
+    if not data or len(data) < 32:
+        log_security_event(
+            event_code="SEC_MANIFEST_VERIFY_FAILED",
+            component="manifest",
+            operation="verify_manifest",
+            result="FAILURE",
+            error_class="RepositoryManifestVerificationError",
+            details="Data is too short to be a valid repository manifest",
+        )
+        raise RepositoryManifestVerificationError(
+            "Repository manifest is invalid or corrupt (minimum 32 bytes required)."
+        )
+
+    # Branch 1: Modern AES-GCM AEAD (Starts with b"NBM1")
     if data.startswith(MAGIC_MANIFEST_HEADER):
         if len(data) < 48:
-            raise RepositoryManifestVerificationError("Manifest GCM envelope too short (minimum 48 bytes).")
+            raise RepositoryManifestVerificationError(
+                "Repository manifest GCM envelope too short (minimum 48 bytes)."
+            )
 
         salt = data[4:20]
         nonce = data[20:32]
         ciphertext_and_tag = data[32:]
-        aad = data[:32]  # Entire header is authenticated via AAD
+        aad = data[:32]  # Authenticate full 32-byte envelope header
 
+        # Primary: 128-bit key (AES-128-GCM)
+        enc_key = derive_key_aes128_gcm(master_password, salt)
         try:
-            enc_key = derive_key_aes256_gcm(master_password, salt)
             aesgcm = AESGCM(enc_key)
             decrypted = aesgcm.decrypt(nonce, ciphertext_and_tag, aad)
             parsed = json.loads(decrypted.decode("utf-8"))
-
             if parsed.get("magic") != "NETWORK_BACKUP_REPO_V1":
-                log_security_event(
-                    event_code="SEC_MANIFEST_MAGIC_MISMATCH",
-                    component="manifest",
-                    operation="verify_manifest_gcm",
-                    result="FAILURE",
-                    error_class="RepositoryManifestVerificationError",
-                )
-                raise RepositoryManifestVerificationError("Repository manifest magic header mismatch.")
+                raise RepositoryManifestVerificationError("Repository manifest magic string mismatch.")
 
             log_security_event(
                 event_code="SEC_MANIFEST_VERIFY_SUCCESS",
@@ -162,19 +158,34 @@ def verify_and_read_repo_manifest(data: bytes, master_password: str) -> dict:
             )
             return parsed
         except InvalidTag:
-            log_security_event(
-                event_code="SEC_MANIFEST_VERIFY_FAILED",
-                component="manifest",
-                operation="verify_manifest_gcm",
-                result="FAILURE",
-                error_class="RepositoryManifestVerificationError",
-                details="Manifest GCM authentication tag mismatch or wrong master password",
-            )
-            raise RepositoryManifestVerificationError(
-                "Repository manifest verification failed: invalid master password or tampered manifest."
-            )
-        except RepositoryManifestVerificationError:
-            raise
+            # Fallback: 256-bit key for manifests created during transition
+            try:
+                legacy_key = hashlib.pbkdf2_hmac("sha256", master_password.encode("utf-8"), salt, 100_000, dklen=32)
+                aesgcm = AESGCM(legacy_key)
+                decrypted = aesgcm.decrypt(nonce, ciphertext_and_tag, aad)
+                parsed = json.loads(decrypted.decode("utf-8"))
+                if parsed.get("magic") != "NETWORK_BACKUP_REPO_V1":
+                    raise RepositoryManifestVerificationError("Repository manifest magic string mismatch.")
+                log_security_event(
+                    event_code="SEC_MANIFEST_VERIFY_SUCCESS",
+                    component="manifest",
+                    operation="verify_manifest_legacy_transition",
+                    result="SUCCESS",
+                    repository_id=parsed.get("repo_id"),
+                )
+                return parsed
+            except InvalidTag as exc:
+                log_security_event(
+                    event_code="SEC_MANIFEST_INTEGRITY_FAILED",
+                    component="manifest",
+                    operation="verify_manifest_gcm",
+                    result="FAILURE",
+                    error_class="RepositoryManifestVerificationError",
+                    details="Manifest GCM authentication tag mismatch or wrong master password",
+                )
+                raise RepositoryManifestVerificationError(
+                    "Repository manifest authentication failed: incorrect master password or corrupted manifest."
+                ) from exc
         except Exception as exc:
             log_security_event(
                 event_code="SEC_MANIFEST_VERIFY_FAILED",
@@ -186,7 +197,8 @@ def verify_and_read_repo_manifest(data: bytes, master_password: str) -> dict:
             )
             raise RepositoryManifestVerificationError(f"Repository manifest verification failed: {exc}") from exc
 
-    # Branch 2: Legacy AES-256-CBC + HMAC-SHA256 envelope (Length >= 80)
+    # Branch 2: Legacy AES-CBC + HMAC-SHA256 envelope (Length >= 80)
+    # Required for reading repository manifests that were initialized prior to AES-GCM
     if len(data) >= 80:
         salt = data[:16]
         iv = data[16:32]
@@ -194,7 +206,9 @@ def verify_and_read_repo_manifest(data: bytes, master_password: str) -> dict:
         ciphertext = data[64:]
 
         try:
-            enc_key, mac_key = derive_keys_aes256_hmac(master_password, salt)
+            kdf = hashlib.pbkdf2_hmac("sha256", master_password.encode("utf-8"), salt, 100_000, dklen=64)
+            enc_key = kdf[:32]
+            mac_key = kdf[32:]
             expected_mac = hmac.new(mac_key, salt + iv + ciphertext, hashlib.sha256).digest()
 
             if hmac.compare_digest(expected_mac, mac):
@@ -207,13 +221,6 @@ def verify_and_read_repo_manifest(data: bytes, master_password: str) -> dict:
 
                 parsed = json.loads(plaintext.decode("utf-8"))
                 if parsed.get("magic") != "NETWORK_BACKUP_REPO_V1":
-                    log_security_event(
-                        event_code="SEC_MANIFEST_MAGIC_MISMATCH",
-                        component="manifest",
-                        operation="verify_manifest_legacy_cbc",
-                        result="FAILURE",
-                        error_class="RepositoryManifestVerificationError",
-                    )
                     raise RepositoryManifestVerificationError("Repository manifest magic header mismatch.")
 
                 log_security_event(
@@ -229,43 +236,29 @@ def verify_and_read_repo_manifest(data: bytes, master_password: str) -> dict:
         except Exception:
             pass
 
-    # Branch 3: Check legacy Fernet manifest if data matches legacy layout (salt 16B + Fernet starting with gAAAAA)
-    if len(data) >= 32 and data[16:22] == b"gAAAAA":
-        try:
-            from cryptography.fernet import Fernet
-            salt = data[:16]
-            encrypted_data = data[16:]
-            kdf = hashlib.pbkdf2_hmac("sha256", master_password.encode("utf-8"), salt, 100_000, dklen=32)
-            fernet = Fernet(base64.urlsafe_b64encode(kdf))
-            decrypted = fernet.decrypt(encrypted_data)
-            parsed = json.loads(decrypted.decode("utf-8"))
-            if parsed.get("magic") == "NETWORK_BACKUP_REPO_V1":
-                log_security_event(
-                    event_code="SEC_MANIFEST_VERIFY_SUCCESS",
-                    component="manifest",
-                    operation="verify_manifest_legacy_fernet",
-                    result="SUCCESS",
-                    repository_id=parsed.get("repo_id"),
-                )
-                return parsed
-        except Exception as exc:
-            log_security_event(
-                event_code="SEC_MANIFEST_VERIFY_FAILED",
-                component="manifest",
-                operation="verify_manifest_legacy_fernet",
-                result="FAILURE",
-                error_class="RepositoryManifestVerificationError",
-                details="Legacy manifest verification failed",
-            )
-            raise RepositoryManifestVerificationError(f"Legacy repository manifest verification failed: {exc}") from exc
-
     log_security_event(
         event_code="SEC_MANIFEST_VERIFY_FAILED",
         component="manifest",
         operation="verify_manifest",
         result="FAILURE",
         error_class="RepositoryManifestVerificationError",
+        details="Data does not match any recognized manifest format or failed verification",
     )
     raise RepositoryManifestVerificationError(
-        "Repository manifest verification failed: invalid master password, tag/HMAC mismatch, or corrupt envelope."
+        "Repository manifest verification failed: invalid master password, tag/HMAC mismatch, or unrecognized envelope format."
     )
+
+
+def get_repo_dek(manifest: dict, master_password: str | None = None) -> str:
+    """
+    Extracts the repository Data Encryption Key (DEK) from a verified manifest dictionary.
+    """
+    dek = manifest.get("dek") or manifest.get("dek_hex")
+    if dek:
+        return dek
+
+    # Legacy manifest without embedded DEK: fallback to master_password as symmetric key
+    if master_password:
+        return master_password
+
+    raise RepositoryManifestVerificationError("Repository manifest is missing DEK token.")

@@ -204,10 +204,10 @@ Log tidak boleh memuat secret. Jika ditemukan, batasi akses log, rotasi credenti
 | Jadwal backup ditolak | Menit bukan kelipatan 5 atau slot waktu bertabrakan | Gunakan dropdown menit diskrit (:00 s/d :55) dan pilih slot waktu yang belum dialokasikan ke perangkat lain. |
 | Ancaman WAF terdeteksi | Request memuat pola SQLi, XSS, atau Path Traversal | Buka UI Audit & Security Logs, filter `category=SECURITY`. Identifikasi IP asal, request_id, dan endpoint yang diserang. Blokir IP pada firewall jika berulang. |
 | Upload S3 gagal | Repository tidak aktif, manifest/credential gagal, network, bucket, atau permission | Jalankan Test Connection, periksa repository/manifest dan log request ID. |
-| `IntegrityVerificationError` | Kunci/DEK salah, header AAD (`NBG2 \|\| Nonce`), GMAC tag, atau ciphertext berubah / object korup | Hentikan restore, pertahankan object untuk investigasi, uji snapshot lain, dan eskalasi. Jangan bypass verifikasi tag integritas AEAD. |
-| Envelope terlalu pendek/kosong | Object terpotong atau key menunjuk object salah | Bandingkan metadata object dan database; pulihkan dari versi/replikasi storage bila tersedia. |
+| `IntegrityVerificationError` | Kunci/DEK salah, Salt (`0..15`), IV (`16..27`), GMAC tag (16B terakhir), atau ciphertext berubah / object korup | Hentikan restore, pertahankan object untuk investigasi, uji snapshot lain, dan eskalasi. Jangan bypass verifikasi tag integritas AEAD AES-128-GCM. |
+| Envelope terlalu pendek/kosong | Object terpotong (< 44 byte) atau key menunjuk object salah | Bandingkan metadata object dan database; pulihkan dari versi/replikasi storage bila tersedia. |
 | Object S3 tidak ditemukan | Object terhapus di luar aplikasi, bucket/key salah, atau repository asal tidak aktif | Verifikasi repository asal, bucket, key metadata, dan versioning storage; jangan membuat row pengganti manual. |
-| Dekompresi `NBZ1` gagal | Plaintext terdekripsi tetapi stream zlib rusak | Perlakukan sebagai korup; jangan hapus marker atau mengembalikan byte parsial. |
+| Dekompresi `zlib` gagal | Plaintext terdekripsi tetapi stream zlib rusak | Perlakukan sebagai korup; jangan mengembalikan byte parsial. |
 | Password master ditolak | Password salah atau manifest tidak sesuai repository | Verifikasi repository/bucket dan sumber password; jangan init ulang bucket existing. |
 | Backup lama gagal setelah rotasi | Rotasi/manifest salah, repository asal tidak aktif, atau objek legacy | Hentikan rotasi lanjutan, periksa metadata manifest, uji rollback manifest sesuai prosedur service, dan eskalasi. |
 | Snapshot tidak bisa diunduh | Expired, object bukan `available`, repository asal tidak aktif, atau hash gagal | Periksa state snapshot/object/repository; jangan ubah status langsung di database. |

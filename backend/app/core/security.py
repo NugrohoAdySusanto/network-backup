@@ -78,20 +78,20 @@ from app.core.security_logging import log_security_event
 # ---------------------------------------------------------------------------
 # Cryptographic Module Re-exports
 # The 3 standalone encryption points are modularized in `app.crypto`:
-# - Point 1 (Vault DB): `app.crypto.vault_crypto`
-# - Point 2 (S3 Manifest): `app.crypto.manifest_crypto`
-# - Point 3 (S3 Payload): `app.crypto.payload_crypto`
+# - Point 1 (Vault DB): `app.crypto.vault_crypto` (AES-128-GCM AEAD)
+# - Point 2 (S3 Manifest): `app.crypto.manifest_crypto` (AES-128-GCM AEAD)
+# - Point 3 (S3 Payload): `app.crypto.payload_crypto` (AES-128-GCM AEAD)
 # - Shared Primitives & KDF: `app.crypto.kdf`
 # ---------------------------------------------------------------------------
 from app.crypto import (
-    _derive_keys_aes256_hmac,
     constant_time_equal,
     create_repo_manifest,
-    decrypt_payload_aes256,
+    decrypt_payload,
+    decrypt_payload_aes128,
     decrypt_secret,
-    derive_key_aes256_gcm,
-    derive_keys_aes256_hmac,
-    encrypt_payload_aes256,
+    derive_key_aes128_gcm,
+    encrypt_payload,
+    encrypt_payload_aes128,
     encrypt_secret,
     get_repo_dek,
     verify_and_read_repo_manifest,
@@ -104,15 +104,16 @@ __all__ = [
     "verify_password",
     "needs_rehash",
     "constant_time_equal",
-    "derive_keys_aes256_hmac",
-    "_derive_keys_aes256_hmac",
+    "derive_key_aes128_gcm",
     "encrypt_secret",
     "decrypt_secret",
     "create_repo_manifest",
     "verify_and_read_repo_manifest",
     "get_repo_dek",
-    "encrypt_payload_aes256",
-    "decrypt_payload_aes256",
+    "encrypt_payload_aes128",
+    "decrypt_payload_aes128",
+    "encrypt_payload",
+    "decrypt_payload",
     "SecurityError",
     "EncryptionError",
     "DecryptionError",
