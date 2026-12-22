@@ -1,659 +1,468 @@
-# Panduan Alur Komponen, Flowchart, dan Pengetestan Enkripsi-Dekripsi S3
+# Panduan Alur Komponen, Flowchart, dan Pengujian Keamanan Backup S3 (NetBackup — PT Lucky Mom Indonesia)
 
-> **Tujuan Dokumen:** Menjelaskan secara terperinci cara kerja sistem pengamanan file konfigurasi jaringan (komponen, alur flowchart, dan metode pengetestan pengujian keamanan) secara runtut, jelas, matematis, dan mudah dipahami dalam sekali baca untuk keperluan teknis maupun persiapan sidang skripsi.  
-> **Standar yang Digunakan:** AES-128-GCM (Enkripsi), zlib Deflate (Kompresi), dan SHA-256 (Integritas Data & Derivasi Kunci).  
-> **Ketentuan Terminologi:** Dokumen ini menggunakan istilah tunggal yang konsisten: **IV (Initialization Vector)**.
-
----
-
-## 1. Gambaran Sederhana Sistem
-
-Sistem ini memiliki satu tugas utama: **Mengambil file konfigurasi dari perangkat jaringan (seperti router atau switch), memperkecil ukurannya, menguncinya (enkripsi) agar tidak bisa dibaca oleh pihak yang tidak berhak, lalu menyimpannya dengan aman di penyimpanan objek Ceph S3.**
-
-Secara garis besar, prosesnya terbagi menjadi dua:
-1. **Proses Backup (Enkripsi):** Mengubah teks konfigurasi router yang terbaca menjadi file terenkripsi yang tersimpan di Ceph S3.
-2. **Proses Restore (Dekripsi):** Mengambil file terenkripsi dari Ceph S3, memeriksa keasliannya melalui dua gerbang verifikasi, lalu mengubahnya kembali menjadi teks konfigurasi asli.
-
-```
-ALUR RINGKAS SISTEM:
-
-[Router / Switch] ──(Teks Asli)──> [Kompresi zlib] ──(Data Kecil)──> [Enkripsi AES-128-GCM] ──(File Terkunci)──> [Ceph S3]
-                                         │                                      │
-                                         ▼                                      ▼
-                             [Catat Hash SHA-256]                      [Kunci dari .env + Salt]
-                             (Simpan ke Database)                      (Tag Pengaman GMAC)
-```
+> **Rujukan Tugas Akhir:** *Implementasi AES-128-GCM untuk Pengamanan File Backup Konfigurasi Perangkat Jaringan pada S3-Compatible Storage Melalui Aplikasi NetBackup di PT Lucky Mom Indonesia*  
+> **Tujuan Dokumen:** Menjelaskan komponen, alur kerja (*flowchart*), dan rancangan pengujian keamanan file backup konfigurasi perangkat jaringan secara langsung dan faktual agar mudah dipahami pembaca non-teknis dalam sekali baca, serta memuat rincian teknis untuk tim IT dan kebutuhan sidang skripsi.  
+> **Teknologi Inti:** `zlib` (Kompresi pendukung penghematan ruang penyimpanan), **AES-128-GCM** dengan kunci 128 bit / 16 byte dan **Tag Autentikasi GCM** (Enkripsi + Pemeriksaan Keaslian Data Terenkripsi), serta **Checksum SHA-256** (Pembanding keutuhan isi file).  
+> **Ketentuan Istilah:** Dokumen ini konsisten menggunakan istilah **IV (Initialization Vector)** untuk angka acak awal proses enkripsi AES-GCM dan **Tag GCM** untuk nilai pemeriksaan keaslian data terenkripsi.
 
 ---
 
-## 2. Mengenal Komponen yang Digunakan
+## 1. Gambaran Umum Sistem (Ringkas dan Jelas)
 
-Berikut adalah daftar 10 komponen yang terlibat, bahasa sederhananya, dari mana asalnya, dan di mana disimpannya:
+Di PT Lucky Mom Indonesia, konfigurasi router dan switch merupakan daftar pengaturan operasional perangkat jaringan yang mencakup alamat IP, rute lalu lintas data, pembagian segmen jaringan, dan aturan akses. Aplikasi **NetBackup** mengambil salinan pengaturan tersebut dan menyimpannya pada layanan penyimpanan objek **Ceph** melalui **Ceph Object Gateway (RGW)** yang menyediakan antarmuka berstandar Amazon S3 (*S3-compatible storage*).
 
-| Nama Komponen | Istilah Sederhana | Dari Mana Asalnya? | Di Mana Disimpannya? | Apa Fungsinya? |
+Pada **NetBackup Versi Awal**, file backup diunggah ke Ceph RGW **tanpa proses kompresi dan tanpa enkripsi**, sehingga isi pengaturan perangkat jaringan yang tersimpan di ruang penyimpanan dapat dibaca secara langsung.
+
+Pada **NetBackup Versi Baru (Usulan Penelitian)**, setiap file backup diamankan dan diperiksa keutuhannya melalui dua proses utama berikut:
+
+1. **Proses Backup (Pengamanan Sebelum Disimpan):**
+   - NetBackup mengambil teks konfigurasi asli dari perangkat jaringan dan langsung menghitung nilai **Checksum SHA-256** teks tersebut untuk disimpan ke database sebagai nilai pembanding saat pemulihan.
+   - Teks konfigurasi dikompresi dengan **`zlib`** agar ukuran file berkurang sebelum proses enkripsi.
+   - Data hasil kompresi dikunci menggunakan **AES-128-GCM** yang menghasilkan data acak (*ciphertext*) sekaligus nilai pemeriksa **Tag GCM**, kemudian diunggah ke bucket Ceph RGW.
+
+2. **Proses Pemulihan / *Restore* (Pemeriksaan Dua Tahap):**
+   - NetBackup mengunduh file terenkripsi dari Ceph RGW dan memeriksa nilai **Tag GCM** saat proses dekripsi. Saat ditemukan perubahan sekecil 1 bit pada data terenkripsi ataupun ketidaksesuaian kunci pembuka, pemulihan langsung dihentikan sebelum file dibuka.
+   - Ketika **Tag GCM** dinyatakan cocok, data hasil dekripsi dikembalikan dari format kompresi ke teks konfigurasi semula.
+   - NetBackup menghitung ulang **Checksum SHA-256** teks hasil pemulihan dan membandingkannya dengan nilai SHA-256 awal di database sebelum menyerahkan file kepada Administrator untuk digunakan sesuai prosedur perusahaan.
+
+### Perbandingan Alur Versi Awal vs Versi Baru
+
+```mermaid
+flowchart TD
+    subgraph Awal ["VERSI AWAL (Kondisi Pembanding Penelitian - Tanpa Pengamanan)"]
+        A1["1. Ambil Salinan Konfigurasi Perangkat Jaringan"] --> A2["2. Unggah Langsung ke Bucket Ceph RGW\n(Tanpa Kompresi & Tanpa Enkripsi)"]
+        A2 --> A3["Hasil: File Tersimpan Terbuka\n(Isi Pengaturan Dapat Dibaca Langsung)"]
+    end
+
+    subgraph Baru ["VERSI BARU (Rancangan Penelitian - Aman & Terkompresi)"]
+        B1["1. Ambil Salinan Konfigurasi Perangkat Jaringan"] --> B2["2. Hitung Checksum SHA-256 Teks Asli\n(Simpan ke Database sebagai Pembanding)"]
+        B2 --> B3["3. Kompresi File dengan zlib\n(Perkecil Ukuran 70% - 85%)"]
+        B3 --> B4["4. Enkripsi AES-128-GCM + Tag GCM\n(Kunci Isi File & Hasilkan Nilai Pemeriksa)"]
+        B4 --> B5["5. Unggah ke Bucket Ceph RGW\n(Data Acak Tidak Terbaca & Hemat Ruang)"]
+    end
+```
+
+---
+
+## 2. Daftar Komponen Sistem dan Penjelasan Sederhana
+
+Tabel berikut menjelaskan setiap komponen yang terlibat, penjelasan singkatnya, asal pembuatannya, lokasi penyimpanannya, dan fungsinya secara nyata dalam aplikasi NetBackup:
+
+| Nama Komponen | Penjelasan Sederhana | Asal / Cara Dibuat | Lokasi Penyimpanan | Fungsi Utama |
 | :--- | :--- | :--- | :--- | :--- |
-| **Plaintext ($P$)** | Teks Konfigurasi Asli | Ditarik dari router via SSH (`show running-config`) | Memori sementara (RAM) | Data asli yang ingin diamankan. |
-| **Hash SHA-256 ($H_{\text{config}}$)** | Sidik Jari Teks Asli | Dihitung dari teks asli menggunakan rumus SHA-256 | Tabel `snapshots` di Database PostgreSQL | Bukti keaslian konfigurasi untuk audit (*Audit Trail*). |
-| **Data Terkompresi ($P_{\text{comp}}$)** | Teks yang Dimampatkan | Hasil pemampatan teks asli oleh modul `zlib Deflate` | Memori sementara (RAM) | Memperkecil ukuran file (hemat 70%–85%) sebelum dienkripsi. |
-| **Master Key ($K_{\text{master}}$)** | Kunci Utama / DEK Repositori | Diambil dari DEK manifest (`NBM1`) atau `BACKUP_MASTER_KEY` | Akar kunci di file server [`.env`](file:///opt/network-backup/.env) | Kunci rahasia induk 128-bit yang diturunkan menjadi kunci tiap file. |
-| **Salt ($S$)** | Angka Pengacak Kunci (16 Byte) | Dihasilkan acak oleh kernel OS (`os.urandom(16)`) | Menempel di 16 byte pertama file di Ceph S3 | Memastikan kunci enkripsi tiap file selalu berbeda, meski Master Key-nya sama. |
-| **Kunci Berkas ($K_{\text{file}}$)** | Kunci Khusus File Tersebut | Dihitung dari gabungan Master Key dan Salt via SHA-256 | Memori sementara (RAM) | Kunci 128-bit yang dipakai langsung oleh AES-128 untuk mengunci data. |
-| **IV (Initialization Vector)** | Angka Pengacak Enkripsi (12 Byte) | Dihasilkan acak oleh kernel OS (`os.urandom(12)`) | Menempel di byte ke 16–27 file di Ceph S3 | Titik awal pengacak mode Counter AES-GCM agar hasil enkripsi selalu unik. |
-| **Ciphertext ($C$)** | Data Terkunci (Tersandi) | Hasil enkripsi data terkompresi oleh AES-128-GCM | Bagian tengah file di Ceph S3 | Data rahasia yang sudah tidak bisa dibaca tanpa kunci. |
-| **Tag GMAC ($T$)** | Segel Pengaman (16 Byte) | Dihitung via perkalian medan Galois $GF(2^{128})$ | Menempel di 16 byte terakhir file di Ceph S3 | Bukti bahwa file terenkripsi belum pernah rusak atau diubah-ubah. |
-| **Payload S3** | Berkas Final di S3 | Penggabungan urut: Salt + IV + Ciphertext + Tag | Bucket penyimpanan Ceph S3 | File utuh mandiri yang disimpan di storage (Overhead 44 Byte). |
+| **Plaintext ($P$)** | Teks pengaturan asli perangkat jaringan | Disalin NetBackup dari perangkat jaringan melalui koneksi SSH | Memori kerja server (RAM) selama proses berlangsung | Data konfigurasi jaringan yang perlu diamankan dan dicadangkan. |
+| **Checksum SHA-256** | Kode pengenal unik 64 karakter milik teks konfigurasi asli | Dihitung dengan algoritma SHA-256 sebelum file dikompresi dan dienkripsi | Database PostgreSQL (`content_sha256`) | Pembanding untuk membuktikan isi teks sesudah dipulihkan identik dengan teks awal sebelum enkripsi. |
+| **Data Terkompresi ($P_{\text{comp}}$)** | Teks konfigurasi yang ukurannya telah diringkas | Hasil pemampatan teks asli oleh modul `zlib Deflate` | Memori kerja server (RAM) | Memperkecil ukuran file sebesar 70%–85% agar penggunaan kapasitas Ceph RGW lebih hemat. |
+| **Kunci Master / DEK ($K_{\text{master}}$)** | Kunci utama pembuka dan pembuat kunci enkripsi | Kunci akar pada `.env` membuka DEK 128-bit dari `repo_manifest.enc` di S3 (atau langsung memakai `BACKUP_MASTER_KEY`) | File `.env` server (hak akses terbatas) dan RAM saat proses aktif | Kunci rahasia 128-bit yang diturunkan menjadi kunci enkripsi tiap berkas. |
+| **Salt ($S$)** | Deretan 16 byte angka acak pembeda kunci antar berkas | Dibangkitkan acak oleh kernel Linux lewat `os.urandom(16)` | Disimpan pada 16 byte paling awal berkas di Ceph RGW | Memastikan kunci enkripsi yang dipakai tiap berkas selalu berbeda meskipun Kunci Masternya sama. |
+| **Kunci Berkas ($K_{\text{file}}$)** | Kunci enkripsi 128-bit khusus untuk satu berkas backup | Hasil penggabungan Kunci Master dan Salt melalui fungsi SHA-256 | Memori kerja server (RAM), tidak pernah ditulis ke penyimpanan | Kunci aktif yang langsung digunakan algoritma AES-128-GCM untuk mengenkripsi dan mendekripsi satu berkas. |
+| **IV (*Initialization Vector*)** | Deretan 12 byte angka acak titik awal enkripsi | Dibangkitkan acak oleh kernel Linux lewat `os.urandom(12)` | Disimpan pada byte ke-16 sampai 27 berkas di Ceph RGW | Memastikan proses pengacakan AES-GCM dimulai dari posisi berbeda sehingga teks yang sama menghasilkan hasil sandi yang berbeda. |
+| **Ciphertext ($C$)** | Data konfigurasi terkompresi yang telah berubah menjadi sandi biner acak | Hasil operasi enkripsi AES-128-GCM terhadap data terkompresi | Bagian tengah berkas di Ceph RGW | Bentuk data terkunci yang tidak dapat dibaca oleh pihak tanpa kunci yang sah. |
+| **Tag Autentikasi GCM ($T$)** | Nilai pemeriksa keaslian data terenkripsi sepanjang 16 byte | Dihitung otomatis oleh mode GCM berdasarkan Ciphertext dan Kunci Berkas | Disimpan pada 16 byte paling akhir berkas di Ceph RGW | Menghentikan dekripsi secara otomatis ketika data di Ceph RGW mengalami perubahan atau kunci yang dimasukkan salah. |
+| **Payload S3** | Satu berkas biner utuh hasil pengemasan komponen enkripsi | Penggabungan berurutan: `Salt + IV + Ciphertext + Tag GCM` | Bucket Ceph Object Gateway (RGW) | Berkas final yang tersimpan di penyimpanan S3 dengan tambahan header/tag hanya **44 byte**. |
 
 ---
 
-## 3. Penjelasan Rinci: Rumus, Cara Kerja, dan Flowchart Setiap Komponen
+## 3. Cara Kerja dan Flowchart Setiap Komponen
 
-Berikut adalah penjelasan teknis yang mendalam namun mudah dipahami untuk setiap komponen:
+Setiap komponen dijelaskan dengan urutan tetap: **Penjelasan Langsung**, **Flowchart Alur**, dan **Rincian Teknis**.
 
 ---
 
-### 3.1 Plaintext Konfigurasi ($P$)
-* **Apa ini?** Teks konfigurasi router apa adanya, persis seperti yang tampil di layar terminal admin saat mengetik perintah `show running-config`.
-* **Bagaimana cara mendapatkannya?**
-  1. Server membuka soket TCP port 22 ke alamat IP router.
-  2. Server melakukan pertukaran kunci SSH (Diffie-Hellman) dan memasukkan kredensial login.
-  3. Server mengirim perintah `terminal length 0` agar router mematikan jeda halaman (tidak berhenti di `--More--`).
-  4. Server mengirim perintah `show running-config` (Cisco) atau `/export compact` (MikroTik).
-  5. Server membaca teks baris demi baris dari buffer TCP sampai pola prompt akhir router (`Router#`) muncul.
-  6. Teks dibersihkan dari karakter baris ganda CRLF (`\r\n` $\to$ `\n`), lalu diubah menjadi byte biner UTF-8: $P$.
+### 3.1 Teks Konfigurasi Asli (*Plaintext* $P$)
+
+* **Penjelasan Langsung:**  
+  Teks ini merupakan keseluruhan baris pengaturan perangkat jaringan yang diperoleh NetBackup secara otomatis melalui koneksi jarak jauh terenkripsi (SSH), sama dengan tampilan perintah pengambilan konfigurasi pada konsol perangkat.
 
 ```mermaid
 flowchart TD
-    A[Mulai Backup] --> B[Hubungi Router via SSH TCP Port 22]
-    B --> C[Kirim Username dan Password]
-    C --> D[Kirim Perintah 'terminal length 0' agar Teks Tidak Terpotong]
-    D --> E[Kirim Perintah 'show running-config']
-    E --> F[Tampung Seluruh Teks Konfigurasi dari Buffer TCP]
-    F --> G["Bersihkan Karakter CRLF & Encode UTF-8: Plaintext P"]
+    A["Mulai: NetBackup Membuka Koneksi SSH ke Perangkat Jaringan"] --> B["Autentikasi Menggunakan Akun Akses Perangkat"]
+    B --> C["Jalankan Perintah Ekspor Pengaturan\n(Antara lain 'show running-config' atau '/export compact')"]
+    C --> D["Rapikan Format Baris Teks dan Ubah ke Biner UTF-8\n(Hasil: Teks Konfigurasi Asli P)"]
 ```
+
+* **Rincian Teknis:** Driver perangkat pada NetBackup terhubung lewat SSH port 22, menonaktifkan pemotongan halaman terminal (`terminal length 0` atau interactive paging), membaca seluruh keluaran hingga prompt akhir perangkat, menormalkan akhir baris (`\r\n` $\to$ `\n`), dan mengonversinya menjadi array byte UTF-8 ($P$).
 
 ---
 
-### 3.2 Hash Integritas Plaintext ($H_{\text{config}}$ - SHA-256)
-* **Apa ini?** "Sidik jari digital" sepanjang 64 karakter heksadesimal yang dihitung dari teks konfigurasi asli $P$.
-* **Apa gunanya?** Disimpan di kolom `content_sha256` database PostgreSQL. Saat restore, teks konfigurasi hasil pemulihan akan di-hash ulang dan dicocokkan dengan catatan ini. Jika cocok, terbukti data yang dipulihkan 100% identik tanpa ada satu huruf pun yang hilang.
-* **Bagaimana rumus dan cara perhitungannya?**
-  Algoritma SHA-256 (FIPS PUB 180-4) bekerja melalui 4 tahap matematis:
-  1. **Tahap Padding (Pengganjalan Pesan):**
-     * Plaintext $P$ (berukuran $N$ byte) diubah menjadi bit biner.
-     * Tambahkan bit `1` di akhir pesan.
-     * Tambahkan bit `0` secukupnya sampai panjang bit tepat bersisa 448 (modulo 512).
-     * Tambahkan 64 bit di akhir yang berisi angka panjang data asli ($N \times 8$).
-     * Sekarang, total panjang bit pasti merupakan kelipatan genap dari 512 bit (64 byte).
-  2. **Tahap Pembagian Blok & Inisialisasi:**
-     * Pesan dibagi menjadi blok-blok 512-bit: $M^{(1)}, M^{(2)}, \dots, M^{(k)}$.
-     * Siapkan 8 nilai awal 32-bit ($H_0 \dots H_7$) yang diambil dari pecahan akar kuadrat 8 bilangan prima pertama (2, 3, 5, 7, 11, 13, 17, 19):
-       $A=\text{0x6A09E667}, B=\text{0xBB67AE85}, C=\text{0x3C6EF372}, D=\text{0xA54FF53A},$  
-       $E=\text{0x510E527F}, F=\text{0x9B05688C}, G=\text{0x1F83D9AB}, H=\text{0x5BE0CD19}$.
-  3. **Tahap Ekspansi Pesan (Message Schedule):**
-     * Setiap blok 512 bit dipecah menjadi 16 kata berukuran 32-bit ($W_0 \dots W_{15}$).
-     * Diperluas menjadi 64 kata ($W_0 \dots W_{63}$) menggunakan rumus rotasi bit:
-       $$W_t = \sigma_1(W_{t-2}) + W_{t-7} + \sigma_0(W_{t-15}) + W_{t-16} \pmod{2^{32}}$$
-       di mana $\sigma_0$ dan $\sigma_1$ adalah fungsi rotasi dan pergeseran bit ke kanan.
-  4. **Tahap Kompresi 64 Putaran (Rounds):**
-     * Untuk setiap putaran $t$ dari 0 sampai 63, hitung dua variabel sementara:
-       $$T_1 = H + \Sigma_1(E) + Ch(E, F, G) + K_t + W_t$$
-       $$T_2 = \Sigma_0(A) + Maj(A, B, C)$$
-       *Rumus Logika Bitwise:*
-       - $Ch(E, F, G) = (E \land F) \oplus (\neg E \land G)$ (Memilih bit $F$ jika bit $E=1$, atau bit $G$ jika bit $E=0$).
-       - $Maj(A, B, C) = (A \land B) \oplus (A \land C) \oplus (B \land C)$ (Mengambil nilai bit terbanyak dari $A, B, C$).
-       - $K_t$ adalah 64 konstanta baku turunan dari akar pangkat tiga bilangan prima.
-     * Perbarui nilai 8 variabel:
-       $$H = G, \quad G = F, \quad F = E, \quad E = D + T_1, \quad D = C, \quad C = B, \quad B = A, \quad A = T_1 + T_2$$
-     * Setelah 64 putaran, tambahkan $A \dots H$ ke nilai hash blok sebelumnya.
-  5. **Hasil:** Gabungkan $H_0 \dots H_7$ menjadi deretan 256 bit (32 Byte), lalu ubah ke format heksadesimal 64 karakter.
+### 3.2 Checksum SHA-256 (*Kode Pembanding Isi Konfigurasi*)
+
+* **Penjelasan Langsung:**  
+  Sebelum teks konfigurasi diperkecil maupun dikunci, NetBackup menghitung kode unik sepanjang 64 karakter yang mewakili seluruh isi teks asli. Nilai ini dicatat ke dalam database PostgreSQL. Pada saat pemulihan selesai dilakukan nanti, teks hasil pemulihan dihitung ulang kode SHA-256-nya lalu dicocokkan dengan nilai di database untuk membuktikan bahwa teks tidak mengalami perubahan karakter sama sekali.
 
 ```mermaid
 flowchart TD
-    P[Input: Plaintext Bytes P] --> Pad["1. Padding Pesan: Tambah bit '1', bit '0' hingga 448 mod 512, dan panjang data 64-bit"]
-    Pad --> Blocks["2. Bagi Menjadi Blok-Blok 512-bit (64 Byte): M_1, M_2, ... M_k"]
-    Blocks --> InitH["3. Inisialisasi 8 Variabel Awal A s.d. H (Konstanta Baku Akar Prima)"]
-    
-    InitH --> Sched["4. Message Schedule: Perluas Tiap Blok dari 16 Word Menjadi 64 Word (W_0 s.d. W_63)"]
-    Sched --> Loop64["5. Jalankan 64 Putaran Kompresi Logika Bitwise:<br>- T_1 = H + Sigma1(E) + Ch(E,F,G) + K_t + W_t<br>- T_2 = Sigma0(A) + Maj(A,B,C)<br>- Geser Register: E = D + T_1, A = T_1 + T_2"]
-    
-    Loop64 --> Accum["6. Akumulasi Hasil Akhir: H_i = H_i + Register_i (Modulo 2^32)"]
-    Accum --> OutHex["7. Gabungkan 8 Register Menjadi String 64 Karakter Heksadesimal"]
-    OutHex --> SaveDB[(Simpan ke PostgreSQL kolom 'content_sha256')]
+    P["Input: Teks Konfigurasi Asli (Plaintext P)"] --> Pad["1. Penyesuaian Panjang Blok Data\n(Kelipatan 512-bit / 64 Byte)"]
+    Pad --> Process["2. Pemrosesan 64 Putaran Kompresi Logika Bitwise\n(Setiap Perubahan 1 Bit Mengubah Seluruh Hasil)"]
+    Process --> OutHex["3. Keluaran Kode Unik 64 Karakter Heksadesimal"]
+    OutHex --> SaveDB[("4. Simpan ke Database PostgreSQL\n(Kolom 'content_sha256')")]
 ```
+
+* **Rincian Teknis (FIPS PUB 180-4):** Masukan $P$ diberi *padding* kelipatan 512 bit (dengan panjang asli 64-bit di akhir), dipecah ke blok 64 byte, lalu diolah melalui 64 putaran operasi logika `Ch`, `Maj`, rotasi $\Sigma_0, \Sigma_1$, dan konstanta prima $K_t$ menghasilkan intisari tetap 256-bit (32 byte / 64 karakter hex).
 
 ---
 
-### 3.3 Data Terkompresi ($P_{\text{comp}}$ via zlib Deflate)
-* **Apa ini?** Data konfigurasi yang sudah dimampatkan ukurannya agar hemat kapasitas storage (susut 70%–85%).
-* **Bagaimana cara kerjanya?**
-  1. **Algoritma LZ77 (Pencarian Teks Berulang):**
-     * Menggunakan jendela geser (*Sliding Window*). Program mencari kata yang berulang (misal kata `interface GigabitEthernet`).
-     * Jika ditemukan kata yang berulang, kata tersebut diganti dengan catatan penunjuk: $\langle \text{panjang kata}, \text{jarak mundur} \rangle$.
-  2. **Pengkodean Huffman Dinamis:**
-     * Menghitung frekuensi kemunculan tiap karakter.
-     * Karakter yang sering muncul (seperti spasi dan huruf hidup) diganti dengan kode biner yang sangat pendek (3–4 bit), sedangkan karakter yang jarang muncul diberi kode bit lebih panjang.
-  3. **Pembungkusan Header & Checksum:**
-     * Disematkan 2 byte header zlib (`0x78 0x9C`) di awal.
-     * Dihitung nilai **Checksum Adler-32 (4 Byte)** pada data asli menggunakan rumus dua akumulator modulo 65521:
-       $$s_1 = \left(1 + \sum b_i\right) \pmod{65521}, \quad s_2 = \sum s_1 \pmod{65521}, \quad \text{Adler32} = (s_2 \ll 16) \mid s_1$$
-     * Adler-32 disematkan di 4 byte terakhir sebagai pemeriksa keutuhan saat dekompresi nanti.
+### 3.3 Kompresi Data Menggunakan `zlib Deflate` ($P_{\text{comp}}$)
+
+* **Penjelasan Langsung:**  
+  Teks pengaturan perangkat jaringan banyak memuat kata berulang pada setiap antarmuka (antara lain kata `interface`, `switchport`, dan `description`). Modul `zlib` memampatkan pola kata berulang tersebut agar ukuran berkas menyusut rata-rata 70%–85% sebelum dikunci.  
+  Kompresi dikerjakan **lebih dulu sebelum enkripsi** karena hasil enkripsi AES-128-GCM berupa angka acak yang sudah tidak memiliki pola pengulangan untuk dimampatkan.
 
 ```mermaid
 flowchart TD
-    P[Input: Plaintext P] --> LZ77["1. Algoritma LZ77: Cari Kata Berulang via Sliding Window<br>Ganti kata berulang dengan token jarak & panjang"]
-    LZ77 --> Huff["2. Pengkodean Huffman: Hitung Frekuensi Karakter<br>Ganti karakter sering muncul dengan kode bit pendek (3-4 bit)"]
-    Huff --> Adler["3. Hitung Checksum Adler-32 (4 Byte) & Pasang Header zlib (2 Byte)"]
-    Adler --> OutPcomp[Output: Data Terkompresi P_comp, Ukuran Turun 70-85%]
+    P["Input: Teks Konfigurasi Asli"] --> LZ77["1. Pencarian Pola Berulang (Algoritma LZ77)\n(Mengganti Teks Berulang dengan Penunjuk Posisi & Panjang)"]
+    LZ77 --> Huff["2. Pengkodean Frekuensi Karakter (Huffman)\n(Karakter yang Sering Muncul Memakai Kode Bit Lebih Pendek)"]
+    Huff --> Adler["3. Penambahan Header zlib & Checksum Bawaan Adler-32\n(Untuk Memverifikasi Keutuhan Hasil Dekompresi)"]
+    Adler --> OutPcomp["Output: Data Terkompresi (Ukuran Susut 70% - 85%)"]
 ```
+
+* **Rincian Teknis:** Menggunakan `zlib.compress(raw_bytes, level=6)` berstandar RFC 1950 dengan header 2 byte (`0x78 0x9C`) dan checksum **Adler-32** 4 byte di bagian akhir.
 
 ---
 
-### 3.4 Kunci Master Lingkungan Server ($K_{\text{master}}$)
-* **Apa ini?** Kunci rahasia induk milik server yang menjadi sumber utama pembuka enkripsi.
-* **Dari mana asalnya di aplikasi?**
-  * Ketika backup dijalankan terpisah (*standalone*), kunci dibaca langsung dari file server [`.env`](file:///opt/network-backup/.env) (`BACKUP_MASTER_KEY`).
-  * Ketika dijalankan melalui aplikasi web (*Storage Manager*), file `.env` menyimpan kunci akar server (`APP_SECRET`) untuk membuka kunci repositori di database (`NBV1`), lalu membuka file `repo_manifest.enc` di S3 (`NBM1`) guna mengambil **DEK 128-bit** yang bertindak sebagai $K_{\text{master}}$ untuk mengunci file konfigurasi.
-* **Kenapa kunci akar ditaruh di `.env` dan bukan di database?**
-  * Memenuhi prinsip **The Twelve-Factor App** (pemisahan konfigurasi dan data).
-  * Menjamin **kekebalan dari SQL Injection**: Jika database PostgreSQL diretas orang lain, kunci akar tidak ada di database, sehingga kredensial dan file di S3 tetap tidak dapat dibuka.
-  * File `.env` di Linux dilindungi dengan izin akses ketat (`chmod 600`), sehingga hanya sistem operasi/root yang berhak membacanya.
+### 3.4 Kunci Master dan Pengelolaan Kunci Repositori ($K_{\text{master}}$)
+
+* **Penjelasan Langsung:**  
+  Kunci pembuka utama dipisahkan secara fisik dari database PostgreSQL dan disimpan pada berkas konfigurasi server (`.env`) berhak akses terbatas. Dengan pemisahan ini, pihak yang memperoleh akses ke database PostgreSQL tetap tidak memperoleh kunci akar untuk membuka berkas backup di Ceph RGW. Pada operasional aplikasi web, kunci di `.env` (`APP_SECRET`) dipakai untuk membuka kunci repositori (DEK 128-bit) yang disimpan terenkripsi pada `repo_manifest.enc` di Ceph RGW dan hanya dimuat ke RAM saat dibutuhkan.
 
 ```mermaid
 flowchart LR
-    A["File Server: /opt/network-backup/.env<br>(Izin Ketat: chmod 600)"] -->|Dibaca saat Server Nyala| B["Variabel: settings.backup_master_key<br>Tersimpan Aman di Memori RAM Server"]
+    Env["File Konfigurasi Server (.env)\n(Akses Terbatas Sistem Operasi / Root)"] -->|"APP_SECRET Membuka Sandi"| RepoVault["Berkas Kunci Repositori (repo_manifest.enc)\ndi Ceph RGW (Format NBM1)"]
+    Env -->|"Mode Uji Mandiri\n(BACKUP_MASTER_KEY)"| KeyRAM["Kunci Master 128-bit di RAM\n(Siap Diturunkan Menjadi Kunci Berkas)"]
+    RepoVault -->|"DEK 128-bit Dimuat Sementara ke RAM\n(Tidak Disimpan Plaintext ke Database)"| KeyRAM
 ```
+
+* **Rincian Teknis:** Dalam alur produksi (`s3_service.py` dan `manifest_crypto.py`), `APP_SECRET` menjaga kredensial brankas (`NBV1`) untuk mendekripsi `repo_manifest.enc` (`NBM1`) di S3 dan memperoleh DEK 128-bit hanya di memori kerja. Pada eksekusi benchmark atau pengujian terisolasi (`payload_crypto.py`), kunci juga dapat dipasok melalui `BACKUP_MASTER_KEY` pada `.env`.
 
 ---
 
-### 3.5 Cryptographic Salt ($S$)
-* **Apa ini?** Deretan 16 byte angka acak murni yang dibangkitkan baru setiap kali backup berjalan.
-* **Bagaimana pemilihan angkanya? Apakah ada rumus matematika?**
-  * **TIDAK ADA rumus matematika biasa.** Angka acak kriptografi tidak boleh menggunakan rumus matematika biasa (seperti fungsi `random()` matematika) karena rumus matematika bersifat teratur dan dapat ditebak polanya jika rumusnya diketahui.
-  * Salt dihasilkan menggunakan algoritma **CSPRNG (Cryptographically Secure Pseudo-Random Number Generator)** kernel Linux melalui fungsi `os.urandom(16)`.
-  * **Sumber Angkanya:** Kernel Linux mengumpulkan getaran fisik perangkat keras (*Hardware Noise/Entropy*), seperti:
-    1. Selisih mikro-detik waktu tibanya paket data di kartu jaringan.
-    2. Variasi waktu putaran/akses hard disk (disk I/O).
-    3. Variasi siklus denyut clock prosesor (CPU thermal jitter).
-  * Getaran fisik mentah ini diolah oleh algoritma **ChaCha20 DRBG** di dalam kernel Linux untuk menghasilkan 16 byte angka acak murni yang 100% mustahil diprediksi.
-* **Di mana disimpannya?** Salt **BUKAN rahasia**. Nilai 16 byte ini langsung ditempelkan pada **16 byte pertama berkas di Ceph S3** (`Byte 0..15`).
+### 3.5 Angka Pengacak Kunci / *Salt* ($S$, 16 Byte)
+
+* **Penjelasan Langsung:**  
+  Setiap kali NetBackup menjalankan proses enkripsi, sistem operasi membangkitkan 16 byte angka acak baru yang disebut **Salt**. Salt dicampurkan dengan Kunci Master untuk membentuk kunci enkripsi unik bagi berkas tersebut, sehingga dua proses backup berturut-turut tidak memakai kunci berkas yang identik. Salt bukan nilai rahasia; tanpa Kunci Master yang tersimpan di server, nilai Salt yang menempel pada awal berkas di Ceph RGW tidak dapat dipakai untuk membuka isi data.
 
 ```mermaid
 flowchart TD
-    Noise["Getaran Fisik Hardware: Interupsi Jaringan, Disk I/O, Jitter CPU"] --> KernelPool["Linux Kernel Entropy Pool (/dev/urandom)"]
-    KernelPool --> ChaCha["Algoritma CSPRNG Kernel: ChaCha20 DRBG"]
-    ChaCha --> Syscall["Python os.urandom(16) memicu syscall getrandom()"]
-    Syscall --> OutSalt["Output: 16 Byte Angka Acak Murni (Salt)"]
-    OutSalt --> Use1["1. Ditempel di 16 Byte Pertama Berkas S3 (Byte 0..15)"]
-    OutSalt --> Use2["2. Diumpankan ke KDF untuk Menghasilkan Kunci Berkas"]
+    Noise["Sumber Entropi Fisik Perangkat Keras\n(Waktu Paket Jaringan, Operasi Disk, Variasi Siklus CPU)"] --> Kernel["Penampung Acak Kernel Linux (/dev/urandom)"]
+    Kernel --> Gen["Pembangkit Acak Kriptografis (ChaCha20 DRBG)\nMelalui Fungsi os.urandom(16)"]
+    Gen --> Salt["Output: 16 Byte Angka Acak Murni (Salt)"]
+    Salt --> Use1["Ditempel pada 16 Byte Terdepan Berkas di Ceph RGW"]
+    Salt --> Use2["Digabungkan dengan Kunci Master untuk Membentuk Kunci Berkas"]
 ```
+
+* **Rincian Teknis:** Menggunakan `os.urandom(16)` (syscall `getrandom()` pada kernel Linux), bukan generator acak biasa seperti `random()`, sehingga keluaran tidak berpola dan tidak dapat ditebak.
 
 ---
 
-### 3.6 Kunci Enkripsi Berkas ($K_{\text{file}}$ via SHA-256 KDF)
-* **Apa ini?** Kunci simetris 128-bit (16 Byte) yang benar-benar digunakan oleh AES-128 untuk mengunci data konfigurasi.
-* **Bagaimana rumus dan 3 proses pembuatannya?**
-  1. **Proses 1: Sambungkan Keduanya (Konkatenasi Biner $\parallel$):**
-     * Rumus: $\text{Gabungan} = K_{\text{master}} \parallel \text{Salt}$.
-     * Cara kerja: Byte Kunci Master ditaruh di depan, lalu ditempelkan 16 byte Salt tepat di belakangnya. Hasilnya adalah satu rangkaian data biner sepanjang 32 byte atau lebih.
-  2. **Proses 2: Hitung via SHA-256 (Key Derivation Function / KDF):**
-     * Rumus: $\text{Digest} = \text{SHA-256}(K_{\text{master}} \parallel \text{Salt})$.
-     * Cara kerja: Rangkaian gabungan tersebut dimasukkan ke dalam rumus SHA-256 (64 putaran kompresi). Rumus ini melebur seluruh bit Master Key dan Salt secara merata (*avalanche effect*), menghasilkan deretan intisari hash baru sepanjang **32 Byte (256 bit)**.
-  3. **Proses 3: Ambil 16 Byte Pertama (Truncation):**
-     * Rumus: $K_{\text{file}} = \text{Digest}[0 \dots 15]$.
-     * Cara kerja: Dari hasil hash 32 byte tersebut, sistem mengambil 16 byte pertama (indeks 0 sampai 15), sedangkan 16 byte sisanya dibuang.
-     * Mengapa 16 byte? Karena algoritma yang digunakan adalah **AES-128**, yang membutuhkan kunci berukuran tepat **128 bit (16 Byte)**.
+### 3.6 Kunci Enkripsi Khusus Berkas ($K_{\text{file}}$)
+
+* **Penjelasan Langsung:**  
+  Server menggabungkan **Kunci Master** dan **Salt** secara berurutan, lalu mengacak campurannya melalui fungsi **SHA-256** dan mengambil **16 byte pertama** sebagai **Kunci Berkas** (128 bit). Kunci inilah yang dipakai langsung oleh algoritma AES-128-GCM untuk mengunci dan membuka satu berkas tertentu, kemudian langsung dilepas dari RAM setelah proses selesai.
 
 ```mermaid
 flowchart TD
-    Kmaster["Kunci Master dari .env"] & Salt["Salt 16 Byte Acak dari S3"] --> Concat["1. Sambungkan Keduanya (Konkatenasi Biner):<br>Data = K_master || Salt"]
-    Concat --> SHA["2. Hitung via SHA-256 (64 Putaran Kompresi):<br>Digest = SHA-256(Data) -> Menghasilkan 32 Byte"]
-    SHA --> Trunc["3. Ambil 16 Byte Pertama (Truncation):<br>K_file = Digest[0..15]"]
-    Trunc --> OutKfile["Output: K_file (Kunci Simetris 128-bit Khusus Berkas Ini)"]
+    Kmaster["Kunci Master (dari .env / DEK)"] --> Concat["1. Gabungkan Berurutan: Kunci Master + Salt"]
+    Salt["Salt 16 Byte"] --> Concat
+    Concat --> Hash["2. Acak Campuran dengan SHA-256\n(Menghasilkan 32 Byte Intisari Hash)"]
+    Hash --> Cut["3. Ambil 16 Byte Pertama (128-bit)\n(Menyesuaikan Panjang Kunci Standar AES-128)"]
+    Cut --> Kfile["Output: Kunci Khusus Berkas (K_file) di RAM"]
 ```
+
+* **Rincian Teknis:** Mengikuti fungsi `derive_file_key` pada [`payload_crypto.py`](file:///opt/network-backup/backend/app/crypto/payload_crypto.py#L76-L81):  
+  $$K_{\text{file}} = \text{SHA-256}(K_{\text{master}} \parallel S)[0 \dots 15] \quad (16\text{ Byte / }128\text{ bit})$$
 
 ---
 
-### 3.7 Initialization Vector ($IV$)
-* **Apa ini?** Deretan 12 byte angka acak murni yang bertindak sebagai pengacak putaran enkripsi AES-128-GCM.
-* **Apakah ada rumus atau algoritmanya?**
-  * Sama seperti Salt, IV dibangkitkan oleh algoritma **CSPRNG kernel Linux (ChaCha20 DRBG)** via fungsi `os.urandom(12)`.
-  * **Mengapa harus tepat 12 Byte (96 bit)?**
-    Standar internasional **NIST SP 800-38D Bagian 5.2.1.1** menetapkan bahwa 96 bit adalah ukuran IV paling optimal untuk AES-GCM. Dengan 96 bit, sistem dapat langsung menyematkan angka counter 32-bit di belakangnya untuk membentuk blok 128-bit awal ($J_0 = IV \parallel \text{0x00000001}$) tanpa memerlukan komputasi tambahan.
-* **Di mana disimpannya?** IV **BUKAN rahasia**. Nilai 12 byte ini ditempelkan pada **byte ke 16 sampai 27 pada berkas di Ceph S3** (tepat setelah Salt).
+### 3.7 Angka Pengacak Awal Enkripsi / *IV — Initialization Vector* (12 Byte)
+
+* **Penjelasan Langsung:**  
+  **IV** adalah 12 byte angka acak yang menjadi posisi awal pengacakan dalam mode Counter AES-128-GCM. Kehadiran IV baru pada setiap eksekusi backup menjamin bahwa penguncian dua teks konfigurasi yang sama persis tetap menghasilkan deretan byte terenkripsi yang berbeda di Ceph RGW. IV juga bersifat non-rahasia dan ditempel di berkas agar mesin dekripsi dapat memulai proses pembukaan dari titik awal yang tepat.
 
 ```mermaid
 flowchart TD
-    Kernel["Linux Kernel Entropy Pool"] --> ChaCha["Algoritma CSPRNG Kernel: ChaCha20 DRBG"]
-    ChaCha --> PyUrandom["Python: os.urandom(12)"]
-    PyUrandom --> OutIV["Output: IV (12 Byte / 96-bit NIST SP 800-38D)"]
-    OutIV --> Use1["1. Ditempel di Byte 16..27 Berkas Ceph S3"]
-    OutIV --> Use2["2. Input Pengacak Putaran Mode Counter AES-GCM"]
+    Kernel["Penampung Acak Kernel Linux (/dev/urandom)"] --> PyUrandom["Pembangkit Acak Kriptografis os.urandom(12)"]
+    PyUrandom --> OutIV["Output: IV 12 Byte (96-bit Standar NIST SP 800-38D)"]
+    OutIV --> Place["1. Ditempel pada Byte ke-16 s.d. 27 Berkas di Ceph RGW"]
+    OutIV --> Counter["2. Menjadi Titik Awal Penghitung Putaran Enkripsi AES-GCM"]
 ```
+
+* **Rincian Teknis:** Ukuran **12 byte (96 bit)** mengikuti rekomendasi **NIST SP 800-38D Bagian 5.2.1.1**, sehingga blok awal (*counter*) dibentuk langsung dari $J_0 = IV \parallel \text{0x00000001}$ tanpa pemrosesan GHASH tambahan terhadap IV.
 
 ---
 
-### 3.8 Di Mana dan Bagaimana AES-128-GCM Bekerja Menghasilkan Ciphertext ($C$)?
-* **Apa itu Ciphertext?** Data konfigurasi yang sudah tersandi dan tidak bisa dibaca tanpa kunci.
-* **Di mana dan bagaimana AES-128-GCM bekerja?**
-  Pada mode GCM, teks data **TIDAK dimasukkan langsung ke kotak enkripsi AES**, melainkan menggunakan mode **GCTR (Galois Counter Mode)**:
-  1. **Pembuatan Rangkaian Blok Counter ($J_i$):**
-     * Sistem membuat blok-blok counter 128-bit dengan menggabungkan IV 12 byte dan nomor urut 4 byte (32-bit):
-       - Blok counter 1: $J_1 = IV \parallel \text{0x00000002}$
-       - Blok counter 2: $J_2 = IV \parallel \text{0x00000003}$
-       - Blok counter $i$: $J_i = IV \parallel \text{Counter}_{32}(i+1)$
-       *(Catatan: Counter `0x00000001` atau $J_0$ sengaja dicadangkan untuk mengunci Tag GMAC nanti)*.
-  2. **Enkripsi Blok Counter oleh 10 Putaran AES-128:**
-     * Blok counter $J_i$ dimasukkan ke mesin cipher AES-128 menggunakan kunci $K_{\text{file}}$. Di dalamnya dieksekusi **10 putaran transformasi FIPS 197**:
-       - *Putaran 0:* `AddRoundKey` (XOR dengan kunci awal).
-       - *Putaran 1 s.d. 9:* `SubBytes` (substitusi tabel S-Box) $\to$ `ShiftRows` (geser baris byte) $\to$ `MixColumns` (perkalian matriks kolom di medan Galois $GF(2^8)$) $\to$ `AddRoundKey`.
-       - *Putaran 10:* `SubBytes` $\to$ `ShiftRows` $\to$ `AddRoundKey` (tanpa `MixColumns`).
-     * Hasil dari 10 putaran enkripsi counter ini disebut aliran kunci acak (**Keystream**, $KS_i$ berukuran 16 byte).
-  3. **Rumus Menghasilkan Ciphertext (Operasi Bitwise XOR):**
-     * Data terkompresi $P_{\text{comp}}$ dipotong per 16 byte ($P_1, P_2, \dots$).
-     * Data teks di-XOR dengan Keystream:
-       $$C_i = P_i \oplus KS_i$$
-       *(Bitwise XOR: membandingkan bit per bit. Jika bit sama menghasilkan 0, jika beda menghasilkan 1)*.
-  4. **Penanganan Blok Terakhir (Tanpa Padding):**
-     * Jika blok data terakhir panjangnya kurang dari 16 byte (misalnya bersisa 7 byte), Keystream $KS_u$ cukup dipotong sepanjang 7 byte pertama, lalu di-XOR.
-     * **Keuntungan:** Ukuran Ciphertext $C$ persis sama dengan ukuran data aslinya ($M$ byte) tanpa perlu penambahan byte pengganjal (*padding*).
+### 3.8 Mesin Enkripsi AES-128-GCM Menghasilkan Data Tersandi (*Ciphertext* $C$)
+
+* **Penjelasan Langsung:**  
+  Dalam mode AES-128-GCM, data konfigurasi tidak dipaksa pas ke kelipatan 16 byte memakai byte pengganjal (*padding*). Sebaliknya, mesin AES-128 memproses kombinasi **IV** dan **Kunci Berkas** melalui 10 putaran enkripsi untuk membentuk aliran angka acak (*keystream*), lalu menggabungkan setiap bit angka acak tersebut dengan bit data terkompresi lewat operasi logika `XOR`. Hasilnya adalah **Ciphertext** dengan ukuran tepat sama dengan data terkompresi aslinya.
 
 ```mermaid
 flowchart TD
-    InP[Data Terkompresi P_comp] --> Split["1. Potong Menjadi Blok 16 Byte: P_1, P_2, ... P_u"]
-    InIV[IV 12 Byte] --> GenJ["2. Buat Blok Counter 128-bit: J_i = IV || Angka_Urut_32bit"]
-    
-    GenJ & InKey[Kunci K_file] --> AES10["3. Eksekusi 10 Putaran AES-128 pada Blok Counter J_i:<br>SubBytes -> ShiftRows -> MixColumns -> AddRoundKey"]
-    AES10 --> GenKS["4. Hasilkan Keystream Acak 16 Byte: KS_i = AES(K_file, J_i)"]
-    
-    Split & GenKS --> XOROps["5. Operasi Bitwise XOR: C_i = P_i XOR KS_i"]
-    XOROps --> Concat["6. Satukan Seluruh Blok: C = C_1 || C_2 || ... || C_u"]
-    Concat --> OutC[Output: Ciphertext C Ukuran Persis M Byte]
+    InP["Data Terkompresi (P_comp)"] --> Split["1. Bagi Menjadi Potongan 16 Byte"]
+    InIV["IV 12 Byte"] --> GenJ["2. Susun Blok Penghitung Berurut\n(J_1, J_2, dan seterusnya)"]
+    GenJ --> AES10["3. Jalankan 10 Putaran AES-128 pada Blok Penghitung\nMemakai Kunci Berkas (K_file)"]
+    InKey["Kunci Berkas (K_file)"] --> AES10
+    AES10 --> KS["4. Dihasilkan Aliran Angka Acak (Keystream)"]
+    Split --> XOROps["5. Gabungkan Bit Data & Bit Keystream (Operasi XOR)"]
+    KS --> XOROps
+    XOROps --> OutC["Output: Data Tersandi (Ciphertext C)\nUkuran Tepat Sama Tanpa Padding"]
 ```
+
+* **Rincian Teknis (FIPS 197 + NIST SP 800-38D):** Blok penghitung $J_i = IV \parallel \text{Counter}_{32}(i+1)$ melewati 10 putaran AES-128 (`SubBytes`, `ShiftRows`, `MixColumns`, `AddRoundKey`) untuk menghasilkan *keystream* $KS_i$, kemudian dihitung $C_i = P_i \oplus KS_i$. Pada blok terakhir yang kurang dari 16 byte, *keystream* cukup dipakai sepanjang sisa byte data.
 
 ---
 
-### 3.9 Dari Mana Tag GMAC ($T$) Berasal? Rumus dan Cara Kerjanya
-* **Apa itu Tag GMAC?** Segel pengaman berukuran 16 Byte (128-bit) yang membuktikan bahwa Ciphertext belum pernah diubah atau rusak.
-* **Bagaimana rumus dan cara perhitungannya?**
-  Tag GMAC dihitung melalui fungsi perkalian matematika di **Medan Galois $GF(2^{128})$** yang disebut fungsi **GHASH**:
-  1. **Langkah 1: Menghitung Subkey Pengali ($H$):**
-     * Mesin AES-128 mengenkripsi satu blok 16 byte bernilai nol (`b"\x00"*16`) menggunakan kunci $K_{\text{file}}$:
-       $$H = \text{AES-128}_{K_{\text{file}}}(0^{128})$$
-     * Hasil 16 byte ini disebut Subkey $H$, yang menjadi konstanta pengali di medan Galois.
-  2. **Langkah 2: Menyiapkan Blok GHASH:**
-     * Ciphertext $C$ dibagi menjadi blok-blok 16-byte: $Y_1, Y_2, \dots, Y_{m-1}$.
-     * Blok terakhir ($Y_m$) diisi dengan angka panjang bit Ciphertext ($M \times 8$).
-  3. **Langkah 3: Perkalian Bertingkat di Medan Galois $GF(2^{128})$ (Fungsi GHASH):**
-     * Siapkan penampung akumulator $X_0 = 0$ (16 byte nol).
-     * Untuk setiap blok data $Y_j$:
-       1. Lakukan bitwise XOR antara akumulator sebelumnya dengan blok data: $A_j = X_{j-1} \oplus Y_j$.
-       2. Kalikan $A_j$ dengan Subkey $H$ menggunakan perkalian polinomial biner tanpa simpanan (*carry-less multiplication*).
-       3. Bagi sisa (reduksi modulo) dengan polinomial standar NIST:
-          $$R(x) = x^{128} + x^7 + x^2 + x + 1$$
-       4. Simpan hasilnya ke akumulator: $X_j = (A_j \cdot H) \pmod{R(x)}$.
-     * Hasil blok terakhir adalah nilai intisari Galois 128-bit ($X$).
-  4. **Langkah 4: Masking Tag dengan Counter Awal ($J_0$):**
-     * Counter awal $J_0 = IV \parallel \text{0x00000001}$ dienkripsi menggunakan AES-128:
-       $$\text{Mask} = \text{AES-128}_{K_{\text{file}}}(J_0)$$
-     * Lakukan bitwise XOR antara intisari Galois $X$ dengan $\text{Mask}$:
-       $$T = X \oplus \text{Mask} \quad (16\text{ Byte / 128-bit})$$
-  5. **Hasil Akhir:** Nilai $T$ (16 Byte) inilah yang menjadi Authentication Tag GMAC dan ditempel di akhir file S3.
+### 3.9 Nilai Pemeriksa Keaslian Data / *Tag Autentikasi GCM* ($T$, 16 Byte)
+
+* **Penjelasan Langsung:**  
+  Begitu enkripsi selesai menghasilkan *Ciphertext*, mode GCM langsung menghitung nilai pemeriksa sepanjang **16 byte** bernama **Tag Autentikasi GCM** dengan melibatkan **Kunci Berkas** dan seluruh isi *Ciphertext*.  
+  Setiap perubahan minimal 1 bit pada berkas terenkripsi di Ceph RGW—atau kesalahan pada kunci yang dipakai untuk membuka berkas—menyebabkan nilai Tag GCM hasil perhitungan ulang saat dekripsi tidak cocok dengan Tag GCM yang tersimpan. Dalam kondisi tersebut, sistem langsung menghentikan proses dekripsi (*fail-closed*) sehingga isi data tidak dibuka.
 
 ```mermaid
 flowchart TD
-    Zero["Blok Nol (16 Byte 0x00)"] & Kfile[Kunci K_file] --> CalcH["1. Hitung Subkey Pengali: H = AES-128(K_file, Blok_Nol)"]
-    
-    CIn[Ciphertext C] --> FormY["2. Bagi Ciphertext Menjadi Blok 16 Byte: Y_1 s.d. Y_m"]
-    CalcH & FormY --> LoopGHASH["3. Perulangan Perkalian Medan Galois GF(2^128):<br>X_j = (X_j-1 XOR Y_j) * H mod R(x)<br>dengan R(x) = x^128 + x^7 + x^2 + x + 1"]
-    
-    LoopGHASH --> OutX["Hasilkan Intisari Galois 128-bit: X"]
-    
-    J0["Counter Awal J_0 = IV || 0x00000001"] & Kfile --> EncJ0["4. Enkripsi Counter Awal: Mask = AES-128(K_file, J_0)"]
-    
-    OutX & EncJ0 --> XORMask["5. Operasi Bitwise XOR: T = X XOR Mask"]
-    XORMask --> OutTag[Output: Authentication Tag GMAC T 16 Byte]
+    CIn["Data Tersandi (Ciphertext C)"] --> GHASH["1. Proses Seluruh Blok Ciphertext dengan Fungsi GHASH\nMemakai Subkey Turunan Kunci Berkas (K_file)"]
+    Kfile["Kunci Berkas (K_file)"] --> GHASH
+    J0["Blok Penghitung Awal J_0"] --> Mask["2. Enkripsi Blok Awal J_0 dengan AES-128\nuntuk Menutup Hasil GHASH (Masking)"]
+    Kfile --> Mask
+    GHASH --> Comb["3. Gabungkan (Operasi XOR) Menjadi Nilai Pemeriksa"]
+    Mask --> Comb
+    Comb --> OutTag["Output: Tag Autentikasi GCM (16 Byte)\nDitempel di Bagian Akhir Berkas Ceph RGW"]
 ```
+
+* **Rincian Teknis (GHASH di $GF(2^{128})$):** Sistem menghitung subkey pengali $H = \text{AES-128}_{K_{\text{file}}}(0^{128})$, melakukan perkalian polinomial biner (*carry-less multiplication*) atas setiap blok *Ciphertext* modulo $R(x) = x^{128} + x^7 + x^2 + x + 1$, lalu melakukan `XOR` dengan $\text{AES-128}_{K_{\text{file}}}(J_0)$ menghasilkan Tag GMAC $T$ sepanjang 16 byte.
 
 ---
 
-### 3.10 Payload S3 (Berkas Final)
-* **Apa ini?** Berkas utuh yang diunggah ke Ceph S3 Storage.
-* **Susunan Berkasnya:**
-  $$\text{Payload} = \text{Salt (16B)} \parallel \text{IV (12B)} \parallel \text{Ciphertext (MB)} \parallel \text{Tag (16B)}$$
-* Total tambahan overhead file hanya **44 Byte** ($16 + 12 + 16$).
+### 3.10 Berkas Final pada Ceph RGW (*Payload S3*)
+
+* **Penjelasan Langsung:**  
+  Keempat komponen biner (**Salt**, **IV**, **Ciphertext**, dan **Tag GCM**) disusun berurutan menjadi satu berkas tunggal untuk diunggah ke Ceph RGW. Seluruh tambahan komponen keamanan ini hanya berjumlah **44 byte** per berkas.
 
 ```mermaid
 flowchart LR
-    A[Salt 16 Byte] & B[IV 12 Byte] & C[Ciphertext M Byte] & D[Tag GMAC 16 Byte] --> E[Sambungkan Secara Berurutan]
-    E --> F[Berkas Biner S3: Ukuran M + 44 Byte]
-    F --> G[Unggah ke Bucket Ceph S3 via Boto3 put_object]
+    A["Salt\n(16 Byte)"] --> Merge["Gabungkan Berurutan\nMenjadi 1 Berkas Biner"]
+    B["IV\n(12 Byte)"] --> Merge
+    C["Ciphertext\n(Data Tersandi)"] --> Merge
+    D["Tag GCM\n(16 Byte)"] --> Merge
+    Merge --> F["Berkas Utuh (Ukuran Data + 44 Byte)"]
+    F --> G["Unggah ke Bucket Ceph RGW\nMelalui Antarmuka S3-Compatible"]
 ```
 
 ---
 
-## 4. Bentuk Berkas yang Tersimpan di Ceph S3
+## 4. Susunan Byte Berkas di Dalam Bucket Ceph RGW
 
-Di dalam penyimpanan Ceph S3, setiap file backup tersimpan sebagai satu file tunggal yang rapi:
+Setiap file backup terenkripsi yang tersimpan pada bucket Ceph RGW memiliki struktur biner tetap sebagai berikut:
 
 ```text
 ┌────────────────────┬────────────────────┬───────────────────────────────┬────────────────────┐
-│   SALT (16 Byte)   │    IV (12 Byte)    │     CIPHERTEXT (M Byte)       │  TAG GMAC (16 B)   │
-│    Byte 0 .. 15    │   Byte 16 .. 27    │     Byte 28 .. (Total - 17)   │  Byte -16 .. Akhir │
+│   SALT (16 Byte)   │    IV (12 Byte)    │   CIPHERTEXT (M Byte Acak)    │  TAG GCM (16 Byte) │
+│    Byte 0 .. 15    │   Byte 16 .. 27    │    Byte 28 .. (Total - 17)    │ Byte -16 .. Akhir  │
 └────────────────────┴────────────────────┴───────────────────────────────┴────────────────────┘
-│<--------- Header (28 Byte) ------------>│                               │                    │
-│<--------------------------- Total Ukuran Berkas: M + 44 Byte ------------------------------->│
+│<-------- Bagian Pembuka (28 Byte) ----->│                               │                    │
+│<--------------------------- Total Ukuran Berkas di Ceph S3: M + 44 Byte -------------------->│
 ```
 
 ---
 
-## 5. Alur Lengkap Proses Backup (Enkripsi)
+## 5. Alur Lengkap Proses Backup (Pengamanan Sebelum Penyimpanan)
 
-Berikut tahapan urut saat backup dieksekusi:
+Urutan eksekusi yang dijalankan aplikasi NetBackup saat mencadangkan konfigurasi perangkat jaringan adalah:
 
-1. **Tarik Data:** Server mengambil teks konfigurasi asli ($P$) dari router via SSH.
-2. **Hitung Sidik Jari Asli:** Hitung $H_{\text{config}} = \text{SHA-256}(P)$ dan simpan hasilnya di kolom `content_sha256` PostgreSQL sebagai bukti audit.
-3. **Kompresi:** Teks asli dimampatkan menggunakan `zlib Deflate` menjadi $P_{\text{comp}}$ (ukuran menyusut 70–85%).
-4. **Bangkitkan Salt & Buat Kunci:**
-   * Bangkitkan Salt acak 16 byte via CSPRNG kernel: $S = \text{os.urandom}(16)$.
-   * Baca Kunci Master dari file server `.env`.
-   * Turunkan Kunci Berkas: $K_{\text{file}} = \text{SHA-256}(K_{\text{master}} \parallel S)[0..15]$.
-5. **Bangkitkan IV:** Bangkitkan IV acak 12 byte via CSPRNG kernel: $IV = \text{os.urandom}(12)$.
-6. **Kunci Data (AES-128-GCM):**
-   * Enkripsi blok counter dengan AES-128 lalu di-XOR dengan data menghasilkan Ciphertext ($C$).
-   * Hitung perkalian Galois $GF(2^{128})$ menghasilkan Tag GMAC ($T$, 16 Byte).
-7. **Satukan Berkas:** Susun berurutan: `Salt (16B) + IV (12B) + Ciphertext + Tag (16B)`.
-8. **Simpan:** Unggah file ke Ceph S3 dan simpan metadata snapshot ke PostgreSQL.
+1. **Pengambilan Konfigurasi:** NetBackup mengambil teks konfigurasi asli ($P$) dari perangkat jaringan melalui koneksi SSH.
+2. **Penghitungan Checksum Awal:** NetBackup menghitung nilai **SHA-256** teks asli dan menyimpannya ke database PostgreSQL (`content_sha256`).
+3. **Kompresi:** Teks asli dimampatkan menggunakan `zlib Deflate` hingga ukuran berkurang rata-rata 70%–85%.
+4. **Pembuatan Salt dan Kunci Berkas:** Sistem membangkitkan **Salt** acak 16 byte, mengambil **Kunci Master / DEK** di RAM, lalu menurunkan **Kunci Berkas** ($K_{\text{file}}$) 128-bit.
+5. **Pembuatan IV:** Sistem membangkitkan **IV** acak 12 byte.
+6. **Enkripsi dan Pembuatan Tag GCM:** Data terkompresi dienkripsi dengan **AES-128-GCM** menghasilkan **Ciphertext** dan nilai pemeriksa **Tag GCM** (16 byte).
+7. **Pengemasan dan Pengunggahan:** Komponen digabung berurutan (`Salt + IV + Ciphertext + Tag GCM`), diunggah ke bucket Ceph RGW, dan metadatanya dicatat pada PostgreSQL.
 
 ```mermaid
 flowchart TD
-    Start([Mulai: Jadwal Backup Aktif]) --> Step1[1. Tarik Teks Konfigurasi dari Router via SSH: Plaintext P]
-    Step1 --> Step2["2. Hitung Sidik Jari via SHA-256:<br>content_sha256 = SHA-256(P)"]
-    Step2 --> Step3["3. Mampatkan Teks Menggunakan zlib Deflate:<br>Ukuran susut 70-85% menjadi P_comp"]
-    
-    Step3 --> Step4A["4a. Bangkitkan Salt Acak 16 Byte via CSPRNG: os.urandom(16)"]
-    Step4A --> Step4B["4b. Baca Kunci Master dari File Server .env"]
-    Step4B --> Step4C["4c. Hitung Kunci Berkas Khusus:<br>K_file = SHA-256(MasterKey || Salt)[0..15]"]
-    
-    Step4C --> Step5["5. Bangkitkan IV Acak 12 Byte via CSPRNG: os.urandom(12)"]
-    Step5 --> Step6["6. Kunci Data Menggunakan AES-128-GCM:<br>Hasilkan Ciphertext C dan Segel Tag GMAC T (16 Byte)"]
-    
-    Step6 --> Step7["7. Satukan Berkas S3: Salt (16B) + IV (12B) + Ciphertext + Tag (16B)"]
-    Step7 --> Step8A[8a. Unggah Berkas ke Penyimpanan Ceph S3]
-    Step7 --> Step8B[(8b. Catat Riwayat & content_sha256 di Database PostgreSQL)]
-    
-    Step8A & Step8B --> Success([Selesai: Backup Tersimpan Aman & Tervalidasi])
+    Start(["Mulai: Proses Backup di Aplikasi NetBackup"]) --> Step1["1. Ambil Salinan Konfigurasi Perangkat Jaringan via SSH"]
+    Step1 --> Step2["2. Hitung Checksum SHA-256 dari Teks Asli\n(Untuk Nilai Pembanding Saat Pemulihan)"]
+    Step2 --> Step3["3. Kompresi Teks dengan zlib Deflate\n(Ukuran Susut 70% - 85% Sebelum Enkripsi)"]
+    Step3 --> Step4A["4a. Bangkitkan Salt Acak 16 Byte"]
+    Step4A --> Step4B["4b. Muat Kunci Master / DEK ke Memori RAM"]
+    Step4B --> Step4C["4c. Hitung Kunci Berkas 128-bit\n(SHA-256 dari Kunci Master + Salt, Ambil 16 Byte Awal)"]
+    Step4C --> Step5["5. Bangkitkan IV Acak 12 Byte"]
+    Step5 --> Step6["6. Enkripsi Data & Hitung Tag GCM Memakai AES-128-GCM\n(Hasil: Ciphertext + Tag Autentikasi GCM 16 Byte)"]
+    Step6 --> Step7["7. Susun Berkas S3: Salt (16B) + IV (12B) + Ciphertext + Tag GCM (16B)"]
+    Step7 --> Step8A["8a. Unggah Berkas Terenkripsi ke Bucket Ceph RGW"]
+    Step7 --> Step8B[("8b. Simpan Metadata Snapshot & content_sha256 ke PostgreSQL")]
+    Step8A --> Success(["Selesai: Backup Terenkripsi Tersimpan pada Ceph RGW"])
+    Step8B --> Success
 ```
 
 ---
 
-## 6. Alur Lengkap Proses Restore (Dekripsi & Verifikasi Dua Lapis)
+## 6. Alur Lengkap Proses Pemulihan / *Restore* (Pemeriksaan Dua Tahap)
 
-Saat admin ingin memulihkan (*restore*) konfigurasi, sistem menjalankan verifikasi dua lapis:
+Sesuai **Batasan Masalah #6** pada penelitian, proses pemulihan pada NetBackup berakhir ketika **file hasil pemeriksaan berhasil diterima oleh administrator** untuk diterapkan kembali sesuai prosedur operasional PT Lucky Mom Indonesia.
 
-1. **Pilih Backup:** Admin memilih snapshot yang ingin dipulihkan.
-2. **Ambil Catatan Database:** Server membaca nama file S3 dan catatan sidik jari asli (`content_sha256`) dari PostgreSQL.
-3. **Unduh dari S3:** Server mengunduh file biner dari Ceph S3.
-4. **Pilah Bagian File:**
-   * Ambil byte 0..15 sebagai **Salt** (16 Byte).
-   * Ambil byte 16..27 sebagai **IV** (12 Byte).
-   * Ambil 16 byte paling akhir sebagai **Tag GMAC** (16 Byte).
-   * Ambil bagian tengah sebagai **Ciphertext**.
-5. **Hitung Ulang Kunci:** Server membaca Kunci Master dari `.env` dan menggabungkannya dengan Salt dari file S3 untuk menghitung ulang kunci $K_{\text{file}} = \text{SHA-256}(K_{\text{master}} \parallel S)[0..15]$.
-6. **GERBANG 1: Pemeriksaan Segel Kriptografi (Tag GMAC):**
-   * Mesin AES-128-GCM menghitung ulang perkalian Galois dari Ciphertext dan mencocokkannya dengan Tag GMAC.
-   * **Jika TIDAK COCOK:** Proses langsung **DIBATALKAN**. Ini bukti bahwa data di S3 pernah dirusak atau diubah orang lain.
-   * **Jika COCOK:** Data berhasil dibuka menjadi data terkompresi $P_{\text{comp}}$.
-7. **Dekompresi:** Data $P_{\text{comp}}$ dimekarkan kembali menggunakan `zlib.decompress` menjadi teks konfigurasi biasa ($P$).
-8. **GERBANG 2: Pemeriksaan Sidik Jari Asli (SHA-256):**
-   * Server menghitung hash SHA-256 dari teks hasil pemulihan: $H_{\text{verify}} = \text{SHA-256}(P)$.
-   * Hasilnya dicocokkan dengan catatan `content_sha256` di database.
-   * **Jika COCOK:** Terbukti 100% sah bahwa isi konfigurasi yang dipulihkan identik bit-per-bit dengan konfigurasi router saat awal dibackup dulu.
-9. **Selesai:** Teks konfigurasi siap ditampilkan di layar atau dikirimkan kembali ke router.
+1. **Pemilihan Snapshot:** Administrator memilih riwayat salinan konfigurasi yang ingin dipulihkan pada antarmuka NetBackup.
+2. **Pengambilan Referensi dan Berkas:** NetBackup mengambil lokasi objek S3 dan nilai `content_sha256` awal dari PostgreSQL, lalu mengunduh file terenkripsi dari bucket Ceph RGW.
+3. **Pemisahan Komponen Berkas:** Sistem memisahkan 16 byte pertama (**Salt**), 12 byte berikutnya (**IV**), 16 byte paling akhir (**Tag GCM**), dan bagian tengah (**Ciphertext**).
+4. **Penurunan Ulang Kunci Berkas:** Sistem menggabungkan Kunci Master/DEK dengan Salt dari berkas untuk menghitung ulang $K_{\text{file}}$ di RAM.
+5. **GERBANG 1 — Pemeriksaan Tag Autentikasi GCM:**
+   - Algoritma AES-128-GCM memverifikasi kesesuaian Tag GCM terhadap *Ciphertext* dengan kunci yang aktif.
+   - **Saat Tag GCM gagal** (akibat perubahan data ataupun kunci pembuka salah), aplikasi langsung menghentikan pemulihan, menolak keluaran, dan mencatat insiden pada log keamanan.
+6. **Dekripsi dan Dekompresi:** Saat Tag GCM dinyatakan sah, data didekripsi dan dikembalikan dari kompresi `zlib` ke bentuk teks konfigurasi semula.
+7. **GERBANG 2 — Pemeriksaan Checksum SHA-256:**
+   - Aplikasi menghitung **SHA-256** teks hasil dekripsi dan mencocokkannya dengan nilai `content_sha256` yang tercatat di database sebelum enkripsi.
+   - **Saat nilai SHA-256 tidak cocok**, aplikasi menghentikan pemulihan dan memberi peringatan agar konfigurasi tidak dipakai.
+   - **Saat nilai SHA-256 cocok**, keutuhan teks hasil pemulihan dinyatakan identik dengan konfigurasi awal.
+8. **Penyerahan kepada Administrator:** File hasil pemeriksaan diserahkan kepada administrator untuk digunakan sesuai prosedur perusahaan.
 
 ```mermaid
 flowchart TD
-    Start([Mulai: Permintaan Restore Konfigurasi]) --> Step1[(Ambil Nama File S3 & Catatan content_sha256 dari Database)]
-    Step1 --> Step2[Unduh Berkas dari Ceph S3]
-    Step2 --> Step3["Pilah Berkas:<br>1. Salt = 16 Byte Awal<br>2. IV = 12 Byte Berikutnya<br>3. Tag = 16 Byte Terakhir<br>4. Ciphertext = Bagian Tengah"]
-    
-    Step3 --> Step4["Hitung Ulang Kunci Berkas di RAM:<br>K_file = SHA-256(MasterKey dari .env || Salt)[0..15]"]
-    
-    subgraph Gate1 ["GERBANG 1: Pemeriksaan Integritas Kriptografi (Tag GMAC)"]
-        Step4 --> Decrypt["Buka Enkripsi Menggunakan AES-128-GCM"]
-        Decrypt --> CheckTag{Apakah Segel Tag GMAC Cocok?}
-        CheckTag -- TIDAK COCOK --> AlertTamper["STOP! File di S3 Ditolak Karena Rusak atau Pernah Diubah"]
-        CheckTag -- COCOK --> Decomp["Mekarkan Data via zlib.decompress -> Teks Asli P"]
+    Start(["Mulai: Permintaan Pemulihan oleh Administrator"]) --> Step1[("1. Ambil Info Objek S3 & Checksum SHA-256 Awal dari Database")]
+    Step1 --> Step2["2. Unduh Berkas Terenkripsi dari Bucket Ceph RGW"]
+    Step2 --> Step3["3. Pisahkan Bagian Berkas:\nSalt (16B Awal) | IV (12B) | Ciphertext (Tengah) | Tag GCM (16B Akhir)"]
+    Step3 --> Step4["4. Hitung Ulang Kunci Berkas di RAM\n(Kunci Master + Salt Melalui SHA-256)"]
+
+    subgraph Gate1 ["GERBANG 1: Pemeriksaan Keaslian Data Terenkripsi (Tag GCM)"]
+        Step4 --> CheckTag{"Apakah Tag GCM Cocok\n& Kunci Pembuka Benar?"}
+        CheckTag -- "TIDAK COCOK" --> StopTamper["PEMULIHAN DIHENTIKAN\nTag GCM Gagal atau Kunci Salah\nCatat Log Keamanan & Tolak Berkas"]
+        CheckTag -- "COCOK" --> Decomp["5. Dekripsi Berhasil & Dekompresi Data (zlib)"]
     end
-    
-    subgraph Gate2 ["GERBANG 2: Pemeriksaan Keaslian Isi Teks (SHA-256 Audit)"]
-        Decomp --> CalcSHA["Hitung Hash SHA-256 dari Teks Hasil Pemulihan"]
-        CalcSHA --> CheckDB{Apakah Hash Cocok dengan content_sha256 di Database?}
-        CheckDB -- TIDAK COCOK --> AlertAudit["STOP! Teks Tidak Sesuai dengan Catatan Historis Database"]
-        CheckDB -- COCOK --> Ready([SUKSES: Teks Konfigurasi 100% Asli & Sah])
+
+    subgraph Gate2 ["GERBANG 2: Pemeriksaan Kesesuaian Isi Asli (Checksum SHA-256)"]
+        Decomp --> CalcSHA["6. Hitung Ulang Checksum SHA-256 dari Teks Hasil Pemulihan"]
+        CalcSHA --> CheckDB{"Apakah SHA-256 Cocok dengan\nCatatan Sebelum Enkripsi?"}
+        CheckDB -- "TIDAK COCOK" --> StopAudit["PEMULIHAN DIHENTIKAN\nIsi Berkas Menyimpang dari Data Awal\nIkuti Prosedur Penanganan Tim IT"]
+        CheckDB -- "COCOK" --> Ready["Berkas Terbukti Utuh 100% Bit-per-Bit"]
     end
-    
-    Ready --> Finish[Tampilkan Konfigurasi / Kirim Kembali ke Router]
+
+    Ready --> Finish(["Selesai: Berkas Hasil Pemeriksaan Diterima Administrator\n(Digunakan Sesuai Prosedur PT Lucky Mom Indonesia)"])
 ```
 
 ---
 
-## 7. Panduan Menjawab Pertanyaan Dosen Saat Sidang Skripsi
+## 7. Daftar Tanya Jawab Sistem (Non-Teknis & Sidang Skripsi)
 
-| Pertanyaan Dosen Penguji | Jawaban Ilmiah yang Lugas & Tepat |
+| Pertanyaan | Penjelasan Faktual dan Lugas |
 | :--- | :--- |
-| **"Mengapa kunci master disimpan di file `.env` dan bukan di database?"** | *"Sesuai metodologi standar industri **The Twelve-Factor App**, kredensial enkripsi wajib dipisahkan dari database. Jika kunci ditaruh di database dan suatu saat web mengalami celah **SQL Injection**, peretas bisa mencuri kunci tersebut. Dengan menyimpannya di `.env` lokal server dengan izin `chmod 600`, peretas yang membobol database tetap tidak akan bisa membuka file di S3 karena kuncinya tidak ada di database."* |
-| **"Apa fungsi Salt dan di mana letaknya?"** | *"Salt berukuran 16 byte dihasilkan acak oleh sistem operasi via CSPRNG dan disimpan pada **16 byte pertama file di Ceph S3**. Fungsinya adalah menjamin **Key Freshness**: bersama Master Key, Salt membuat kunci enkripsi ($K_{\text{file}}$) selalu unik di setiap file. Backup hari Senin dan hari Jumat tidak akan pernah menggunakan kunci yang sama."* |
-| **"Apa fungsi IV dan kenapa harus ada di file S3?"** | *"IV berukuran 12 byte berfungsi sebagai titik awal pengacak putaran pada mode Counter AES-GCM, memastikan ciphertext selalu acak meski isi konfigurasinya sama. IV disimpan pada **byte ke 16–27 di file S3** karena saat dekripsi, rumus matematika AES-GCM wajib membutuhkan nilai IV yang sama agar bisa membuka data."* |
-| **"Apakah aman menaruh Salt dan IV di dalam file S3?"** | *"Sangat aman. Berdasarkan spesifikasi standar **NIST SP 800-38D**, Salt dan IV adalah parameter publik non-rahasia (*non-secret parameters*). Mengetahui Salt dan IV tidak membantu siapa pun untuk membongkar data, karena pembuka enkripsi tetap membutuhkan **Kunci Master** yang tersimpan aman di server `.env`."* |
-| **"Untuk validasi integritas, kenapa harus pakai Tag GMAC DAN SHA-256 sekaligus?"** | *"Sistem menggunakan prinsip **Dual-Layer Integrity Verification**: Tag GMAC (16 Byte) adalah gerbang pertama di level file storage untuk memastikan ciphertext tidak dimanipulasi peretas sebelum didekripsi. Sedangkan SHA-256 (32 Byte) adalah gerbang kedua di level database untuk membuktikan bahwa teks konfigurasi yang dipulihkan identik 100% bit-per-bit dengan konfigurasi asli router saat awal dibackup."* |
-| **"Kenapa data dikompresi sebelum dienkripsi, bukan sesudahnya?"** | *"Sesuai dengan **Teori Informasi Claude Shannon**, proses enkripsi AES-GCM menghasilkan ciphertext dengan sifat acak sempurna (entropi maksimal). Data yang sudah dienkripsi **secara matematis mustahil bisa dikompresi lagi**. Oleh karena itu, kompresi wajib dilakukan saat data masih berupa teks biasa (*Compress-then-Encrypt*)."* |
-| **"Kenapa memilih AES-128 alih-alih AES-256?"** | *"AES-128 memiliki 10 putaran transformasi yang membutuhkan waktu proses lebih cepat dan hemat daya CPU dibandingkan 14 putaran pada AES-256. Secara keamanan, ruang kunci $2^{128}$ kombinasi terbukti aman secara internasional dan membutuhkan miliaran tahun untuk dibobol secara paksa (*brute-force*)."* |
+| **"Apakah isi file backup di Ceph RGW dapat dibaca oleh pihak yang tidak memiliki kunci dekripsi?"** | Tidak. Berbeda dengan NetBackup versi awal yang mengunggah teks pengaturan tanpa enkripsi, pada versi baru seluruh isi berkas diubah menjadi byte acak (*Ciphertext*) oleh AES-128-GCM sehingga tidak ada baris konfigurasi yang terbaca tanpa kunci yang sah. |
+| **"Mengapa kompresi dijalankan lebih dulu sebelum enkripsi?"** | Hasil enkripsi AES-128-GCM bersifat acak merata sehingga algoritma kompresi tidak dapat memperkecil ukurannya. Dengan menjalankan kompresi `zlib` lebih dulu (*Compress-then-Encrypt*), ukuran data turun 70%–85% sebelum dienkripsi dan menghemat kapasitas penyimpanan Ceph RGW. |
+| **"Mengapa sistem memakai Tag Autentikasi GCM dan Checksum SHA-256 secara bersamaan?"** | Keduanya menjalankan pemeriksaan pada dua tahap yang berbeda: **Tag GCM** memverifikasi keaslian berkas terenkripsi sekaligus kecocokan kunci secara mandiri di tahap dekripsi sebelum data dibuka, sedangkan **Checksum SHA-256** memverifikasi kesamaan isi teks hasil dekompresi terhadap catatan teks asli sebelum enkripsi. |
+| **"Apakah penyimpanan Salt dan IV di bagian depan file pada Ceph RGW mengurangi kerahasiaan data?"** | Tidak. Sesuai standar **NIST SP 800-38D**, Salt dan IV merupakan parameter publik non-rahasia. Pembukaan data tetap membutuhkan Kunci Master rahasia yang tidak disimpan di Ceph RGW maupun di dalam file tersebut. |
+| **"Mengapa kunci akar disimpan pada file `.env` dan dipisahkan dari database PostgreSQL?"** | Sesuai prinsip pemisahan konfigurasi dan data (*Twelve-Factor App*). Dengan menaruh akar kunci di `.env` berhak akses sistem terbatas, tabel riwayat di PostgreSQL tidak memuat kunci pembuka file di Ceph RGW. |
+| **"Mengapa penelitian ini memilih kunci 128-bit (AES-128-GCM)?"** | AES-128 menjalankan 10 putaran enkripsi sehingga latensi proses dan konsumsi CPU server tetap ringan, sementara ruang kuncinya ($2^{128}$ kombinasi) telah memenuhi standar keamanan kriptografi modern. |
+| **"Di titik mana alur pemulihan sistem pada penelitian ini berakhir?"** | Mengacu pada Batasan Masalah #6, proses pemulihan berakhir saat file konfigurasi hasil pemeriksaan Tag GCM dan SHA-256 diterima oleh administrator untuk diterapkan ke perangkat sesuai prosedur PT Lucky Mom Indonesia. |
 
 ---
 
-## 8. Sesi Pengetestan Sistem (Metodologi, Prosedur, dan Hasil Pengujian)
+## 8. Rancangan Pengujian Sistem (Terkontrol dan Pengamatan Domain Publik 14 Hari)
 
-Sesi pengetestan ini dirancang untuk membuktikan keandalan sistem keamanan pada laporan skripsi secara ilmiah, kuantitatif, dan terukur. Seluruh pengujian dijelaskan dengan bahasa yang lugas tanpa pengandaian, berorientasi langsung pada aksi teknis, langkah nyata, dan hasil yang dapat diverifikasi.
+Evaluasi dilakukan untuk membandingkan kinerja dan ketahanan **NetBackup Versi Awal** (tanpa kompresi dan tanpa enkripsi) dengan **NetBackup Versi Baru** (`zlib` + **AES-128-GCM** + **Checksum SHA-256**) pada dua lingkungan terpisah:
 
-Agar hasil pengujian valid dan mewakili kondisi nyata, pengujian dibagi ke dalam **dua lingkungan server yang berbeda**:
-
-1. **Server Deployment / Testing (Lingkungan Uji Terkendali):**
-   Digunakan untuk menjalankan **Pengujian 1 sampai 5**. Pada lingkungan ini, parameter teknis diuji secara langsung menggunakan skrip tolok ukur (*benchmark*) untuk mengukur performa algoritma, efisiensi ukuran, beban prosesor, dan ketahanan matematika enkripsi AES-128-GCM terhadap modifikasi data serta password salah.
-2. **Server Production Publik (Lingkungan Nyata di Internet):**
-   Digunakan untuk menjalankan **Pengujian 6 (Monitoring Log Keamanan)**. Server aplikasi dipublikasikan langsung ke jaringan internet selama **14 hari penuh** (24 jam non-stop) untuk memantau, merekam, dan menganalisis serangan nyata yang datang dari internet secara langsung melalui pencatatan log audit aplikasi.
+1. **Lingkungan Uji Terkendali (Salinan Backup dan Bucket Khusus Pengujian):**  
+   Sesuai **Batasan Masalah #8**, pengujian keamanan dan pengukuran kinerja dilakukan menggunakan salinan backup pada bucket khusus pengujian yang terpisah dari bucket produksi, sehingga berkas backup operasional tidak berubah selama percobaan.
+2. **Lingkungan Operasional di Domain Publik (14 Hari Berturut-Turut):**  
+   Sesuai **Batasan Masalah #10**, aplikasi operasional yang terpasang pada domain publik diamati melalui catatan log sistem selama **14 hari penuh berturut-turut** ($14 \times 24\text{ jam} = 336\text{ jam}$).
 
 ---
 
-### 8.1 Rincian Pengujian dan Prosedur Pelaksanaannya
+### 8.1 Rincian Skenario Pengujian dan Kriteria Kelulusan
+
+#### KELOMPOK A: Pengujian Terkendali (Bucket Khusus Pengujian)
+
+1. **Pengujian 1 — Keterbacaan Berkas (*Confidentiality*): Versi Awal vs Versi Baru**
+   * **Objek Uji:** Isi berkas objek mentah di dalam bucket Ceph RGW pada versi awal dan versi baru.
+   * **Prosedur:** Membuka objek mentah hasil penyimpanan versi awal dan versi baru tanpa proses dekripsi.
+   * **Kriteria Lulus:** Objek versi awal menampilkan teks pengaturan perangkat jaringan secara langsung, sedangkan objek versi baru hanya berisi byte acak yang tidak terbaca.
+
+2. **Pengujian 2 — Waktu Pemrosesan (*Latency* Kompresi, Enkripsi, dan Dekripsi)**
+   * **Objek Uji:** Durasi komputasi rata-rata dalam satuan milidetik (`ms`) pada tahap kompresi `zlib`, enkripsi AES-128-GCM, dan dekripsi/dekompresi berulang menggunakan `benchmark_crypto_test.py`.
+   * **Kriteria Lulus:** Waktu kompresi, enkripsi, dan dekripsi masing-masing berada di bawah batas 10 ms per berkas konfigurasi.
+
+3. **Pengujian 3 — Perbandingan Ukuran Berkas (*File Size & Storage Efficiency*)**
+   * **Objek Uji:** Ukuran file asli (merepresentasikan ukuran simpan versi awal tanpa kompresi), ukuran setelah kompresi `zlib`, dan ukuran final di Ceph RGW (`Ciphertext + 44 byte`).
+   * **Rumus Rasio Penghematan Ruang:**
+     $$\text{Rasio Penghematan (\%)} = \left(1 - \frac{\text{Ukuran Final S3}}{\text{Ukuran File Asli}}\right) \times 100\%$$
+   * **Kriteria Lulus:** Ukuran akhir berkas di Ceph RGW menghasilkan rasio penghematan ruang minimal 60% dibandingkan ukuran teks asli versi awal.
+
+4. **Pengujian 4 — Penggunaan Sumber Daya Server (*CPU Time & CPU Utilization*)**
+   * **Objek Uji:** Total waktu pemakaian CPU per siklus (`ms/siklus`) dan persentase utilisasi CPU host (`%`) selama eksekusi berulang 100 siklus enkripsi–dekripsi.
+   * **Kriteria Lulus:** Beban pemakaian CPU tetap rendah dan tidak menyebabkan lonjakan beban berlebih pada server backup.
+
+5. **Pengujian 5 — Respons Terhadap Perubahan Data (*Bit-Flipping* Ciphertext)**
+   * **Objek Uji:** Salinan berkas terenkripsi yang dimodifikasi 1 byte pada bagian ciphertext (byte indeks ke-35).
+   * **Prosedur:** Memasukkan berkas hasil modifikasi tersebut ke fungsi dekripsi `decrypt_payload()`.
+   * **Kriteria Lulus:** Proses dekripsi ditolak secara mutlak (*fail-closed*), sistem memunculkan `IntegrityVerificationError` karena verifikasi Tag GCM gagal, tidak ada teks konfigurasi yang keluar, dan kejadian tercatat di log keamanan.
+
+6. **Pengujian 6 — Respons Terhadap Penggunaan Kunci yang Salah (*Wrong Key Test*)**
+   * **Objek Uji:** Berkas terenkripsi yang sah yang dicoba didekripsi memakai kunci berbeda dari kunci pengenkripsinya.
+   * **Kriteria Lulus:** Verifikasi Tag GCM gagal, fungsi dekripsi melempar `IntegrityVerificationError` tanpa mengeluarkan plaintext, dan kegagalan dicatat pada log keamanan.
+
+7. **Pengujian 7 — Kesesuaian Checksum SHA-256 Hasil Pemulihan**
+   * **Objek Uji:** Perbandingan nilai SHA-256 teks asli sebelum enkripsi dengan nilai SHA-256 teks keluaran sesudah dekripsi dan dekompresi (serta penolakan ketika pembanding SHA-256 dibuat berbeda).
+   * **Kriteria Lulus:** Pada berkas yang sah, nilai SHA-256 sebelum enkripsi dan setelah pemulihan cocok 100% dan berkas diterima administrator; saat nilai SHA-256 berbeda, pemulihan dihentikan.
 
 ---
 
-### KELOMPOK A: Pengujian pada Server Deployment / Testing (Lingkungan Terkendali)
+#### KELOMPOK B: Pengamatan Operasional 14 Hari di Domain Publik
 
-Pengujian 1 sampai 5 dilakukan pada server deployment untuk mengukur kinerja algoritma dan respon keamanan sistem secara presisi.
-
-#### Pengujian 1: Waktu Eksekusi (Durasi Proses / Latency)
-* **Apa yang Diuji:** Menghitung durasi waktu komputasi (dalam satuan milidetik / $ms$) pada setiap tahapan:
-  1. Waktu pemampatan teks konfigurasi router menjadi data terkompresi ($P \rightarrow P_{\text{comp}}$).
-  2. Waktu penguncian data menjadi berkas terenkripsi ($P_{\text{comp}} \rightarrow C_{\text{payload}}$).
-  3. Waktu pembukaan kembali data menjadi teks konfigurasi asli ($C_{\text{payload}} \rightarrow P$).
-* **Mengapa Ini Penting:** Untuk membuktikan bahwa penambahan lapisan keamanan kriptografi tidak menyebabkan proses backup jaringan menjadi lambat (*low latency*).
-* **Cara / Prosedur Pengujian:**
-  1. Siapkan teks konfigurasi perangkat jaringan asli yang tersimpan di sistem.
-  2. Gunakan fungsi pencatat waktu presisi tinggi sistem operasi (`time.perf_counter()`).
-  3. Catat waktu saat sebelum kompresi dimulai dan waktu setelah kompresi selesai.
-  4. Catat waktu saat sebelum enkripsi AES-128-GCM dimulai dan waktu setelah enkripsi selesai.
-  5. Catat waktu saat fungsi dekripsi dan dekompresi dijalankan kembali hingga menghasilkan teks asli.
-  6. Ulangi pengujian sebanyak 10 kali untuk mendapatkan nilai rata-rata yang stabil dan akurat.
-* **Kriteria Kelulusan (Pass):** Waktu kompresi dan enkripsi masing-masing berada di bawah 10 milidetik ($< 10\text{ ms}$), membuktikan proses berlangsung sangat cepat tanpa mengganggu latensi operasional jaringan.
+8. **Pengujian 8 — Pengamatan Log Sistem Aplikasi Operasional Selama 14 Hari**
+   * **Objek Uji:** Rekaman log audit aplikasi (`system_audit_logs`) dan log akses web server Nginx selama aplikasi beroperasi di domain publik selama **14 hari kalender berturut-turut**.
+   * **Data yang Didokumentasikan (Sesuai Batasan Masalah #10):**
+     - Aktivitas akses normal dan pemindaian jalur sensitif (antara lain akses ke `/.env`, `/wp-login.php`, `/admin`).
+     - Kegagalan autentikasi / percobaan login tidak sah.
+     - Permintaan API tanpa izin maupun indikasi payload serangan.
+   * **Kriteria Lulus:** Seluruh aktivitas akses, kegagalan, dan indikasi serangan terekam pada log sistem; permintaan tidak sah ditolak oleh aplikasi; layanan backup berjalan tanpa gangguan layanan; serta tidak ditemukan kebocoran ataupun perubahan data pada bucket Ceph RGW.
 
 ---
 
-#### Pengujian 2: Ukuran Berkas (Efisiensi Ruang Penyimpanan / File Size)
-* **Apa yang Diuji:** Mengukur perubahan ukuran data (dalam Byte atau Kilobyte) pada tiga kondisi:
-  1. Ukuran teks konfigurasi asli sebelum diproses (*Plaintext* $P$).
-  2. Ukuran data setelah dimampatkan (*Compressed* $P_{\text{comp}}$).
-  3. Ukuran berkas akhir yang disimpan di Ceph S3 (*Encrypted Payload* $C_{\text{payload}}$).
-* **Mengapa Ini Penting:** Untuk membuktikan bahwa meskipun berkas terenkripsi memiliki tambahan 44 byte komponen keamanan (Salt 16 Byte + IV 12 Byte + Tag GMAC 16 Byte), ukuran akhir berkas di Ceph S3 tetap jauh lebih kecil dibandingkan teks aslinya karena didahului oleh kompresi zlib (*Compress-then-Encrypt*).
-* **Cara / Prosedur Pengujian:**
-  1. Hitung panjang byte konfigurasi mentah: $\text{Size}_{\text{plain}} = \text{len}(P)$.
-  2. Hitung panjang byte hasil kompresi: $\text{Size}_{\text{comp}} = \text{len}(P_{\text{comp}})$.
-  3. Hitung panjang byte berkas akhir di S3: $\text{Size}_{\text{enc}} = \text{len}(C_{\text{payload}})$.
-  4. Hitung persentase penghematan ruang penyimpanan (*Storage Saving Ratio*) dengan rumus:
-     $$\text{Rasio Penghematan (\%)} = \left(1 - \frac{\text{Size}_{\text{enc}}}{\text{Size}_{\text{plain}}}\right) \times 100\%$$
-* **Kriteria Kelulusan (Pass):** Berkas akhir di S3 menghasilkan rasio penghematan penyimpanan minimal 60% – 80% dari ukuran teks aslinya, sehingga menghemat kapasitas penyimpanan Ceph S3.
-
----
-
-#### Pengujian 3: Beban Pemakaian CPU (CPU Resource Utilization)
-* **Apa yang Diuji:** Mengukur persentase beban kerja prosesor (CPU Utilization dalam \%) dan penggunaan memori RAM server selama proses kompresi, enkripsi, dan dekripsi berjalan.
-* **Mengapa Ini Penting:** Untuk membuktikan bahwa algoritma AES-128-GCM sangat efisien dan tidak menguras daya komputasi server backup, karena algoritma AES-128 didukung langsung oleh instruksi perangkat keras prosesor modern (*hardware acceleration AES-NI*).
-* **Cara / Prosedur Pengujian:**
-  1. Gunakan modul pemantau proses sistem operasi (`psutil` atau pembacaan waktu CPU proses `os.times()`).
-  2. Catat penggunaan CPU dasar (*baseline idle CPU*) sebelum pengujian dimulai.
-  3. Jalankan proses enkripsi dan dekripsi berkas konfigurasi secara berulang (misalnya 50–100 kali berturut-turut untuk menyimulasikan beban kerja tinggi).
-  4. Catat persentase rata-rata penggunaan CPU dan lonjakan tertinggi (*peak CPU percentage*) selama proses pengujian.
-* **Kriteria Kelulusan (Pass):** Rata-rata beban pemakaian CPU selama proses enkripsi/dekripsi tetap rendah (rata-rata kenaikan di bawah 5%), tidak menyebabkan server mengalami lonjakan beban (*CPU spike*).
-
----
-
-#### Pengujian 4: Perubahan Ciphertext (Uji Integritas & Anti-Tampering / Bit-Flipping)
-* **Apa yang Diuji:** Menguji ketahanan sistem terhadap upaya manipulasi, kerusakan data, atau modifikasi ilegal pada berkas terenkripsi di penyimpanan S3.
-* **Mengapa Ini Penting:** Untuk membuktikan pilar **Integritas Data (Integrity)**. Apabila ada pihak luar atau transmisi jaringan yang mengubah isi file di S3 walaupun hanya 1 karakter (1 bit), sistem wajib mengetahuinya dan menolak memproses data tersebut.
-* **Cara / Prosedur Pengujian:**
-  1. Ambil berkas terenkripsi normal yang sah dari S3.
-  2. Buat satu salinan berkas tiruan untuk pengujian manipulasi data.
-  3. Ubah secara sengaja 1 byte karakter pada bagian ciphertext (misalnya karakter pada byte ke-35 diubah nilainya).
-  4. Masukkan berkas yang sudah dimanipulasi tersebut ke fungsi pemulihan (*restore/decrypt*).
-  5. Amati respon sistem: apakah sistem mendeteksi manipulasi tersebut ataukah meloloskannya.
-* **Kriteria Kelulusan (Pass):**
-  - Sistem secara mutlak menolak membuka data (*Fail-Closed*).
-  - Verifikasi segel pengaman Tag GMAC gagal dan memunculkan error keamanan (`InvalidTag` / `IntegrityVerificationError`).
-  - Sistem otomatis mencatat peringatan keamanan pada log audit (`SEC_PAYLOAD_INTEGRITY_FAILED`).
-  - Tidak ada data konfigurasi yang keluar dalam keadaan rusak atau palsu.
-
----
-
-#### Pengujian 5: Password Salah (Uji Otentikasi Kunci & Kerahasiaan / Wrong Password)
-* **Apa yang Diuji:** Menguji apakah berkas terenkripsi di S3 dapat dibuka jika seseorang mencoba melakukan dekripsi menggunakan Kunci Master (*Master Password*) yang salah.
-* **Mengapa Ini Penting:** Untuk membuktikan pilar **Kerahasiaan Data (Confidentiality)**. Hanya server yang memiliki Master Key resmi yang sah yang berhak membuka file konfigurasi.
-* **Cara / Prosedur Pengujian:**
-  1. Ambil berkas terenkripsi yang sah dari penyimpanan S3.
-  2. Siapkan kunci penguji yang sengaja disalahkan (misalnya mengubah satu karakter dari Master Key asli).
-  3. Jalankan fungsi dekripsi menggunakan kunci yang salah tersebut.
-  4. Amati respon sistem saat menghitung Kunci Berkas ($K_{\text{file}}$) dan memverifikasi Tag GMAC.
-* **Kriteria Kelulusan (Pass):**
-  - Proses dekripsi ditolak secara instan.
-  - Sistem memunculkan pesan kesalahan autentikasi (*Authentication Failed / Invalid Key*).
-  - Sistem mencatat log keamanan (*Security Audit Log*).
-  - Teks konfigurasi router tetap terkunci rapat dan tidak bocor sedikit pun.
-
----
-
-### KELOMPOK B: Pengujian pada Server Production Publik (Lingkungan Nyata)
-
-Pengujian ke-6 dilakukan langsung pada server production yang terhubung ke jaringan internet publik untuk membuktikan keandalan sistem dalam menghadapi ancaman nyata di dunia siber.
-
-#### Pengujian 6: Monitoring Log Keamanan pada Aplikasi Production (Paparan Internet Selama 14 Hari)
-* **Apa yang Diuji:** Memantau, mencatat, dan menganalisis seluruh aktivitas akses serta percobaan serangan dari internet yang masuk ke aplikasi selama server beroperasi secara publik selama **14 hari kalender berturut-turut** (24 jam x 14 hari = 336 jam).
-* **Mengapa Ini Penting:** Untuk membuktikan ketahanan sistem di dunia nyata (*real-world security posture*). Pengujian di server lokal hanya membuktikan kebenaran algoritma, sedangkan pengujian di server production yang dipublikasikan ke internet membuktikan bahwa sistem mampu bertahan dari serangan pemindai bot otomatis, percobaan pembobolan kata sandi (*brute-force*), dan pemindaian celah keamanan (*vulnerability scanning*). Pencatatan log audit keamanan yang lengkap merupakan salah satu indikator kelulusan utama skripsi bertema keamanan.
-* **Lingkungan Pengujian:** Server Production yang memiliki alamat IP Publik / domain internet aktif yang dapat diakses dari mana saja melalui jaringan internet.
-* **Cara / Prosedur Pengujian:**
-  1. **Publikasi ke Internet:** Publikasikan aplikasi web backup ke internet publik menggunakan IP publik resmi atau domain publik (dilengkapi HTTPS).
-  2. **Pengaktifan Sistem Pencatatan Log:** Pastikan seluruh subsistem audit log aktif mencatat aktivitas:
-     - *Audit Log Database:* Mencatat setiap percobaan login, eksekusi backup, pengubahan konfigurasi, dan event keamanan kriptografi.
-     - *Nginx Access & Error Log:* Mencatat seluruh lalu lintas permintaan web masuk, alamat IP publik pengunjung, metode HTTP, URL endpoint, dan kode status HTTP.
-  3. **Masa Paparan 14 Hari Non-Stop:** Biarkan server beroperasi secara aktif di internet selama 14 hari penuh tanpa mematikan layanan aplikasi, sehingga terpapar lalu lintas internet global secara alami.
-  4. **Pemantauan dan Rekapitulasi Harian:** Setiap hari, admin membuka dashboard pemantauan audit log untuk memeriksa dan mencatat:
-     - Jumlah percobaan akses ke alamat URL yang mencurigakan (misalnya bot yang mencari `/wp-login.php`, `/.env`, `/admin`, atau `/phpmyadmin`).
-     - Percobaan login gagal menggunakan username dan password acak (*brute-force attack*).
-     - Percobaan manipulasi payload API atau permintaan tidak sah (*unauthorized API requests*).
-  5. **Evaluasi Akhir (Hari ke-14):**
-     - Menghitung total percobaan serangan yang berhasil dideteksi dan dicatat oleh sistem selama 14 hari.
-     - Mengelompokkan serangan berdasarkan jenis ancaman dan negara asal alamat IP penyerang.
-     - Memverifikasi integritas database dan data backup di S3: memastikan tidak ada satu pun data yang bocor, terhapus, atau dimodifikasi oleh penyerang.
-* **Kriteria Kelulusan (Pass):**
-  - Seluruh aktivitas mencurigakan dan percobaan serangan dari internet berhasil terekam dengan jelas pada log audit (tercatat waktu kejadian, IP asal penyerang, URL yang disasar, dan respon sistem).
-  - Seluruh upaya serangan berhasil ditolak dan digagalkan oleh sistem (ditandai dengan kode HTTP 401 Unauthorized, 403 Forbidden, atau 404 Not Found).
-  - Tingkat keberhasilan serangan dari internet adalah **0%** (tidak ada peretas yang berhasil login atau mengambil berkas konfigurasi router).
-  - Sistem dan layanan backup tetap beroperasi dengan stabil tanpa mengalami gangguan layanan (*zero downtime*) selama 14 hari masa paparan.
-
----
-
-### 8.2 Flowchart Alur Pengetestan Sistem
-
-Diagram alir berikut menggambarkan bagaimana seluruh pengujian dijalankan pada dua lingkungan yang berbeda:
+### 8.2 Flowchart Alur Pelaksanaan Pengujian Sistem
 
 ```mermaid
 flowchart TD
-    Start([Mulai: Sesi Pengetestan Sistem Lengkap]) --> BranchEnv{Pemisahan Lingkungan Pengujian}
-    
-    %% CABANG 1: SERVER DEPLOYMENT / TESTING
-    BranchEnv -->|Lingkungan Terkendali| EnvDeploy["SERVER DEPLOYMENT / TESTING<br>(Pengujian 1 s/d 5)"]
-    
-    subgraph SubDeploy ["Pengujian Kinerja & Kriptografi Terkendali"]
-        EnvDeploy --> RunBench[Jalankan Skrip Pengujian Otomatis benchmark_crypto_test.py]
-        
-        RunBench --> T12[Uji 1 & 2: Ukur Waktu Latensi ms & Efisiensi Ukuran File S3]
-        T12 --> T3[Uji 3: Ukur Waktu Proses & Beban CPU Server]
-        T3 --> T4[Uji 4: Simulasi Bit-Flipping 1 Byte Ciphertext S3]
-        T4 --> CheckT4{Apakah Tag GMAC Menolak Manipulasi?}
-        CheckT4 -- YA --> PassT4[PASS: Error InvalidTag & Tercatat Log Keamanan]
-        CheckT4 -- TIDAK --> FailT4[FAIL: Bahaya! Data Manipulasi Lolos]
-        
-        PassT4 --> T5[Uji 5: Simulasi Dekripsi Menggunakan Master Key Salah]
-        T5 --> CheckT5{Apakah Akses Dekripsi Ditolak?}
-        CheckT5 -- YA --> PassT5[PASS: Akses Ditolak Mutlak & Data Tetap Terkunci]
-        CheckT5 -- TIDAK --> FailT5[FAIL: Bahaya! Kunci Salah Bisa Membuka File]
-    end
-    
-    %% CABANG 2: SERVER PRODUCTION PUBLIK
-    BranchEnv -->|Lingkungan Nyata| EnvProd["SERVER PRODUCTION PUBLIK<br>(Pengujian 6: Paparan 14 Hari di Internet)"]
-    
-    subgraph SubProd ["Pengujian Paparan Serangan Nyata di Internet"]
-        EnvProd --> PubInternet[Publikasikan Server ke IP Publik / Domain Internet Aktif]
-        PubInternet --> StartLogging[Aktifkan Pencatatan Audit Log & Nginx Log Real-Time]
-        StartLogging --> Monitor14Days["Biarkan Terpapar Internet Selama 14 Hari (336 Jam Non-Stop)"]
-        
-        Monitor14Days --> DailyCheck[Pemantauan Harian: Catat Upaya Brute-Force, Bot Scanning, & Probing]
-        DailyCheck --> End14Days[Hari ke-14: Rekapitulasi Data Log & Periksa Integritas Sistem]
-        
-        End14Days --> CheckBreach{Apakah Ada Serangan yang Berhasil Menembus?}
-        CheckBreach -- TIDAK --> PassT6["PASS: 100% Serangan Digagalkan (0% Bobol)<br>Log Mencatat Semua Upaya Serangan & Sistem Zero Downtime"]
-        CheckBreach -- YA --> FailT6[FAIL: Terjadi Kebocoran Kredensial / Konfigurasi]
-    end
-    
-    PassT5 --> FinalEval[Evaluasi Hasil Keseluruhan]
-    PassT6 --> FinalEval
-    FinalEval --> Finish([Selesai: Seluruh Pengujian LULUS 100% Siap untuk Bab 4 Skripsi])
+    Start(["Mulai: Rangkaian Pengujian Sistem BAB I"]) --> EnvChoice{"Dua Lingkungan Pengujian"}
+
+    EnvChoice -->|"Lingkungan 1: Uji Terkendali\n(Salinan Backup & Bucket Uji Khusus)"| T1["Uji 1: Periksa Keterbacaan Berkas di Ceph RGW\n(Versi Awal Terbaca vs Versi Baru Acak)"]
+    T1 --> T234["Uji 2, 3, & 4: Ukur Waktu Proses (ms),\nRasio Ukuran Berkas (%), & Beban CPU"]
+    T234 --> T5["Uji 5: Ubah 1 Byte pada Ciphertext Salinan Uji"]
+    T5 --> GateT5{"Apakah Tag GCM\nMenolak Dekripsi?"}
+    GateT5 -- "TIDAK" --> Fail1["GAGAL: Perubahan Data Lolos"]
+    GateT5 -- "YA (Ditolak)" --> T6["Uji 6: Jalankan Dekripsi Memakai Kunci Salah"]
+    T6 --> GateT6{"Apakah Kunci Salah\nDitolak Mutlak?"}
+    GateT6 -- "TIDAK" --> Fail2["GAGAL: Kunci Salah Lolos"]
+    GateT6 -- "YA (Ditolak)" --> T7["Uji 7: Cocokkan Checksum SHA-256\nSebelum Enkripsi vs Sesudah Pemulihan"]
+    T7 --> PassCtrl["LULUS UJI TERKENDALI\n(Data Utuh 100% & Diterima Administrator)"]
+
+    EnvChoice -->|"Lingkungan 2: Operasional Domain Publik\n(14 Hari Berturut-Turut)"| T8Start["Uji 8: Operasikan NetBackup di Domain Publik"]
+    T8Start --> T8Log["Kumpulkan Log Audit Aplikasi & Log Nginx\nSelama 14 x 24 Jam (336 Jam)"]
+    T8Log --> T8Eval["Rekap Aktivitas Akses, Kegagalan Login,\nPermintaan Tidak Sah, & Indikasi Serangan"]
+    T8Eval --> PassPub["LULUS PENGAMATAN 14 HARI\n(Aktivitas Tercatat, Serangan Ditolak, Layanan Stabil)"]
+
+    PassCtrl --> Final(["Selesai: Seluruh Hasil Pengujian Siap Dianalisis pada BAB IV"])
+    PassPub --> Final
 ```
 
 ---
 
-### 8.3 Template Tabel Hasil Pengujian untuk Laporan Skripsi (Bab 4)
+### 8.3 Template Tabel Hasil Pengujian untuk Laporan Skripsi (BAB IV)
 
-Format tabel berikut dapat langsung disalin ke Bab 4 (Hasil dan Pembahasan) pada laporan skripsi Anda:
+*(Isi seluruh sel bertanda `...` sesuai keluaran aktual eksekusi `benchmark_crypto_test.py` dan rekap log sistem 14 hari pada periode pengujian.)*
 
-#### Tabel 8.1: Hasil Pengujian Kinerja dan Efisiensi Penyimpanan (Server Testing)
-| No | Nama Perangkat Jaringan | Ukuran Asli (Plaintext) | Ukuran Terkompresi | Ukuran Akhir di S3 | Rasio Penghematan | Waktu Enkripsi | Waktu Dekripsi | CPU Time / Siklus |
-| :-: | :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| 1 | Ruijie Router HQ (RGOS) | 2.964 Byte | 439 Byte | 483 Byte | **83,70%** | 0,032 ms | 0,032 ms | 0,060 ms |
-| 2 | Switch Distribution | ... Byte | ... Byte | ... Byte | ... % | ... ms | ... ms | ... ms |
-| 3 | Core Switch | ... Byte | ... Byte | ... Byte | ... % | ... ms | ... ms | ... ms |
+#### Tabel 8.1: Perbandingan Keterbacaan, Efisiensi Ukuran, Waktu Proses, & Sumber Daya (Versi Awal vs Versi Baru)
+| Sampel Perangkat Uji | Ukuran Asli / Versi Awal (Byte) | Ukuran Terkompresi `zlib` (Byte) | Ukuran Akhir S3 / Versi Baru (Byte) | Penghematan Storage (%) | Waktu Kompresi (ms) | Waktu Enkripsi (ms) | Waktu Dekripsi (ms) | Beban CPU / Siklus | Keterbacaan Berkas Mentah |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| Sampel Uji 1 (`...`) | `...` | `...` | `...` | `... %` | `... ms` | `... ms` | `... ms` | `... ms (... %)` | Awal: Terbaca / Baru: **Tidak Terbaca** |
+| Sampel Uji 2 (`...`) | `...` | `...` | `...` | `... %` | `... ms` | `... ms` | `... ms` | `... ms (... %)` | Awal: Terbaca / Baru: **Tidak Terbaca** |
 
-*Catatan: Kolom Rasio Penghematan dihitung dengan rumus: $(1 - (\text{Ukuran S3} / \text{Ukuran Asli})) \times 100\%$.*
+#### Tabel 8.2: Pengujian Ketahanan Keamanan & Kesesuaian Pemulihan (Bucket Khusus Pengujian)
+| ID Uji | Skenario Pengujian | Kondisi Masukan | Respons yang Diharapkan | Hasil Aktual Tercatat | Status |
+| :--- | :--- | :--- | :--- | :--- | :---: |
+| **SEC-01** | Perubahan Data (*Bit-Flipping*) | Ubah 1 byte ciphertext pada indeks 35 | Pemeriksaan Tag GCM gagal; dekripsi berhenti dengan `IntegrityVerificationError` | `...` | `PASS / FAIL` |
+| **SEC-02** | Penggunaan Kunci Salah | Dekripsi berkas sah memakai kunci berbeda | Pemeriksaan Tag GCM gagal; akses ditolak mutlak tanpa kebocoran plaintext | `...` | `PASS / FAIL` |
+| **INT-01** | Kesesuaian Checksum SHA-256 | Dekripsi normal objek uji dari bucket Ceph RGW | Checksum SHA-256 hasil pemulihan identik dengan catatan awal; berkas diterima admin | `...` | `PASS / FAIL` |
 
-#### Tabel 8.2: Hasil Pengujian Ketahanan Keamanan Sistem (Server Testing)
-| ID Uji | Skenario Pengujian | Input / Kondisi | Perilaku Sistem yang Diharapkan | Hasil Pengujian Aktual | Kesimpulan |
-| :---: | :--- | :--- | :--- | :--- | :---: |
-| **TEST-01** | Pengujian Perubahan Ciphertext (*Bit-Flipping*) | Mengubah 1 byte karakter acak pada Ciphertext di S3 | Sistem menolak dekripsi (*Fail-Closed*), memunculkan error `InvalidTag`, dan mencatat log keamanan | Dekripsi gagal total, melempar error `InvalidTag`, tercatat log `SEC_PAYLOAD_INTEGRITY_FAILED` | **PASS (LULUS)** |
-| **TEST-02** | Pengujian Password Salah (*Wrong Master Key*) | Mencoba dekripsi file S3 menggunakan Master Password salah | Sistem menolak dekripsi, verifikasi otentikasi gagal, teks konfigurasi tidak terbuka | Dekripsi ditolak secara mutlak, teks konfigurasi tidak bocor, tercatat event log keamanan | **PASS (LULUS)** |
-
-#### Tabel 8.3: Hasil Pengujian Monitoring Log Keamanan Server Production (Paparan Internet Selama 14 Hari)
-| Rentang Waktu (Hari) | Kategori Percobaan Serangan Terdeteksi | Jumlah Percobaan Terdeteksi | Respon Sistem & Catatan Audit Log | Status Keamanan |
-| :---: | :--- | :---: | :--- | :---: |
-| **Hari 1 – 3** | Pemindaian Path & URL Sensitif (*Bot Scanning* `/.env`, `/wp-login`) | ... kali | Ditolak otomatis dengan respon HTTP 404/403, IP penyerang tercatat di log | **DIGAGALKAN (Aman)** |
-| **Hari 4 – 7** | Percobaan Login Paksa (*Brute-Force Login* dengan username acak) | ... kali | Ditolak otomatis dengan respon HTTP 401 Unauthorized, event login gagal tercatat | **DIGAGALKAN (Aman)** |
-| **Hari 8 – 11** | Pemindaian Metode HTTP Tidak Sah & Probing API | ... kali | Akses ditolak tanpa token autentikasi yang sah (*Missing Bearer Token*) | **DIGAGALKAN (Aman)** |
-| **Hari 12 – 14** | Pemindaian Kerentanan Port & Header Ilegal | ... kali | Nginx memblokir request tidak valid, tidak ada request tembus ke backend | **DIGAGALKAN (Aman)** |
-| **TOTAL (14 HARI)** | **Seluruh Percobaan Serangan Internet Terdeteksi** | **... Total Insiden** | **100% Percobaan Berhasil Digagalkan, Integritas Data Terjaga, Zero Downtime** | **PASS (LULUS 100%)** |
+#### Tabel 8.3: Rekapitulasi Pengamatan Log Sistem Domain Publik Selama 14 Hari
+| Rentang Waktu | Kategori Aktivitas / Indikasi yang Teramati | Jumlah Kejadian | Respons Aplikasi & Status Keamanan | Keterangan |
+| :--- | :--- | :---: | :--- | :--- |
+| **Hari 1 – 3** | Pemindaian path sensitif (*bot scanning*) | `...` | `...` | `...` |
+| **Hari 4 – 7** | Percobaan login gagal / tidak sah | `...` | `...` | `...` |
+| **Hari 8 – 11** | Permintaan API tidak sah / indikasi serangan payload | `...` | `...` | `...` |
+| **Hari 12 – 14** | Aktivitas anomali lain & evaluasi stabilitas layanan | `...` | `...` | `...` |
+| **TOTAL (14 HARI)** | **Seluruh Aktivitas Tercatat Selama 336 Jam** | **`...`** | **`...`** | **`...`** |

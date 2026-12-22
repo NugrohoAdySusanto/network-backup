@@ -226,7 +226,7 @@ class StorageRepositoryService:
             "version_id": put_info.get("version_id"),
             "etag": put_info.get("etag"),
             "restore_drill_passed": True,
-            "has_envelope_dek": True,
+            "has_envelope_dek": bool(verified_manifest.get("dek") or verified_manifest.get("dek_hex")),
             "verified_at": datetime.now(timezone.utc).isoformat(),
         }
         repo = StorageRepository(
@@ -334,6 +334,13 @@ class StorageRepositoryService:
 
         enc_secret = encrypt_secret(secret_key)
         enc_master = encrypt_secret(master_password)
+        repo_manifest_meta = {
+            "unlocked_at": datetime.now(timezone.utc).isoformat(),
+            "repo_id": str(repo_id),
+            "restore_drill_passed": True,
+            "has_envelope_dek": bool(verified.get("dek") or verified.get("dek_hex")),
+            "verified_at": datetime.now(timezone.utc).isoformat(),
+        }
 
         if existing:
             existing.name = name.strip() or existing.name
@@ -345,7 +352,7 @@ class StorageRepositoryService:
             existing.secure = secure
             existing.is_active = True
             existing.is_initialized = True
-            existing.repo_manifest = verified
+            existing.repo_manifest = repo_manifest_meta
             repo = existing
         else:
             repo = StorageRepository(
@@ -359,7 +366,7 @@ class StorageRepositoryService:
                 secure=secure,
                 is_active=True,
                 is_initialized=True,
-                repo_manifest=verified,
+                repo_manifest=repo_manifest_meta,
             )
             self.db.add(repo)
 
@@ -528,7 +535,6 @@ class StorageRepositoryService:
         try:
             sec_key = decrypt_secret(repo.secret_key_encrypted)
             master_pwd = decrypt_secret(repo.master_key_encrypted) if repo.master_key_encrypted else None
-            dek = repo.repo_manifest.get("dek") if repo.repo_manifest else None
 
             s3 = S3Service(
                 endpoint_url=repo.endpoint,
@@ -536,11 +542,11 @@ class StorageRepositoryService:
                 access_key=repo.access_key,
                 secret_key=sec_key,
                 verify_ssl=repo.secure,
+                repo_id=repo.id,
             )
-            key_material = dek or master_pwd
-            if key_material:
+            if master_pwd:
                 json_bytes = json.dumps(settings_payload).encode("utf-8")
-                encrypted = encrypt_payload_aes128(json_bytes, key_material=key_material)
+                encrypted = encrypt_payload_aes128(json_bytes, key_material=master_pwd)
                 s3.put_repo_settings(encrypted)
                 logger.info("Persisted encrypted repo settings for %d devices to S3 bucket %s", len(settings_payload), repo.bucket)
         except Exception as exc:
@@ -563,7 +569,6 @@ class StorageRepositoryService:
         try:
             sec_key = decrypt_secret(repo.secret_key_encrypted)
             master_pwd = decrypt_secret(repo.master_key_encrypted) if repo.master_key_encrypted else None
-            dek = repo.repo_manifest.get("dek") if repo.repo_manifest else None
 
             s3 = S3Service(
                 endpoint_url=repo.endpoint,
@@ -571,14 +576,19 @@ class StorageRepositoryService:
                 access_key=repo.access_key,
                 secret_key=sec_key,
                 verify_ssl=repo.secure,
+                repo_id=repo.id,
             )
-            if s3.has_repo_settings():
+            if s3.has_repo_settings() and master_pwd:
                 encrypted = s3.get_repo_settings()
-                key_material = dek or master_pwd
-                if key_material:
-                    decrypted = decrypt_payload_aes128(encrypted, key_material=key_material)
-                    settings_list = json.loads(decrypted.decode("utf-8"))
-                    logger.info("Loaded %d device settings from S3 repo_settings.enc for bucket %s", len(settings_list), repo.bucket)
+                try:
+                    decrypted = decrypt_payload_aes128(encrypted, key_material=master_pwd)
+                except Exception:
+                    legacy_dek = s3.get_encryption_dek(master_pwd)
+                    if not legacy_dek or legacy_dek == master_pwd:
+                        raise
+                    decrypted = decrypt_payload_aes128(encrypted, key_material=legacy_dek)
+                settings_list = json.loads(decrypted.decode("utf-8"))
+                logger.info("Loaded %d device settings from S3 repo_settings.enc for bucket %s", len(settings_list), repo.bucket)
         except Exception as exc:
             logger.warning("Could not load repo_settings.enc from S3: %s", exc)
 
@@ -946,6 +956,8 @@ class StorageRepositoryService:
             # Commit new credentials and version ID to DB within atomic transaction
             repo.master_key_encrypted = encrypt_secret(new_master_password)
             manifest_meta = dict(repo.repo_manifest or {})
+            manifest_meta.pop("dek", None)
+            manifest_meta.pop("dek_hex", None)
             manifest_meta.update({
                 "rotated_at": datetime.now(timezone.utc).isoformat(),
                 "version_id": put_info.get("version_id"),

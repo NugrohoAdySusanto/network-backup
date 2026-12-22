@@ -5,6 +5,7 @@ import io
 import json
 import logging
 from typing import Any
+from xml.sax.saxutils import escape as xml_escape
 from zoneinfo import ZoneInfo
 
 import openpyxl
@@ -337,7 +338,7 @@ class AuditExportService:
         printed_time = datetime.now(WIB).strftime("%Y-%m-%d %H:%M:%S WIB")
         story.append(
             Paragraph(
-                f"PT LUCKY MOM INDONESIA &nbsp;|&nbsp; <b>Period:</b> {period_label} &nbsp;|&nbsp; <b>Printed:</b> {printed_time}",
+                f"PT LUCKY MOM INDONESIA &nbsp;|&nbsp; <b>Period:</b> {xml_escape(str(period_label))} &nbsp;|&nbsp; <b>Printed:</b> {xml_escape(printed_time)}",
                 style_sub,
             )
         )
@@ -395,18 +396,19 @@ class AuditExportService:
             sev_color = "#15803d" if sev == "INFO" else ("#b45309" if sev == "WARNING" else "#b91c1c")
             log_id_str = f"LOG-{log.id:06d}"
             req_id_str = (log.details or {}).get("request_id") if isinstance(log.details, dict) else None
-            req_snippet = f"<br/><font color='#64748b' size='6.5'>Req ID: {req_id_str}</font>" if req_id_str else ""
+            req_snippet = f"<br/><font color='#64748b' size='6.5'>Req ID: {xml_escape(str(req_id_str))}</font>" if req_id_str else ""
+            msg_preview = xml_escape((log.message or "")[:130] + ("..." if len(log.message or "") > 130 else ""))
 
             rows.append([
                 Paragraph(str(idx), style_cell_center),
-                Paragraph(f"<b>{log_id_str}</b>", style_cell_center),
-                Paragraph(local_time, style_cell_center),
-                Paragraph(log.category, style_cell_center),
-                Paragraph(f"<font color='{sev_color}'><b>{sev}</b></font>", style_cell_center),
-                Paragraph(f"<b>{log.event_type}</b>", style_cell),
-                Paragraph(log.source_ip or "-", style_cell_center),
-                Paragraph(log.username or "-", style_cell_center),
-                Paragraph(log.message[:130] + ("..." if len(log.message) > 130 else "") + req_snippet, style_cell),
+                Paragraph(f"<b>{xml_escape(log_id_str)}</b>", style_cell_center),
+                Paragraph(xml_escape(local_time), style_cell_center),
+                Paragraph(xml_escape(log.category or "-"), style_cell_center),
+                Paragraph(f"<font color='{sev_color}'><b>{xml_escape(sev)}</b></font>", style_cell_center),
+                Paragraph(f"<b>{xml_escape(log.event_type or '-')}</b>", style_cell),
+                Paragraph(xml_escape(log.source_ip or "-"), style_cell_center),
+                Paragraph(xml_escape(log.username or "-"), style_cell_center),
+                Paragraph(msg_preview + req_snippet, style_cell),
             ])
 
         # Widths total: 28 + 62 + 85 + 55 + 50 + 95 + 80 + 70 + 245 = 770 pt (fits landscape A4)

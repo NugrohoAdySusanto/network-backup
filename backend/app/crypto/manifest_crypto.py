@@ -1,10 +1,10 @@
 """
-Point 2: S3 Repository Manifest Cryptography Module (Envelope Encryption).
-Implements master-key envelope wrapping for repository Data Encryption Keys (DEK).
+Point 2: S3 Repository Manifest Cryptography Module.
+Implements authenticated repository initialization/unlock verification markers.
+Payload encryption keys are derived outside S3 from the repository master password.
 
 Standards:
-- Envelope Encryption (NIST SP 800-57 Part 1)
-- Modern AEAD Cipher: AES-128 in GCM mode (NIST SP 800-38D / NIST FIPS 197)
+- Authenticated Storage Manifest (NIST SP 800-38D / NIST FIPS 197)
 - Key Derivation Function (KDF): PBKDF2-HMAC-SHA256 (RFC 8018) deriving 128-bit key with 100,000 iterations
 - Nonce: 12 bytes (96 bits) cryptographically random (CSPRNG)
 - Salt: 16 bytes cryptographically random (CSPRNG)
@@ -21,7 +21,6 @@ import hashlib
 import hmac
 import json
 import os
-import secrets
 import uuid
 from datetime import datetime, timezone
 
@@ -47,9 +46,10 @@ def create_repo_manifest(
     dek: str | None = None,
 ) -> bytes:
     """
-    Creates an encrypted repository manifest using AES-128-GCM (AEAD).
-    The master_password acts as the Key Encryption Key (KEK) wrapping the
-    repository Data Encryption Key (DEK).
+    Creates an encrypted repository verification manifest using AES-128-GCM (AEAD).
+    New manifests verify repository initialization and unlock without storing payload
+    encryption keys inside S3. Optional `dek` is included only if explicitly provided
+    for backward-compatible rotation of legacy envelope-DEK repositories.
     Header [b"NBM1" (4B) || salt (16B) || nonce (12B)] is bound as AAD.
 
     Envelope format (AES-128-GCM):
@@ -63,19 +63,17 @@ def create_repo_manifest(
         nonce = os.urandom(12)
         enc_key = derive_key_aes128_gcm(master_password, salt)
 
-        # Generate new random 128-bit DEK (32 hex characters / 16 bytes) or preserve provided DEK across rotation
-        repo_dek = dek or secrets.token_hex(16)
-
         payload = {
             "magic": "NETWORK_BACKUP_REPO_V1",
             "cipher": "AES-128-GCM",
             "repo_id": repo_id or str(uuid.uuid4()),
-            "dek": repo_dek,
-            "dek_hex": repo_dek,
             "initialized_at": datetime.now(timezone.utc).isoformat(),
             "salt_hex": salt.hex(),
             "status": "active",
         }
+        if dek:
+            payload["dek"] = dek
+            payload["dek_hex"] = dek
         plaintext = json.dumps(payload).encode("utf-8")
 
         header = MAGIC_MANIFEST_HEADER + salt + nonce  # 32 bytes AAD

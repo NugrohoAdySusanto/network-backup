@@ -71,11 +71,12 @@ class ParametricCLIDriver(BackupDriver):
         self._connection: Any | None = None
         self._context: DeviceConnectionContext | None = None
 
-    def connect(self, context: DeviceConnectionContext) -> None:
-        self._context = context
-        port = context.port or self.default_port
+    def get_connection_parameters(self, context: DeviceConnectionContext) -> dict[str, Any]:
+        import os
+        from app.config import settings
 
-        params = {
+        port = context.port or self.default_port
+        params: dict[str, Any] = {
             "device_type": "generic_termserver",
             "host": context.host,
             "port": port,
@@ -84,7 +85,18 @@ class ParametricCLIDriver(BackupDriver):
             "conn_timeout": context.connect_timeout,
             "banner_timeout": max(context.connect_timeout, 15),
             "fast_cli": False,
+            "ssh_strict": settings.ssh_strict_host_key_checking,
+            "system_host_keys": True,
         }
+        if settings.ssh_known_hosts_path and os.path.isfile(settings.ssh_known_hosts_path):
+            params["alt_host_keys"] = True
+            params["alt_key_file"] = settings.ssh_known_hosts_path
+        return params
+
+    def connect(self, context: DeviceConnectionContext) -> None:
+        self._context = context
+        params = self.get_connection_parameters(context)
+        port = params["port"]
 
         try:
             self._connection = ConnectHandler(**params)
@@ -139,7 +151,7 @@ class ParametricCLIDriver(BackupDriver):
         timeout = (self._context.command_timeout if self._context else 60)
 
         try:
-            if self.paging_mode == "interactive_space":
+            if self.paging_mode in ("interactive_space", "interactive_keypress"):
                 # Interactive paging mode (sends space on --More-- prompt)
                 raw_output = self._collect_interactive_paging(timeout=timeout)
             else:
@@ -163,28 +175,32 @@ class ParametricCLIDriver(BackupDriver):
             ) from exc
 
     def _collect_interactive_paging(self, timeout: int) -> str:
-        """Sends command and pages with spaces until completion."""
-        chan = self._connection.find_prompt()
+        """Sends command and pages with spaces until prompt returns or idle threshold."""
+        prompt = (self._connection.find_prompt() or "").strip()
         self._connection.write_channel(self.backup_command + "\n")
-        time.sleep(1)
 
         output_chunks: list[str] = []
         start_time = time.time()
+        last_data_time = start_time
+        idle_limit = min(max(timeout * 0.2, 2.0), 5.0)
 
         while time.time() - start_time < timeout:
             if self._connection.channel.recv_ready():
                 chunk = self._connection.channel.recv(4096).decode("utf-8", errors="ignore")
                 output_chunks.append(chunk)
+                last_data_time = time.time()
 
                 if "--More--" in chunk or "---- More ----" in chunk:
                     self._connection.channel.send(" ")
-                    time.sleep(0.2)
+                    time.sleep(0.1)
                     continue
 
-            time.sleep(0.3)
-            # Check if channel is idle
-            if not self._connection.channel.recv_ready():
-                break
+                if prompt and chunk.rstrip().endswith(prompt):
+                    break
+            else:
+                if time.time() - last_data_time >= idle_limit:
+                    break
+                time.sleep(0.2)
 
         full_output = "".join(output_chunks)
         # Clean paging artifacts

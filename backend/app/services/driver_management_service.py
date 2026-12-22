@@ -92,20 +92,20 @@ class DriverManagementService:
         driver = CustomDriver(
             id=uuid.uuid4(),
             key=key,
-            label=data.get("label", key).strip(),
-            vendor_hint=data.get("vendor_hint", "Generic").strip(),
-            model_hint=data.get("model_hint", "Network Device").strip(),
-            transport=data.get("transport", "ssh").strip(),
+            label=(data.get("label") or key).strip() or key,
+            vendor_hint=(data.get("vendor_hint") or "Generic").strip() or "Generic",
+            model_hint=(data.get("model_hint") or "Network Device").strip() or "Network Device",
+            transport=(data.get("transport") or "ssh").strip() or "ssh",
             default_port=int(data.get("default_port", 22)),
             connect_timeout=int(data.get("connect_timeout", 15)),
             command_timeout=int(data.get("command_timeout", 60)),
             need_enable=bool(data.get("need_enable", False)),
-            enable_command=data.get("enable_command", "enable").strip(),
-            enable_prompt_pattern=data.get("enable_prompt_pattern", r"[#$]"),
+            enable_command=(data.get("enable_command") or "enable").strip() or "enable",
+            enable_prompt_pattern=(data.get("enable_prompt_pattern") or r"[#$]").strip() or r"[#$]",
             disable_paging_command=data.get("disable_paging_command") or None,
             paging_mode=data.get("paging_mode", "none"),
-            backup_command=data.get("backup_command", "show running-config").strip(),
-            output_extension=data.get("output_extension", "txt").strip().lstrip("."),
+            backup_command=(data.get("backup_command") or "show running-config").strip() or "show running-config",
+            output_extension=(data.get("output_extension") or "txt").strip().lstrip(".") or "txt",
             strip_patterns=data.get("strip_patterns") or [],
             validation_min_length=int(data.get("validation_min_length", 30)),
             validation_required_keyword=data.get("validation_required_keyword") or None,
@@ -121,6 +121,15 @@ class DriverManagementService:
         if not driver:
             raise AppError(404, "DRIVER_NOT_FOUND", f"Custom driver '{key}' not found.")
 
+        non_null_defaults = {
+            "vendor_hint": "Generic",
+            "model_hint": "Network Device",
+            "transport": "ssh",
+            "enable_command": "enable",
+            "enable_prompt_pattern": r"[#$]",
+            "backup_command": "show running-config",
+            "output_extension": "txt",
+        }
         for field in [
             "label", "vendor_hint", "model_hint", "transport", "default_port",
             "connect_timeout", "command_timeout", "need_enable", "enable_command",
@@ -129,7 +138,12 @@ class DriverManagementService:
             "validation_min_length", "validation_required_keyword", "is_active",
         ]:
             if field in data:
-                setattr(driver, field, data[field])
+                val = data[field]
+                if field in non_null_defaults:
+                    val = (val or non_null_defaults[field]).strip() or non_null_defaults[field]
+                elif field == "output_extension" and isinstance(val, str):
+                    val = val.strip().lstrip(".") or "txt"
+                setattr(driver, field, val)
 
         self.db.commit()
         self.db.refresh(driver)

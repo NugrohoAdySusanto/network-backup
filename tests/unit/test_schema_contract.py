@@ -138,3 +138,15 @@ def test_verify_schema_contract_detects_missing_columns():
         assert "Column 'storage_repositories.master_key_encrypted' is missing" in str(exc_info.value)
 
 
+def test_verify_schema_contract_fails_closed_on_db_error():
+    import pytest
+    from unittest.mock import patch
+    from app.main import verify_schema_contract, EXPECTED_TABLES as MAIN_EXPECTED_TABLES
+
+    assert "repository_device_setting_archives" in MAIN_EXPECTED_TABLES
+
+    with patch("app.main.inspect", side_effect=OSError("connection refused")):
+        with pytest.raises(RuntimeError, match="Database schema contract check failed"):
+            verify_schema_contract()
+
+

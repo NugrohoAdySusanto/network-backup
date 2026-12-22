@@ -183,11 +183,12 @@ def test_sec01_password_rotation_envelope_dek_preserves_old_backups() -> None:
     old_master = "OldMasterPassword123!"
     new_master = "NewMasterPassword456!"
 
-    # 1. Initialize repo manifest with old master password (KEK)
+    # 1. Initialize repo manifest with old master password (no payload DEK embedded in manifest)
     manifest_bytes = create_repo_manifest(old_master, repo_id)
     manifest_data = verify_and_read_repo_manifest(manifest_bytes, old_master)
-    assert "dek" in manifest_data or "dek_hex" in manifest_data
+    assert "dek" not in manifest_data and "dek_hex" not in manifest_data
     repo_dek = get_repo_dek(manifest_data, old_master)
+    assert repo_dek == old_master
 
     # 2. Encrypt payload using repository DEK
     original_config = b"hostname CoreSwitch-DC1\ninterface Vlan10\n ip address 10.0.10.1 255.255.255.0\n"

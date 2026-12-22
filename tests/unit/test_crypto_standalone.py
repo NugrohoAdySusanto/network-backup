@@ -94,16 +94,21 @@ def test_point2_manifest_envelope_crypto_roundtrip():
     # Modern format magic header NBM1
     assert manifest_bytes[:4] == b"NBM1"
 
-    # Verify and parse manifest
+    # Verify and parse manifest (new manifests do not store payload DEK inside S3)
     parsed = verify_and_read_repo_manifest(manifest_bytes, master_kek)
     assert parsed["magic"] == "NETWORK_BACKUP_REPO_V1"
     assert parsed["cipher"] == "AES-128-GCM"
     assert parsed["repo_id"] == repo_id
-    assert "dek" in parsed
+    assert "dek" not in parsed
+    assert "dek_hex" not in parsed
 
-    # Extract DEK (16-byte hex = 32 hex chars)
-    dek = get_repo_dek(parsed, master_kek)
-    assert len(dek) == 32
+    # Fallback resolution uses caller master password when manifest embeds no DEK
+    assert get_repo_dek(parsed, master_kek) == master_kek
+
+    # Legacy manifest with embedded DEK still preserves get_repo_dek extraction
+    legacy_manifest = create_repo_manifest(master_kek, repo_id=repo_id, dek="0123456789abcdef0123456789abcdef")
+    legacy_parsed = verify_and_read_repo_manifest(legacy_manifest, master_kek)
+    assert get_repo_dek(legacy_parsed, master_kek) == "0123456789abcdef0123456789abcdef"
 
     # Verify fail-closed with wrong master password
     with pytest.raises(RepositoryManifestVerificationError):
@@ -122,8 +127,10 @@ def test_point2_manifest_envelope_crypto_roundtrip():
         verify_and_read_repo_manifest(bytes(tampered_tag), master_kek)
 
 
-def test_point3_payload_crypto_roundtrip():
+def test_point3_payload_crypto_roundtrip(monkeypatch):
     """Point 3: Test At-Rest Network Config Payload zlib compression + AES-128-GCM (AEAD)."""
+    from app.config import settings
+
     config_data = b"hostname Core-Switch-01\ninterface GigabitEthernet0/1\n switchport mode access\n vlan 10\n"
     key_material = "4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a"
 
@@ -143,10 +150,24 @@ def test_point3_payload_crypto_roundtrip():
     decrypted_config = decrypt_payload_aes128(encrypted_blob, key_material=key_material)
     assert decrypted_config == config_data
 
-    # Decrypt payload using default settings.backup_master_key from .env
+    # Fail closed on explicit empty key even if settings.backup_master_key is configured
+    monkeypatch.setattr(settings, "backup_master_key", key_material)
+    with pytest.raises(EncryptionError):
+        encrypt_payload_aes128(config_data, key_material="")
+    with pytest.raises(DecryptionError):
+        decrypt_payload_aes128(encrypted_blob, key_material="")
+    with pytest.raises(EncryptionError):
+        encrypt_payload_aes128(config_data, master_password="")
+
+    # Encrypt/Decrypt using configured settings.backup_master_key
     encrypted_default = encrypt_payload(config_data)
     decrypted_default = decrypt_payload(encrypted_default)
     assert decrypted_default == config_data
+
+    # Fail closed when settings.backup_master_key is empty
+    monkeypatch.setattr(settings, "backup_master_key", "")
+    with pytest.raises(EncryptionError):
+        encrypt_payload(config_data)
 
     # Fail closed on wrong key
     with pytest.raises(IntegrityVerificationError):
@@ -176,7 +197,7 @@ def test_point3_payload_crypto_roundtrip():
 
 
 def test_integrated_3points_flow():
-    """Simulate full lifecycle: Vault KEK -> Manifest DEK -> Encrypted Config Payload (Pure AES-128-GCM)."""
+    """Simulate full lifecycle: Vault master_password -> Manifest check -> Encrypted Config Payload (outside-S3 key + per-file Salt)."""
     # 1. Database Vault stores Master Password encrypted under APP_SECRET
     app_secret = "ClusterAppSecret2026!"
     master_password = "UserEnteredMasterPassword@2026"
@@ -186,15 +207,15 @@ def test_integrated_3points_flow():
     recovered_master = decrypt_secret(stored_in_db, key_material=app_secret)
     assert recovered_master == master_password
 
-    # 3. Worker creates/reads Manifest on S3 to retrieve DEK
+    # 3. Manifest on S3 acts strictly as initialization/unlock verifier without embedded payload DEK
     manifest_bytes = create_repo_manifest(recovered_master, repo_id="repo-01")
     manifest = verify_and_read_repo_manifest(manifest_bytes, recovered_master)
-    dek = get_repo_dek(manifest, recovered_master)
+    assert "dek" not in manifest
 
-    # 4. Worker encrypts network configuration with DEK and stores in S3
+    # 4. Worker encrypts network configuration using key derived outside S3 from recovered_master (+ random per-file Salt -> K_file)
     raw_config = b"sysname Router-HQ\nospf 1\n area 0.0.0.0\n  network 10.0.0.0 0.0.0.255\n"
-    s3_object = encrypt_payload_aes128(raw_config, key_material=dek)
+    s3_object = encrypt_payload_aes128(raw_config, key_material=recovered_master)
 
-    # 5. User downloads config: worker decrypts s3_object using DEK
-    downloaded = decrypt_payload_aes128(s3_object, key_material=dek)
+    # 5. User downloads config: worker decrypts s3_object using recovered_master derived outside S3
+    downloaded = decrypt_payload_aes128(s3_object, key_material=recovered_master)
     assert downloaded == raw_config

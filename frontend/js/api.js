@@ -1,13 +1,24 @@
 // API Helper Functions
 const API_BASE = '/api/v1';
 
+function escapeHtml(str) {
+  if (str === null || str === undefined) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+window.escapeHtml = escapeHtml;
+
 async function fetchAPI(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
-  
+
   if (!options.headers) {
     options.headers = {};
   }
-  
+
   // Include CSRF token if present (or fetch if missing for write methods)
   let csrfToken = localStorage.getItem("nb_csrf_token");
   if (!csrfToken && options.method && options.method !== 'GET' && endpoint !== '/auth/login') {
@@ -20,21 +31,21 @@ async function fetchAPI(endpoint, options = {}) {
           localStorage.setItem("nb_csrf_token", csrfToken);
         }
       }
-    } catch (_) {}
+    } catch (_) { }
   }
   if (csrfToken) {
     options.headers['X-CSRF-Token'] = csrfToken;
   }
-  
+
   if (options.body && !(options.body instanceof FormData)) {
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(options.body);
   }
-  
+
   options.credentials = 'include';
-  
+
   const response = await fetch(url, options);
-  
+
   // Check if unauthenticated
   if (response.status === 401) {
     if (endpoint !== '/auth/login' && endpoint !== '/auth/me') {
@@ -42,11 +53,11 @@ async function fetchAPI(endpoint, options = {}) {
     }
     throw new Error('Unauthorized');
   }
-  
+
   if (response.status === 204) {
     return null;
   }
-  
+
   let data = null;
   const contentType = response.headers.get("content-type") || "";
   if (contentType.includes("application/json")) {
@@ -64,7 +75,7 @@ async function fetchAPI(endpoint, options = {}) {
       throw new Error(`Request failed (${response.status}): ${response.statusText || 'Server error'}`);
     }
   }
-  
+
   if (!response.ok) {
     if (response.status === 403 && (data?.code === 'CSRF_INVALID' || data?.error?.code === 'CSRF_INVALID' || data?.message?.includes('CSRF'))) {
       localStorage.removeItem("nb_csrf_token");
@@ -84,12 +95,12 @@ async function fetchAPI(endpoint, options = {}) {
               }
             }
           }
-        } catch (_) {}
+        } catch (_) { }
       }
     }
     throw new Error(data?.error?.message || data?.message || `Request failed (${response.status})`);
   }
-  
+
   return data ? data.data : null;
 }
 
@@ -185,10 +196,10 @@ window.api = {
         try {
           const errData = await res.json();
           errMessage = errData.error?.message || errData.message || errMessage;
-        } catch (_) {}
+        } catch (_) { }
         throw new Error(errMessage);
       }
-      
+
       const blob = await res.blob();
       const disposition = res.headers.get('Content-Disposition') || '';
       let ext = params.format === 'pdf' ? 'pdf' : 'xlsx';
@@ -197,7 +208,7 @@ window.api = {
       if (match && match[1]) {
         filename = match[1];
       }
-      
+
       const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = downloadUrl;
@@ -228,10 +239,10 @@ window.api = {
         try {
           const errData = await res.json();
           errMessage = errData.error?.message || errData.message || errMessage;
-        } catch (_) {}
+        } catch (_) { }
         throw new Error(errMessage);
       }
-      
+
       const blob = await res.blob();
       const disposition = res.headers.get('Content-Disposition') || '';
       let ext = params.format === 'pdf' ? 'pdf' : 'xlsx';
@@ -240,7 +251,7 @@ window.api = {
       if (match && match[1]) {
         filename = match[1];
       }
-      
+
       const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = downloadUrl;

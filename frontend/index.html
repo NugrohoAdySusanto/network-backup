@@ -37,8 +37,7 @@
   <!-- ========================================================================= -->
   <!-- LOGIN MODAL                                                               -->
   <!-- ========================================================================= -->
-  <div id="login-modal"
-    class="auth-gate-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4"
+  <div id="login-modal" class="auth-gate-backdrop fixed inset-0 z-[100] flex items-center justify-center p-4"
     role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
     <div class="surface border rounded-xl w-full max-w-md p-6 sm:p-7 relative">
 
@@ -73,8 +72,10 @@
               class="w-full pl-3.5 pr-11 py-2.5 rounded-lg text-sm" autocomplete="current-password">
             <button type="button" id="toggle-password-btn"
               class="absolute inset-y-0 right-0 flex items-center px-3 muted hover:text-sky-600 dark:hover:text-sky-400"
-              aria-label="Toggle password visibility" title="Toggle password visibility" onclick="togglePasswordVisibility()">
-              <svg id="eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              aria-label="Toggle password visibility" title="Toggle password visibility"
+              onclick="togglePasswordVisibility()">
+              <svg id="eye-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -89,7 +90,8 @@
             <input type="checkbox" id="remember-me" checked class="rounded border-line status-radio">
             <span>Remember this session</span>
           </label>
-          <button type="button" onclick="openForgotPasswordModal()" class="text-sky-700 dark:text-sky-400 font-medium hover:underline">
+          <button type="button" onclick="openForgotPasswordModal()"
+            class="text-sky-700 dark:text-sky-400 font-medium hover:underline">
             Forgot password?
           </button>
         </div>
@@ -118,8 +120,8 @@
   <!-- FORGOT PASSWORD MODAL -->
   <!-- ========================================================================= -->
   <div id="forgot-password-modal"
-    class="auth-gate-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4"
-    role="dialog" aria-modal="true" aria-labelledby="forgot-modal-title">
+    class="auth-gate-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4" role="dialog"
+    aria-modal="true" aria-labelledby="forgot-modal-title">
     <div class="surface border rounded-xl w-full max-w-md p-6 sm:p-7 relative">
 
       <div class="mb-5">
@@ -157,8 +159,7 @@
   <!-- ========================================================================= -->
   <!-- RESET PASSWORD MODAL -->
   <!-- ========================================================================= -->
-  <div id="reset-password-modal"
-    class="auth-gate-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4"
+  <div id="reset-password-modal" class="auth-gate-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4"
     role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
     <div class="surface border rounded-xl w-full max-w-md p-6 sm:p-7 relative">
 
@@ -212,7 +213,8 @@
       <div>
         <h3 id="idle-modal-title" class="text-base font-bold">Session expiring soon</h3>
         <p class="text-xs muted mt-1.5 leading-relaxed">
-          No activity detected. Your session will end automatically in <span id="idle-countdown-seconds" class="font-bold font-mono text-amber-700 dark:text-amber-400">60</span> seconds.
+          No activity detected. Your session will end automatically in <span id="idle-countdown-seconds"
+            class="font-bold font-mono text-amber-700 dark:text-amber-400">60</span> seconds.
         </p>
       </div>
       <div class="pt-1 flex justify-end">
@@ -312,7 +314,8 @@
     </header>
 
     <!-- Dedicated KPI Metrics Strip -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pt-4 pb-2" aria-label="Infrastructure Summary">
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 pt-4 pb-2"
+      aria-label="Infrastructure Summary">
       <!-- Summary Card 1: Monitored Devices -->
       <div class="surface border rounded-xl p-3.5 sm:p-4 flex flex-col justify-between">
         <div class="flex items-center justify-between gap-2">
@@ -337,20 +340,24 @@
           <span class="font-mono text-[11px] muted">Scheduled today</span>
         </div>
         <div class="mt-2.5 flex items-baseline justify-between gap-2">
-          <strong id="backup-success-rate" class="text-xl sm:text-2xl font-bold tabular-nums text-sky-700 dark:text-sky-400">0%</strong>
+          <strong id="backup-success-rate"
+            class="text-xl sm:text-2xl font-bold tabular-nums text-sky-700 dark:text-sky-400">0%</strong>
           <span id="backup-success-sub" class="text-xs font-mono muted tabular-nums">0 / 0</span>
         </div>
       </div>
 
       <!-- Summary Card 3: Ceph Storage Cluster -->
-      <div id="ceph-health-card" class="surface border rounded-xl p-3.5 sm:p-4 flex flex-col justify-between cursor-help hover:border-sky-500 sm:col-span-2 lg:col-span-1" title="Ceph Cluster Health">
+      <div id="ceph-health-card"
+        class="surface border rounded-xl p-3.5 sm:p-4 flex flex-col justify-between cursor-help hover:border-sky-500 sm:col-span-2 lg:col-span-1"
+        title="Ceph Cluster Health">
         <div class="flex items-center justify-between gap-2">
           <span class="muted text-xs font-semibold">Storage Cluster</span>
           <span class="font-mono text-[11px] muted">Ceph S3</span>
         </div>
         <div class="mt-2.5 flex items-center justify-between gap-2">
           <strong id="ceph-health-status" class="text-xl sm:text-2xl font-bold flex items-center gap-2">
-            <span id="ceph-health-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" aria-hidden="true"></span>
+            <span id="ceph-health-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"
+              aria-hidden="true"></span>
             <span id="ceph-health-label">Checking...</span>
           </strong>
           <span class="text-xs font-mono muted">Object Store</span>
@@ -372,7 +379,8 @@
               class="lg:hidden no-print surface border line rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:border-sky-500"
               title="Search devices" aria-label="Open search" aria-expanded="false">
               <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <span class="hidden sm:inline">Search</span>
               <span id="device-search-active-dot" class="hidden w-2 h-2 rounded-full bg-sky-500"></span>
@@ -382,14 +390,13 @@
               <div class="relative w-full">
                 <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none muted">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                   </svg>
                 </span>
                 <input id="device-search-input" type="search"
                   class="w-44 sm:w-56 md:w-64 lg:w-64 xl:w-72 pl-9 pr-8 py-2 text-xs sm:text-sm surface border line rounded-lg"
-                  placeholder="Search hostname, IP, model..."
-                  aria-label="Search network devices"
-                  autocomplete="off">
+                  placeholder="Search hostname, IP, model..." aria-label="Search network devices" autocomplete="off">
                 <button id="device-search-clear-btn" type="button"
                   class="hidden absolute inset-y-0 right-0 flex items-center pr-2.5 muted hover:text-inherit text-xs"
                   title="Clear search" aria-label="Clear search query">
@@ -405,16 +412,6 @@
               </button>
             </div>
           </div>
-
-          <button id="export-btn" type="button"
-            class="no-print surface border line rounded-lg px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:border-sky-500 flex-shrink-0"
-            title="Export backup audit records to Excel (.xlsx) or PDF">
-            <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span>Export</span>
-          </button>
         </div>
       </div>
 
@@ -445,7 +442,8 @@
       <!-- Live Notice bar for feedback -->
       <div class="mt-4 min-h-6 flex items-center gap-2">
         <div id="notice-dot" class="w-2 h-2 rounded-full bg-sky-500 hidden" aria-hidden="true"></div>
-        <p id="notice" class="text-xs sm:text-sm muted" role="status" aria-live="polite">Ready. Device status is synchronized with Zabbix monitoring.</p>
+        <p id="notice" class="text-xs sm:text-sm muted" role="status" aria-live="polite">Ready. Device status is
+          synchronized with Zabbix monitoring.</p>
       </div>
     </main>
 
@@ -462,8 +460,7 @@
   <div id="backup-history-dialog"
     class="dialog-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 transition-all" role="dialog"
     aria-modal="true" aria-labelledby="history-modal-title">
-    <div
-      class="surface border w-full max-w-5xl rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
+    <div class="surface border w-full max-w-5xl rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
 
       <!-- Header with Device Info & Close Button -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
@@ -485,7 +482,8 @@
         </div>
 
         <button id="history-close-x" type="button"
-          class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors" title="Close">
+          class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors"
+          title="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -499,15 +497,20 @@
           <strong id="history-stat-total" class="text-base font-extrabold mt-0.5 font-mono">0</strong>
         </div>
         <div class="surface border line rounded-xl p-2.5 soft flex flex-col">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Success Rate</span>
-          <strong id="history-stat-success-rate" class="text-base font-extrabold mt-0.5 font-mono text-emerald-600 dark:text-emerald-400">100%</strong>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Success
+            Rate</span>
+          <strong id="history-stat-success-rate"
+            class="text-base font-extrabold mt-0.5 font-mono text-emerald-600 dark:text-emerald-400">100%</strong>
         </div>
         <div class="surface border line rounded-xl p-2.5 soft flex flex-col">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Failed / Skipped</span>
-          <strong id="history-stat-failed" class="text-base font-extrabold mt-0.5 font-mono text-rose-600 dark:text-rose-400">0</strong>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Failed /
+            Skipped</span>
+          <strong id="history-stat-failed"
+            class="text-base font-extrabold mt-0.5 font-mono text-rose-600 dark:text-rose-400">0</strong>
         </div>
         <div class="surface border line rounded-xl p-2.5 soft flex flex-col">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Last Execution</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Last
+            Execution</span>
           <strong id="history-stat-last" class="text-xs font-semibold mt-1 truncate">None</strong>
         </div>
       </div>
@@ -515,20 +518,28 @@
       <!-- Filter Controls & Search Bar -->
       <div class="flex flex-wrap items-center justify-between gap-3 pb-3">
         <!-- Filter Tabs -->
-        <div class="flex items-center gap-1.5 p-1 rounded-xl soft border line text-xs font-semibold overflow-x-auto max-w-full">
-          <button type="button" class="history-tab active px-3 py-1.5 rounded-lg transition-all" data-tab="all" onclick="filterHistoryTab('all')">
+        <div
+          class="flex items-center gap-1.5 p-1 rounded-xl soft border line text-xs font-semibold overflow-x-auto max-w-full">
+          <button type="button" class="history-tab active px-3 py-1.5 rounded-lg transition-all" data-tab="all"
+            onclick="filterHistoryTab('all')">
             All (<span id="history-count-all">0</span>)
           </button>
-          <button type="button" class="history-tab px-3 py-1.5 rounded-lg transition-all" data-tab="scheduled" onclick="filterHistoryTab('scheduled')">
+          <button type="button" class="history-tab px-3 py-1.5 rounded-lg transition-all" data-tab="scheduled"
+            onclick="filterHistoryTab('scheduled')">
             Schedule (<span id="history-count-sched">0</span>)
           </button>
-          <button type="button" class="history-tab px-3 py-1.5 rounded-lg transition-all" data-tab="manual" onclick="filterHistoryTab('manual')">
+          <button type="button" class="history-tab px-3 py-1.5 rounded-lg transition-all" data-tab="manual"
+            onclick="filterHistoryTab('manual')">
             Manual (<span id="history-count-manual">0</span>)
           </button>
-          <button type="button" class="history-tab px-3 py-1.5 rounded-lg transition-all text-emerald-600 dark:text-emerald-400" data-tab="success" onclick="filterHistoryTab('success')">
+          <button type="button"
+            class="history-tab px-3 py-1.5 rounded-lg transition-all text-emerald-600 dark:text-emerald-400"
+            data-tab="success" onclick="filterHistoryTab('success')">
             Success (<span id="history-count-success">0</span>)
           </button>
-          <button type="button" class="history-tab px-3 py-1.5 rounded-lg transition-all text-rose-600 dark:text-rose-400" data-tab="failed" onclick="filterHistoryTab('failed')">
+          <button type="button"
+            class="history-tab px-3 py-1.5 rounded-lg transition-all text-rose-600 dark:text-rose-400" data-tab="failed"
+            onclick="filterHistoryTab('failed')">
             Failed (<span id="history-count-failed">0</span>)
           </button>
         </div>
@@ -567,7 +578,8 @@
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">CHANGE</th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">SIZE</th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">DURATION</th>
-              <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">RETENTION &amp; SHA-256</th>
+              <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">RETENTION &amp; SHA-256
+              </th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">DIAGNOSTICS / LOG</th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted text-right">ACTION</th>
             </tr>
@@ -600,8 +612,7 @@
   <div id="download-dialog"
     class="dialog-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 transition-all" role="dialog"
     aria-modal="true" aria-labelledby="download-title">
-    <div
-      class="surface border w-full max-w-4xl rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
+    <div class="surface border w-full max-w-4xl rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
 
       <!-- Header with Device Info & Close Button -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
@@ -619,7 +630,8 @@
         </div>
 
         <button id="download-close-x" type="button"
-          class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors" title="Close">
+          class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors"
+          title="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -630,18 +642,21 @@
       <div class="py-3.5 space-y-3 border-b line">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <!-- Policy Switcher Tabs -->
-          <div class="flex items-center p-1 rounded-xl soft border line text-xs font-semibold overflow-x-auto max-w-full">
+          <div
+            class="flex items-center p-1 rounded-xl soft border line text-xs font-semibold overflow-x-auto max-w-full">
             <button id="tab-policy-31" type="button" class="policy-tab active px-3.5 py-1.5 rounded-lg transition-all"
               onclick="switchDownloadPolicy('31')">
               <span>31 Days Retention</span>
               <span id="count-badge-31"
-                class="ml-1.5 opacity-90 font-mono text-[10px] bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">31 files</span>
+                class="ml-1.5 opacity-90 font-mono text-[10px] bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">31
+                files</span>
             </button>
             <button id="tab-policy-smart" type="button" class="policy-tab px-3.5 py-1.5 rounded-lg transition-all"
               onclick="switchDownloadPolicy('smart')">
               <span>Smart Retention</span>
               <span id="count-badge-smart"
-                class="ml-1.5 opacity-90 font-mono text-[10px] bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">26 archives</span>
+                class="ml-1.5 opacity-90 font-mono text-[10px] bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">26
+                archives</span>
             </button>
           </div>
 
@@ -659,7 +674,8 @@
         </div>
 
         <!-- Policy Description banner -->
-        <div id="policy-banner" class="text-xs p-3 rounded-xl border line soft flex flex-wrap items-center justify-between gap-2">
+        <div id="policy-banner"
+          class="text-xs p-3 rounded-xl border line soft flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-sky-500"></span>
             <span id="policy-banner-text" class="font-medium">
@@ -710,8 +726,7 @@
             </svg>
             <span>Download Manifest Index (.txt)</span>
           </button>
-          <button id="download-close-btn" type="button"
-            class="btn-primary rounded-xl px-5 py-2 font-bold shadow-md">
+          <button id="download-close-btn" type="button" class="btn-primary rounded-xl px-5 py-2 font-bold shadow-md">
             Close
           </button>
         </div>
@@ -733,7 +748,8 @@
           <p id="schedule-device" class="muted text-sm mt-1 font-medium"></p>
         </div>
         <button id="schedule-close-x" type="button" onclick="closeDialog(document.getElementById('schedule-dialog'))"
-          class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors" title="Close">
+          class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors"
+          title="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -748,7 +764,8 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label for="schedule-hour" class="block text-[11px] font-semibold muted mb-1">Hour (24h)</label>
-              <select id="schedule-hour" class="w-full rounded-xl px-3 py-2 text-sm surface border line font-mono font-medium focus:outline-none">
+              <select id="schedule-hour"
+                class="w-full rounded-xl px-3 py-2 text-sm surface border line font-mono font-medium focus:outline-none">
                 <option value="00">00:00</option>
                 <option value="01">01:00</option>
                 <option value="02">02:00</option>
@@ -776,8 +793,10 @@
               </select>
             </div>
             <div>
-              <label for="schedule-minute" class="block text-[11px] font-semibold muted mb-1">Minute (5-Min Interval)</label>
-              <select id="schedule-minute" class="w-full rounded-xl px-3 py-2 text-sm surface border line font-mono font-medium focus:outline-none">
+              <label for="schedule-minute" class="block text-[11px] font-semibold muted mb-1">Minute (5-Min
+                Interval)</label>
+              <select id="schedule-minute"
+                class="w-full rounded-xl px-3 py-2 text-sm surface border line font-mono font-medium focus:outline-none">
                 <option value="00">:00</option>
                 <option value="05">:05</option>
                 <option value="10">:10</option>
@@ -794,7 +813,8 @@
             </div>
           </div>
           <input id="schedule-time" type="hidden" value="00:00">
-          <p class="muted text-[11px] mt-1.5">Automated daily recurring backup executed by Celery Beat on the server (aligned to 5-minute slots).</p>
+          <p class="muted text-[11px] mt-1.5">Automated daily recurring backup executed by Celery Beat on the server
+            (aligned to 5-minute slots).</p>
         </div>
 
         <fieldset class="border line rounded-xl p-4">
@@ -810,7 +830,8 @@
             <span class="relative inline-flex ml-1">
               <button id="smart-retention-info-btn" type="button"
                 class="muted soft rounded-full w-5 h-5 text-[11px] font-bold border line flex items-center justify-center"
-                aria-label="Smart Retention details" aria-expanded="false" aria-controls="smart-retention-tooltip">?</button>
+                aria-label="Smart Retention details" aria-expanded="false"
+                aria-controls="smart-retention-tooltip">?</button>
               <span id="smart-retention-tooltip"
                 class="absolute left-6 top-[-10px] z-20 hidden w-64 surface border line rounded-xl p-3 text-xs leading-relaxed shadow-lg"
                 role="tooltip">
@@ -836,7 +857,8 @@
               class="soft border line rounded-xl px-4 py-2.5 text-sm font-semibold hover:border-sky-500">
               Cancel
             </button>
-            <button id="schedule-submit-btn" type="submit" class="btn-primary rounded-xl px-5 py-2.5 text-sm font-bold shadow-md">
+            <button id="schedule-submit-btn" type="submit"
+              class="btn-primary rounded-xl px-5 py-2.5 text-sm font-bold shadow-md">
               Save Schedule
             </button>
           </div>
@@ -851,13 +873,13 @@
   <div id="preferences-dialog"
     class="dialog-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 transition-all" role="dialog"
     aria-modal="true" aria-labelledby="preferences-title">
-    <div
-      class="surface border w-full max-w-3xl rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
+    <div class="surface border w-full max-w-3xl rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
 
       <!-- Header -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl flex items-center justify-center soft border line text-sky-500 flex-shrink-0">
+          <div
+            class="w-11 h-11 rounded-xl flex items-center justify-center soft border line text-sky-500 flex-shrink-0">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -878,7 +900,8 @@
         </div>
 
         <button id="preferences-close-x" type="button"
-          class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors" title="Cancel & Close">
+          class="w-9 h-9 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors"
+          title="Cancel & Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -887,7 +910,7 @@
 
       <!-- Scrollable Form Body -->
       <div class="overflow-y-auto flex-1 my-3 pr-1 space-y-4" style="max-height: 520px;">
-        
+
         <!-- Feedback Alert inside Modal -->
         <div id="account-alert" class="hidden rounded-xl p-3 text-xs font-medium border"></div>
 
@@ -946,14 +969,16 @@
               </h3>
               <p class="muted text-[11px] mt-0.5">Admins can register new accounts with Admin or Visitor roles.</p>
             </div>
-            <span class="font-mono text-[10px] font-bold text-purple-600 dark:text-purple-400 bg-purple-500/10 border border-purple-500/30 px-2 py-0.5 rounded-full">
+            <span
+              class="font-mono text-[10px] font-bold text-purple-600 dark:text-purple-400 bg-purple-500/10 border border-purple-500/30 px-2 py-0.5 rounded-full">
               Admin Only
             </span>
           </div>
 
           <!-- Add User Form with Clean Responsive Grid -->
           <div class="p-3.5 rounded-xl border line surface space-y-2.5">
-            <span class="text-[11px] font-bold block text-muted uppercase tracking-wider">New User Registration Form</span>
+            <span class="text-[11px] font-bold block text-muted uppercase tracking-wider">New User Registration
+              Form</span>
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
               <div class="sm:col-span-3">
                 <label for="new-user-name" class="block text-[11px] font-semibold muted mb-1">Username</label>
@@ -1018,9 +1043,11 @@
         </div>
 
         <!-- Visitor Notice (Shown only if logged in as Visitor) -->
-        <div id="visitor-user-notice" class="hidden p-3.5 rounded-xl border line soft text-xs text-muted leading-relaxed">
+        <div id="visitor-user-notice"
+          class="hidden p-3.5 rounded-xl border line soft text-xs text-muted leading-relaxed">
           <strong class="text-amber-500 font-bold block mb-0.5">Account Access (Visitor):</strong>
-          Your account has <em>Visitor</em> (Read-only) privileges. You may update your own password in the form above, but registering and removing other users requires <em>Admin</em> privileges.
+          Your account has <em>Visitor</em> (Read-only) privileges. You may update your own password in the form above,
+          but registering and removing other users requires <em>Admin</em> privileges.
         </div>
 
       </div>
@@ -1052,15 +1079,15 @@
   <!-- EXPORT BACKUP AUDIT REPORT MODAL (CSV & PDF with Date Range & Charts)     -->
   <!-- ========================================================================= -->
   <div id="export-dialog"
-    class="dialog-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 transition-all" role="dialog"
+    class="dialog-backdrop fixed inset-0 z-[60] hidden items-center justify-center p-4 transition-all" role="dialog"
     aria-modal="true" aria-labelledby="export-dialog-title">
-    <div
-      class="surface border w-full max-w-lg rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
+    <div class="surface border w-full max-w-lg rounded-2xl p-4 sm:p-7 shadow-2xl relative max-h-[92vh] flex flex-col">
 
       <!-- Header -->
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
         <div class="flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl flex items-center justify-center soft border line text-sky-500 flex-shrink-0">
+          <div
+            class="w-11 h-11 rounded-xl flex items-center justify-center soft border line text-sky-500 flex-shrink-0">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -1106,7 +1133,8 @@
             </button>
           </div>
           <p id="export-format-desc" class="muted text-[11px] mt-1.5 leading-relaxed">
-            Exports formatted Microsoft Excel (.xlsx) spreadsheet with styled headers, KPI summary cards, SLA rates, auto-fit columns, and complete execution audit metadata.
+            Exports formatted Microsoft Excel (.xlsx) spreadsheet with styled headers, KPI summary cards, SLA rates,
+            auto-fit columns, and complete execution audit metadata.
           </p>
         </div>
 
@@ -1200,8 +1228,8 @@
   <!-- AUDIT & SECURITY LOGS MONITORING MODAL                                    -->
   <!-- ========================================================================= -->
   <div id="audit-logs-dialog"
-    class="dialog-backdrop fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 transition-all" role="dialog"
-    aria-modal="true" aria-labelledby="audit-logs-dialog-title">
+    class="dialog-backdrop fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 transition-all"
+    role="dialog" aria-modal="true" aria-labelledby="audit-logs-dialog-title">
     <div class="surface border w-full max-w-6xl rounded-2xl p-4 sm:p-6 shadow-2xl relative max-h-[94vh] flex flex-col">
 
       <!-- Header -->
@@ -1214,22 +1242,15 @@
         </div>
 
         <div class="flex items-center gap-2">
-          <!-- Export Buttons -->
-          <button type="button" onclick="exportAuditLogs('xlsx')"
-            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm transition-all"
-            title="Export filtered audit logs to Excel (.xlsx)">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          <!-- Export Button -->
+          <button id="export-btn" type="button"
+            class="no-print surface border line rounded-lg px-3 sm:px-3.5 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:border-sky-500 flex-shrink-0"
+            title="Export backup audit records to Excel (.xlsx) or PDF">
+            <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            <span>Excel</span>
-          </button>
-          <button type="button" onclick="exportAuditLogs('pdf')"
-            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 shadow-sm transition-all"
-            title="Export filtered audit logs to formal PDF (.pdf)">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-            </svg>
-            <span>PDF</span>
+            <span>Export</span>
           </button>
           <button type="button" onclick="closeAuditLogsModal()"
             class="w-8 h-8 rounded-xl soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500 transition-colors ml-1"
@@ -1255,11 +1276,13 @@
         </div>
         <div class="surface border rounded-xl p-3 shadow-xs">
           <span class="muted text-[10px] font-bold uppercase tracking-wider block">Failed Logins</span>
-          <span id="kpi-logs-failed-logins" class="text-xl font-bold font-mono tracking-tight block mt-1 text-amber-500">0</span>
+          <span id="kpi-logs-failed-logins"
+            class="text-xl font-bold font-mono tracking-tight block mt-1 text-amber-500">0</span>
         </div>
         <div class="surface border rounded-xl p-3 shadow-xs">
           <span class="muted text-[10px] font-bold uppercase tracking-wider block">System Errors</span>
-          <span id="kpi-logs-errors" class="text-xl font-bold font-mono tracking-tight block mt-1 text-rose-500">0</span>
+          <span id="kpi-logs-errors"
+            class="text-xl font-bold font-mono tracking-tight block mt-1 text-rose-500">0</span>
         </div>
       </div>
 
@@ -1311,7 +1334,8 @@
 
         <!-- Search Box -->
         <div class="flex-1 min-w-[150px]">
-          <input type="text" id="logs-search-input" placeholder="Search by Log ID (LOG-000042), Request ID, IP, user, message..."
+          <input type="text" id="logs-search-input"
+            placeholder="Search by Log ID (LOG-000042), Request ID, IP, user, message..."
             class="w-full px-3 py-1.5 rounded-lg soft border line text-xs focus:outline-none"
             onkeydown="if(event.key==='Enter'){loadAuditLogs(1);loadAuditLogStats();}" />
         </div>
@@ -1320,7 +1344,8 @@
         <button id="audit-logs-refresh-btn" type="button" onclick="loadAuditLogs(1);loadAuditLogStats();"
           class="btn-primary px-3.5 py-1.5 rounded-lg text-xs font-bold shadow-xs flex items-center gap-1">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
           <span>Apply</span>
         </button>
@@ -1383,18 +1408,22 @@
         </button>
       </div>
       <!-- ID & Correlation Summary -->
-      <div class="mt-3 p-2.5 rounded-xl soft border line flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+      <div
+        class="mt-3 p-2.5 rounded-xl soft border line flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
         <div class="flex items-center gap-1.5">
           <span class="text-muted text-[10px] uppercase font-bold">Log ID:</span>
-          <span id="log-detail-id-badge" class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold">-</span>
+          <span id="log-detail-id-badge"
+            class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold">-</span>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="text-muted text-[10px] uppercase font-bold">Request ID:</span>
-          <span id="log-detail-req-badge" class="px-2 py-0.5 rounded bg-slate-500/15 text-slate-600 dark:text-slate-300 select-all">-</span>
+          <span id="log-detail-req-badge"
+            class="px-2 py-0.5 rounded bg-slate-500/15 text-slate-600 dark:text-slate-300 select-all">-</span>
         </div>
       </div>
       <div class="flex-1 overflow-y-auto my-3">
-        <pre id="log-detail-json" class="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto leading-relaxed whitespace-pre-wrap"></pre>
+        <pre id="log-detail-json"
+          class="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto leading-relaxed whitespace-pre-wrap"></pre>
       </div>
       <div class="pt-2 text-right">
         <button type="button" onclick="closeLogDetailModal()"
@@ -1416,9 +1445,12 @@
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
         <div>
           <h2 id="s3-dialog-title" class="text-xl font-bold leading-tight">S3 Storage Management</h2>
-          <p class="muted text-xs mt-1">Configure S3 bucket endpoints, repository encryption keys, and active storage pool</p>
+          <p class="muted text-xs mt-1">Configure S3 bucket endpoints, repository encryption keys, and active storage
+            pool</p>
         </div>
-        <button id="s3-close-x" type="button" class="w-9 h-9 rounded-lg soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500" aria-label="Close S3 Storage Management" title="Close">
+        <button id="s3-close-x" type="button"
+          class="w-9 h-9 rounded-lg soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500"
+          aria-label="Close S3 Storage Management" title="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -1437,10 +1469,13 @@
               Active Storage Repository
             </span>
             <div class="flex items-center gap-2">
-              <span id="s3-active-badge" class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border border-slate-500/30 bg-slate-500/10 text-slate-600 dark:text-slate-400">
+              <span id="s3-active-badge"
+                class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border border-slate-500/30 bg-slate-500/10 text-slate-600 dark:text-slate-400">
                 NOT CONNECTED
               </span>
-              <button id="s3-disconnect-btn" type="button" class="hidden soft border border-red-500/30 hover:bg-red-500/10 text-red-600 dark:text-red-400 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors" title="Disconnect currently active repository">
+              <button id="s3-disconnect-btn" type="button"
+                class="hidden soft border border-red-500/30 hover:bg-red-500/10 text-red-600 dark:text-red-400 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors"
+                title="Disconnect currently active repository">
                 Disconnect Repository
               </button>
             </div>
@@ -1448,7 +1483,8 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
               <span class="text-[11px] muted block">Repository Name:</span>
-              <strong id="s3-active-name" class="font-semibold text-slate-800 dark:text-slate-100">Not Connected</strong>
+              <strong id="s3-active-name" class="font-semibold text-slate-800 dark:text-slate-100">Not
+                Connected</strong>
             </div>
             <div>
               <span class="text-[11px] muted block">Target Bucket:</span>
@@ -1463,8 +1499,10 @@
               <span id="s3-active-snapshots-count" class="font-bold text-sky-600 dark:text-sky-400">0 snapshot(s)</span>
             </div>
           </div>
-          <div class="p-2.5 rounded-lg bg-slate-500/5 border border-slate-500/20 text-[11px] text-slate-700 dark:text-slate-300">
-            <strong>Storage Note:</strong> Switching or disconnecting repositories updates visible snapshot and retention scopes in the dashboard without deleting database history.
+          <div
+            class="p-2.5 rounded-lg bg-slate-500/5 border border-slate-500/20 text-[11px] text-slate-700 dark:text-slate-300">
+            <strong>Storage Note:</strong> Switching or disconnecting repositories updates visible snapshot and
+            retention scopes in the dashboard without deleting database history.
           </div>
         </div>
 
@@ -1486,7 +1524,9 @@
                 </tr>
               </thead>
               <tbody id="s3-repos-tbody" class="divide-y line">
-                <tr><td colspan="5" class="py-3 text-center muted">Loading repositories...</td></tr>
+                <tr>
+                  <td colspan="5" class="py-3 text-center muted">Loading repositories...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -1526,12 +1566,14 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label for="s3-input-access-key" class="block text-[11px] font-semibold muted mb-1">Access Key ID</label>
+                <label for="s3-input-access-key" class="block text-[11px] font-semibold muted mb-1">Access Key
+                  ID</label>
                 <input id="s3-input-access-key" type="text" placeholder="Access Key ID" required
                   class="w-full py-2 px-3 rounded-xl text-xs font-mono surface border line">
               </div>
               <div>
-                <label for="s3-input-secret-key" class="block text-[11px] font-semibold muted mb-1">Secret Access Key</label>
+                <label for="s3-input-secret-key" class="block text-[11px] font-semibold muted mb-1">Secret Access
+                  Key</label>
                 <input id="s3-input-secret-key" type="password" placeholder="Secret Access Key" required
                   class="w-full py-2 px-3 rounded-xl text-xs font-mono surface border line">
               </div>
@@ -1568,23 +1610,29 @@
 
           <!-- Step 2: Dynamic Master Password Section (revealed after successful connection test) -->
           <div id="s3-step2-container" class="hidden p-3.5 rounded-xl border border-sky-500/30 bg-sky-500/5 space-y-3">
-            <div id="s3-step2-status" class="text-xs font-semibold text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
+            <div id="s3-step2-status"
+              class="text-xs font-semibold text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
               <!-- Rendered via JS -->
             </div>
 
             <!-- Case A: Empty / Brand New Bucket (Initialize) -->
             <div id="s3-init-case" class="hidden space-y-3">
               <p class="text-xs muted">
-                Uninitialized bucket detected. Set a <strong>Master Password</strong> to encrypt and initialize the repository manifest (<code class="font-mono text-[11px]">repo_manifest.enc</code>).
+                Uninitialized bucket detected. Set a <strong>Master Password</strong> to encrypt and initialize the
+                repository manifest (<code class="font-mono text-[11px]">repo_manifest.enc</code>).
               </p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label for="s3-master-pass" class="block text-[11px] font-semibold muted mb-1">New Master Password</label>
-                  <input id="s3-master-pass" type="password" placeholder="Minimum 8 characters" class="w-full py-2 px-3 rounded-xl text-xs font-mono surface border line">
+                  <label for="s3-master-pass" class="block text-[11px] font-semibold muted mb-1">New Master
+                    Password</label>
+                  <input id="s3-master-pass" type="password" placeholder="Minimum 8 characters"
+                    class="w-full py-2 px-3 rounded-xl text-xs font-mono surface border line">
                 </div>
                 <div>
-                  <label for="s3-confirm-pass" class="block text-[11px] font-semibold muted mb-1">Confirm Master Password</label>
-                  <input id="s3-confirm-pass" type="password" placeholder="Re-enter master password" class="w-full py-2 px-3 rounded-xl text-xs font-mono surface border line">
+                  <label for="s3-confirm-pass" class="block text-[11px] font-semibold muted mb-1">Confirm Master
+                    Password</label>
+                  <input id="s3-confirm-pass" type="password" placeholder="Re-enter master password"
+                    class="w-full py-2 px-3 rounded-xl text-xs font-mono surface border line">
                 </div>
               </div>
               <button id="s3-init-btn" type="button"
@@ -1596,11 +1644,14 @@
             <!-- Case B: Existing Repository Detected (Unlock & Mount) -->
             <div id="s3-unlock-case" class="hidden space-y-3">
               <p class="text-xs muted">
-                Encrypted repository manifest found. Enter the <strong>Master Password</strong> to unlock and mount this repository.
+                Encrypted repository manifest found. Enter the <strong>Master Password</strong> to unlock and mount this
+                repository.
               </p>
               <div>
-                <label for="s3-unlock-pass" class="block text-[11px] font-semibold muted mb-1">Repository Master Password</label>
-                <input id="s3-unlock-pass" type="password" placeholder="Enter master password" class="w-full sm:w-1/2 py-2 px-3 rounded-xl text-xs font-mono surface border line">
+                <label for="s3-unlock-pass" class="block text-[11px] font-semibold muted mb-1">Repository Master
+                  Password</label>
+                <input id="s3-unlock-pass" type="password" placeholder="Enter master password"
+                  class="w-full sm:w-1/2 py-2 px-3 rounded-xl text-xs font-mono surface border line">
               </div>
               <button id="s3-unlock-btn" type="button"
                 class="btn-primary rounded-xl px-5 py-2 font-bold text-xs shadow-md flex items-center gap-1.5">
@@ -1626,7 +1677,8 @@
     role="dialog" aria-modal="true" aria-labelledby="s3-test-modal-title">
     <div class="surface relative w-full max-w-md rounded-xl border line overflow-hidden p-5 space-y-4">
       <div class="flex items-start gap-3.5">
-        <div id="s3-test-modal-icon-container" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border">
+        <div id="s3-test-modal-icon-container"
+          class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border">
           <!-- Success / Error Icon rendered via JS -->
         </div>
         <div class="flex-1 min-w-0">
@@ -1637,7 +1689,9 @@
             S3 endpoint verification report
           </p>
         </div>
-        <button id="s3-test-modal-close-x" type="button" class="muted hover:text-inherit soft rounded-lg p-1.5 border line" aria-label="Close test result" title="Close">
+        <button id="s3-test-modal-close-x" type="button"
+          class="muted hover:text-inherit soft rounded-lg p-1.5 border line" aria-label="Close test result"
+          title="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -1669,7 +1723,9 @@
           <h2 id="workers-dialog-title" class="text-xl font-bold leading-tight">Backup Worker Management</h2>
           <p class="muted text-xs mt-1">Manage built-in network drivers and custom SSH CLI backup workers</p>
         </div>
-        <button id="workers-close-x" type="button" class="w-9 h-9 rounded-lg soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500" aria-label="Close Backup Worker Management" title="Close">
+        <button id="workers-close-x" type="button"
+          class="w-9 h-9 rounded-lg soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500"
+          aria-label="Close Backup Worker Management" title="Close">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -1706,7 +1762,9 @@
                 </tr>
               </thead>
               <tbody id="workers-table-body" class="divide-y line">
-                <tr><td colspan="5" class="py-4 text-center muted">Loading workers...</td></tr>
+                <tr>
+                  <td colspan="5" class="py-4 text-center muted">Loading workers...</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -1716,12 +1774,14 @@
         <div id="workers-form-section" class="hidden p-4 rounded-xl soft border line space-y-4">
           <div class="flex items-center justify-between border-b line pb-3">
             <div class="flex items-center gap-2">
-              <button id="worker-back-to-list-btn" type="button" class="muted hover:text-inherit soft rounded-lg p-1.5 border line" title="Back to list">
+              <button id="worker-back-to-list-btn" type="button"
+                class="muted hover:text-inherit soft rounded-lg p-1.5 border line" title="Back to list">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
-              <h3 id="worker-form-title" class="text-xs font-bold uppercase tracking-wider">Add Custom Backup Worker</h3>
+              <h3 id="worker-form-title" class="text-xs font-bold uppercase tracking-wider">Add Custom Backup Worker
+              </h3>
             </div>
             <span class="text-[11px] muted">Parametric SSH Driver</span>
           </div>
@@ -1740,7 +1800,8 @@
               <option value="fortinet_fortios">Fortinet FortiGate Firewall (CLI) - show full-configuration</option>
               <option value="sangfor_ngaf_cli">Sangfor NGAF Firewall (CLI) - show running-configuration</option>
             </select>
-            <span class="text-[10px] muted block">Selecting a template auto-populates command sequences, paging handling, line cleanup, and validation parameters below.</span>
+            <span class="text-[10px] muted block">Selecting a template auto-populates command sequences, paging
+              handling, line cleanup, and validation parameters below.</span>
           </div>
 
           <form id="worker-editor-form" class="space-y-3.5" onsubmit="return false;">
@@ -1748,7 +1809,8 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label for="worker-field-key" class="block text-[11px] font-semibold muted mb-1">Driver Key (Unique Identifier)</label>
+                <label for="worker-field-key" class="block text-[11px] font-semibold muted mb-1">Driver Key (Unique
+                  Identifier)</label>
                 <input id="worker-field-key" type="text" placeholder="e.g. huawei_vrp" required
                   class="w-full py-2 px-3 rounded-xl text-xs font-mono">
                 <span class="text-[10px] muted">Lowercase and underscore only.</span>
@@ -1763,44 +1825,60 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label for="worker-field-vendor" class="block text-[11px] font-semibold muted mb-1">Vendor Hint (Optional)</label>
-                <input id="worker-field-vendor" type="text" placeholder="e.g. Huawei" class="w-full py-2 px-3 rounded-xl text-xs">
+                <label for="worker-field-vendor" class="block text-[11px] font-semibold muted mb-1">Vendor Hint
+                  (Optional)</label>
+                <input id="worker-field-vendor" type="text" placeholder="e.g. Huawei"
+                  class="w-full py-2 px-3 rounded-xl text-xs">
               </div>
               <div>
-                <label for="worker-field-model" class="block text-[11px] font-semibold muted mb-1">Model / Series Hint (Optional)</label>
-                <input id="worker-field-model" type="text" placeholder="e.g. S5700 Series" class="w-full py-2 px-3 rounded-xl text-xs">
+                <label for="worker-field-model" class="block text-[11px] font-semibold muted mb-1">Model / Series Hint
+                  (Optional)</label>
+                <input id="worker-field-model" type="text" placeholder="e.g. S5700 Series"
+                  class="w-full py-2 px-3 rounded-xl text-xs">
               </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label for="worker-field-port" class="block text-[11px] font-semibold muted mb-1">Default SSH Port</label>
-                <input id="worker-field-port" type="number" value="22" required class="w-full py-2 px-3 rounded-xl text-xs font-mono">
+                <label for="worker-field-port" class="block text-[11px] font-semibold muted mb-1">Default SSH
+                  Port</label>
+                <input id="worker-field-port" type="number" value="22" required
+                  class="w-full py-2 px-3 rounded-xl text-xs font-mono">
               </div>
               <div>
-                <label for="worker-field-conn-timeout" class="block text-[11px] font-semibold muted mb-1">Connection Timeout (s)</label>
-                <input id="worker-field-conn-timeout" type="number" value="15" required class="w-full py-2 px-3 rounded-xl text-xs font-mono">
+                <label for="worker-field-conn-timeout" class="block text-[11px] font-semibold muted mb-1">Connection
+                  Timeout (s)</label>
+                <input id="worker-field-conn-timeout" type="number" value="15" required
+                  class="w-full py-2 px-3 rounded-xl text-xs font-mono">
               </div>
               <div>
-                <label for="worker-field-cmd-timeout" class="block text-[11px] font-semibold muted mb-1">Command Timeout (s)</label>
-                <input id="worker-field-cmd-timeout" type="number" value="30" required class="w-full py-2 px-3 rounded-xl text-xs font-mono">
+                <label for="worker-field-cmd-timeout" class="block text-[11px] font-semibold muted mb-1">Command Timeout
+                  (s)</label>
+                <input id="worker-field-cmd-timeout" type="number" value="30" required
+                  class="w-full py-2 px-3 rounded-xl text-xs font-mono">
               </div>
             </div>
 
             <!-- Privilege Mode / Enable -->
             <div class="p-3 rounded-xl soft border line space-y-2.5">
               <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold">
-                <input id="worker-field-need-enable" type="checkbox" class="rounded text-emerald-500 focus:ring-emerald-500">
-                <span>Requires Elevated Privilege Mode (<code class="font-mono text-[11px]">enable</code> / <code class="font-mono text-[11px]">super</code>)</span>
+                <input id="worker-field-need-enable" type="checkbox"
+                  class="rounded text-emerald-500 focus:ring-emerald-500">
+                <span>Requires Elevated Privilege Mode (<code class="font-mono text-[11px]">enable</code> / <code
+                    class="font-mono text-[11px]">super</code>)</span>
               </label>
               <div id="worker-enable-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label for="worker-field-enable-cmd" class="block text-[11px] font-semibold muted mb-1">Privilege Escalation Command</label>
-                  <input id="worker-field-enable-cmd" type="text" value="enable" class="w-full py-2 px-3 rounded-xl text-xs font-mono">
+                  <label for="worker-field-enable-cmd" class="block text-[11px] font-semibold muted mb-1">Privilege
+                    Escalation Command</label>
+                  <input id="worker-field-enable-cmd" type="text" value="enable"
+                    class="w-full py-2 px-3 rounded-xl text-xs font-mono">
                 </div>
                 <div>
-                  <label for="worker-field-enable-prompt" class="block text-[11px] font-semibold muted mb-1">Elevated Prompt Regex</label>
-                  <input id="worker-field-enable-prompt" type="text" value="[>#]" class="w-full py-2 px-3 rounded-xl text-xs font-mono">
+                  <label for="worker-field-enable-prompt" class="block text-[11px] font-semibold muted mb-1">Elevated
+                    Prompt Regex</label>
+                  <input id="worker-field-enable-prompt" type="text" value="[>#]"
+                    class="w-full py-2 px-3 rounded-xl text-xs font-mono">
                 </div>
               </div>
             </div>
@@ -1808,12 +1886,15 @@
             <!-- Pagination & Backup Extraction -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label for="worker-field-paging-cmd" class="block text-[11px] font-semibold muted mb-1">Disable Paging Command</label>
-                <input id="worker-field-paging-cmd" type="text" placeholder="e.g. terminal length 0" class="w-full py-2 px-3 rounded-xl text-xs font-mono">
+                <label for="worker-field-paging-cmd" class="block text-[11px] font-semibold muted mb-1">Disable Paging
+                  Command</label>
+                <input id="worker-field-paging-cmd" type="text" placeholder="e.g. terminal length 0"
+                  class="w-full py-2 px-3 rounded-xl text-xs font-mono">
                 <span class="text-[10px] muted">CLI command to disable --More-- prompts.</span>
               </div>
               <div>
-                <label for="worker-field-paging-mode" class="block text-[11px] font-semibold muted mb-1">Paging Mode</label>
+                <label for="worker-field-paging-mode" class="block text-[11px] font-semibold muted mb-1">Paging
+                  Mode</label>
                 <select id="worker-field-paging-mode" class="worker-select w-full py-2 px-3 rounded-xl text-xs">
                   <option value="disable_command">Disable Command</option>
                   <option value="interactive_keypress">Interactive Keypress (Spacebar)</option>
@@ -1823,31 +1904,40 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label for="worker-field-backup-cmd" class="block text-[11px] font-semibold muted mb-1">Backup Extraction Command</label>
+                <label for="worker-field-backup-cmd" class="block text-[11px] font-semibold muted mb-1">Backup
+                  Extraction Command</label>
                 <input id="worker-field-backup-cmd" type="text" placeholder="e.g. show running-config" required
                   class="w-full py-2 px-3 rounded-xl text-xs font-mono">
               </div>
               <div>
-                <label for="worker-field-output-ext" class="block text-[11px] font-semibold muted mb-1">Output Extension</label>
+                <label for="worker-field-output-ext" class="block text-[11px] font-semibold muted mb-1">Output
+                  Extension</label>
                 <input id="worker-field-output-ext" type="text" value="cfg" required
                   class="w-full py-2 px-3 rounded-xl text-xs font-mono">
               </div>
             </div>
 
             <div>
-              <label for="worker-field-strip-patterns" class="block text-[11px] font-semibold muted mb-1">Line Strip Regex Patterns (One pattern per line)</label>
-              <textarea id="worker-field-strip-patterns" rows="2" placeholder="^! Last configuration.*&#10;^--More--.*" class="w-full py-2 px-3 rounded-xl text-xs font-mono"></textarea>
-              <span class="text-[10px] muted">Lines matching these regular expressions will be stripped from the saved backup.</span>
+              <label for="worker-field-strip-patterns" class="block text-[11px] font-semibold muted mb-1">Line Strip
+                Regex Patterns (One pattern per line)</label>
+              <textarea id="worker-field-strip-patterns" rows="2" placeholder="^! Last configuration.*&#10;^--More--.*"
+                class="w-full py-2 px-3 rounded-xl text-xs font-mono"></textarea>
+              <span class="text-[10px] muted">Lines matching these regular expressions will be stripped from the saved
+                backup.</span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label for="worker-field-min-length" class="block text-[11px] font-semibold muted mb-1">Minimum Valid Size (Bytes)</label>
-                <input id="worker-field-min-length" type="number" value="50" class="w-full py-2 px-3 rounded-xl text-xs font-mono">
+                <label for="worker-field-min-length" class="block text-[11px] font-semibold muted mb-1">Minimum Valid
+                  Size (Bytes)</label>
+                <input id="worker-field-min-length" type="number" value="50"
+                  class="w-full py-2 px-3 rounded-xl text-xs font-mono">
               </div>
               <div>
-                <label for="worker-field-req-keyword" class="block text-[11px] font-semibold muted mb-1">Required Keyword Validation</label>
-                <input id="worker-field-req-keyword" type="text" placeholder="e.g. sysname or hostname" class="w-full py-2 px-3 rounded-xl text-xs font-mono">
+                <label for="worker-field-req-keyword" class="block text-[11px] font-semibold muted mb-1">Required
+                  Keyword Validation</label>
+                <input id="worker-field-req-keyword" type="text" placeholder="e.g. sysname or hostname"
+                  class="w-full py-2 px-3 rounded-xl text-xs font-mono">
               </div>
             </div>
 
@@ -1855,24 +1945,30 @@
             <div class="p-3 rounded-xl soft border line space-y-2.5">
               <span class="text-xs font-bold uppercase tracking-wider text-emerald-500 flex items-center gap-1.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
                 <span>Live Device Extraction Test (Dry-Run)</span>
               </span>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                 <div>
-                  <label for="worker-test-device-select" class="block text-[11px] font-semibold muted mb-1">Select Target Device</label>
+                  <label for="worker-test-device-select" class="block text-[11px] font-semibold muted mb-1">Select
+                    Target Device</label>
                   <select id="worker-test-device-select" class="worker-select w-full py-1.5 px-2.5 rounded-lg text-xs">
                     <option value="">-- Select Target Device --</option>
                   </select>
                 </div>
                 <div>
-                  <label for="worker-test-password" class="block text-[11px] font-semibold muted mb-1">SSH Password</label>
-                  <input id="worker-test-password" type="password" placeholder="SSH Password" class="w-full py-1.5 px-2.5 rounded-lg text-xs font-mono">
+                  <label for="worker-test-password" class="block text-[11px] font-semibold muted mb-1">SSH
+                    Password</label>
+                  <input id="worker-test-password" type="password" placeholder="SSH Password"
+                    class="w-full py-1.5 px-2.5 rounded-lg text-xs font-mono">
                 </div>
                 <div>
-                  <label for="worker-test-enable-password" class="block text-[11px] font-semibold muted mb-1">Enable Password (If required)</label>
-                  <input id="worker-test-enable-password" type="password" placeholder="Privilege Password" class="w-full py-1.5 px-2.5 rounded-lg text-xs font-mono">
+                  <label for="worker-test-enable-password" class="block text-[11px] font-semibold muted mb-1">Enable
+                    Password (If required)</label>
+                  <input id="worker-test-enable-password" type="password" placeholder="Privilege Password"
+                    class="w-full py-1.5 px-2.5 rounded-lg text-xs font-mono">
                 </div>
               </div>
               <button id="worker-test-btn" type="button"
@@ -1883,7 +1979,9 @@
                 </svg>
                 <span>Run Test Extraction</span>
               </button>
-              <div id="worker-test-preview" class="hidden p-2.5 rounded-lg surface-soft border line font-mono text-[11px] max-h-40 overflow-y-auto whitespace-pre-wrap"></div>
+              <div id="worker-test-preview"
+                class="hidden p-2.5 rounded-lg surface-soft border line font-mono text-[11px] max-h-40 overflow-y-auto whitespace-pre-wrap">
+              </div>
             </div>
 
             <!-- Form Actions -->
@@ -1925,14 +2023,14 @@
       <td class="sticky-col min-w-[170px] sm:min-w-[220px] lg:min-w-[260px] pr-4 sm:pr-5">
         <div class="flex items-center justify-between gap-2.5 w-full min-w-0">
           <span class="row-hostname font-bold text-sm truncate min-w-0 block"></span>
-          <span class="device-retention-pill font-mono text-[9px] sm:text-[10px] px-2 sm:px-2.5 py-0.5 rounded-md border line font-semibold flex-shrink-0 ml-auto text-right"></span>
+          <span
+            class="device-retention-pill font-mono text-[9px] sm:text-[10px] px-2 sm:px-2.5 py-0.5 rounded-md border line font-semibold flex-shrink-0 ml-auto text-right"></span>
         </div>
       </td>
 
       <!-- Status (Active / Non-Active) -->
       <td>
-        <div class="status-cell-wrapper" data-status="active"
-          title="Device status: Active (Read-only)">
+        <div class="status-cell-wrapper" data-status="active" title="Device status: Active (Read-only)">
           <span class="status-indicator-ring">
             <span class="status-indicator-dot"></span>
           </span>
@@ -2003,8 +2101,7 @@
 
       <!-- Backup Status (Clickable: Last Backup Result & Full History Log) -->
       <td>
-        <button
-          type="button"
+        <button type="button"
           class="backup-status-badge no-print rounded-full px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 cursor-pointer border border-slate-500/20 bg-slate-500/10 text-slate-600 dark:text-slate-400 hover:opacity-85"
           title="Click to view full backup execution history log">
           <span class="backup-status-dot w-2 h-2 rounded-full bg-slate-400 inline-block" aria-hidden="true"></span>
@@ -2041,10 +2138,14 @@
       <!-- Action Buttons (Save & Clear) -->
       <td>
         <div class="flex items-center gap-1.5 no-print">
-          <button class="save-btn soft border line muted hover:text-inherit hover:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold" type="button" title="Save device settings">
+          <button
+            class="save-btn soft border line muted hover:text-inherit hover:border-emerald-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+            type="button" title="Save device settings">
             Save
           </button>
-          <button class="clear-btn soft border line muted hover:text-red-600 dark:hover:text-red-400 hover:border-red-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold" type="button" title="Reset/clear backup configuration">
+          <button
+            class="clear-btn soft border line muted hover:text-red-600 dark:hover:text-red-400 hover:border-red-500 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+            type="button" title="Reset/clear backup configuration">
             Clear
           </button>
         </div>
@@ -2071,20 +2172,20 @@
   <!-- LIVE RELOAD CLIENT (Automatically refreshes browser upon file changes)     -->
   <!-- ========================================================================= -->
   <script>
-    (function() {
-      if (window.location.protocol.startsWith('http')) {
-        const evtSource = new EventSource('/live-reload');
-        evtSource.onmessage = function(e) {
-          if (e.data === 'reload') {
-            console.log('[LiveReload] File changes detected, reloading page automatically...');
-            window.location.reload();
-          }
-        };
-        evtSource.onerror = function() {
-          setTimeout(() => {}, 2000);
-        };
-      }
-    })();
+      (function () {
+        if (window.location.protocol.startsWith('http')) {
+          const evtSource = new EventSource('/live-reload');
+          evtSource.onmessage = function (e) {
+            if (e.data === 'reload') {
+              console.log('[LiveReload] File changes detected, reloading page automatically...');
+              window.location.reload();
+            }
+          };
+          evtSource.onerror = function () {
+            setTimeout(() => { }, 2000);
+          };
+        }
+      })();
   </script>
 </body>
 

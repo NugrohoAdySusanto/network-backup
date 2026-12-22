@@ -140,3 +140,41 @@ def test_generate_excel_and_pdf_mocked() -> None:
     )
     assert csv_filename.endswith(".csv")
     assert "MKK-HQ_Router" in csv_str
+
+
+def test_generate_pdf_escapes_xml_special_characters() -> None:
+    from unittest.mock import MagicMock
+
+    mock_db = MagicMock()
+    mock_db.query.return_value.count.return_value = 1
+    now = datetime.now(timezone.utc)
+
+    mock_device = MagicMock()
+    mock_device.hostname = "SW-<Core>&01"
+    mock_device.ip_address = "10.11.0.99"
+    mock_device.vendor = "Ruijie & Co"
+    mock_device.model = "<S2910>"
+
+    mock_job = MagicMock()
+    mock_job.id = 99
+    mock_job.created_at = now
+    mock_job.device = mock_device
+    mock_job.driver_key = "ruijie-switch"
+    mock_job.trigger_type = "manual"
+    mock_job.state = "FAILED"
+    mock_job.change_status = None
+    mock_job.normalized_size_bytes = 0
+    mock_job.content_sha256 = None
+    mock_job.duration_ms = 500
+    mock_job.failure_stage = "<COLLECTION>"
+    mock_job.failure_code = "ERR_<XML>"
+    mock_job.failure_message = "Prompt returned <error> & aborted"
+
+    service = ReportService(mock_db)
+    service.query_jobs = MagicMock(return_value=[mock_job])
+    pdf_bytes, _ = service.generate_pdf(
+        start_dt=now - timedelta(days=1),
+        end_dt=now,
+        user_name="Admin <&>",
+    )
+    assert pdf_bytes.startswith(b"%PDF-")

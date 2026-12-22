@@ -14,7 +14,7 @@ function formatLocalISOString(date) {
   return `${yyyy}-${MM}-${dd}T${hh}:${mm}`;
 }
 
-window.openExportModal = function(initialFormat = 'xlsx') {
+window.openExportModal = function (initialFormat = 'xlsx') {
   currentExportFormat = initialFormat;
   updateExportFormatUI();
 
@@ -23,7 +23,7 @@ window.openExportModal = function(initialFormat = 'xlsx') {
   if (deviceSelect) {
     const devices = window.allDevices || [];
     deviceSelect.innerHTML = `<option value="">All Monitored Devices (${devices.length})</option>` +
-      devices.map(d => `<option value="${d.id}">${d.hostname} (${d.ip_address})</option>`).join("");
+      devices.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.hostname)} (${escapeHtml(d.ip_address)})</option>`).join("");
   }
 
   // Set default: Last 7 Days
@@ -73,12 +73,12 @@ function updateExportFormatUI() {
   }
 }
 
-window.selectExportFormat = function(format) {
+window.selectExportFormat = function (format) {
   currentExportFormat = format;
   updateExportFormatUI();
 };
 
-window.setExportPreset = function(preset) {
+window.setExportPreset = function (preset) {
   const now = new Date();
   const startInput = document.getElementById("export-start-date");
   const endInput = document.getElementById("export-end-date");
@@ -112,7 +112,7 @@ window.setExportPreset = function(preset) {
   });
 };
 
-window.handleExportSubmit = async function(event) {
+window.handleExportSubmit = async function (event) {
   event.preventDefault();
 
   const startVal = document.getElementById("export-start-date")?.value;

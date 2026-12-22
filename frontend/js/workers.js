@@ -152,16 +152,17 @@ async function loadWorkersTable() {
     }
 
     tbody.innerHTML = cachedDrivers.map(d => {
-      const isCustom = d.is_custom === true;
+      const isCustom = d.is_builtin === false;
       const typeBadge = isCustom
         ? `<span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">CUSTOM SSH</span>`
         : `<span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">BUILT-IN</span>`;
 
+      const safeKey = escapeHtml(d.key);
       const actions = isCustom
         ? `
           <div class="flex items-center justify-end gap-1.5">
-            <button type="button" class="worker-edit-btn soft border line hover:border-sky-500 rounded-lg px-2.5 py-1 text-[11px] font-bold text-sky-600 dark:text-sky-400 transition-colors" data-id="${d.id || d.key}">Edit</button>
-            <button type="button" class="worker-del-btn soft border line hover:border-red-500 rounded-lg px-2.5 py-1 text-[11px] font-bold text-red-600 dark:text-red-400 transition-colors" data-id="${d.id || d.key}">Delete</button>
+            <button type="button" class="worker-edit-btn soft border line hover:border-sky-500 rounded-lg px-2.5 py-1 text-[11px] font-bold text-sky-600 dark:text-sky-400 transition-colors" data-key="${safeKey}">Edit</button>
+            <button type="button" class="worker-del-btn soft border line hover:border-red-500 rounded-lg px-2.5 py-1 text-[11px] font-bold text-red-600 dark:text-red-400 transition-colors" data-key="${safeKey}">Delete</button>
           </div>
         `
         : `<span class="muted text-[11px] font-mono">Protected</span>`;
@@ -184,18 +185,18 @@ async function loadWorkersTable() {
 
     tbody.querySelectorAll(".worker-edit-btn").forEach(btn => {
       btn.addEventListener("click", () => {
-        const id = btn.getAttribute("data-id");
-        const found = cachedDrivers.find(d => (d.id == id || d.key == id));
+        const key = btn.getAttribute("data-key");
+        const found = cachedDrivers.find(d => d.key === key);
         if (found) openWorkerForm(found);
       });
     });
 
     tbody.querySelectorAll(".worker-del-btn").forEach(btn => {
       btn.addEventListener("click", async () => {
-        const id = btn.getAttribute("data-id");
+        const key = btn.getAttribute("data-key");
         if (!confirm("Are you sure you want to delete this custom backup worker?")) return;
         try {
-          await window.api.drivers.deleteCustom(id);
+          await window.api.drivers.deleteCustom(key);
           showWorkerAlert("Custom worker driver removed successfully.", true);
           await loadWorkersTable();
           if (window.devicesModule && window.devicesModule.loadDevices) {
@@ -220,7 +221,7 @@ async function populateTestDeviceSelect() {
     cachedDevices = res?.items || [];
     select.innerHTML = `<option value="">-- Select Target Device --</option>` +
       cachedDevices.map(d => `<option value="${d.id}">${escapeHtml(d.hostname)} (${escapeHtml(d.ip_address)}) [${escapeHtml(d.vendor || 'Unknown')}]</option>`).join("");
-  } catch (_) {}
+  } catch (_) { }
 }
 
 function applyWorkerTemplate(templateKey) {
@@ -269,7 +270,7 @@ function openWorkerForm(driver = null) {
 
   if (driver) {
     titleEl.textContent = `Edit Worker: ${driver.label || driver.key}`;
-    document.getElementById("worker-edit-id").value = driver.id || driver.key;
+    document.getElementById("worker-edit-id").value = driver.key;
     keyInput.value = driver.key;
     keyInput.disabled = true;
     document.getElementById("worker-field-label").value = driver.label || "";
@@ -360,15 +361,15 @@ async function handleSaveWorker() {
   const payload = {
     key,
     label,
-    vendor_hint: vendor || null,
-    model_hint: model || null,
+    vendor_hint: vendor || "Generic",
+    model_hint: model || "Network Device",
     transport: "ssh",
     default_port: port,
     connect_timeout: connTimeout,
     command_timeout: cmdTimeout,
     need_enable: needEnable,
-    enable_command: enableCmd || null,
-    enable_prompt_pattern: enablePrompt || null,
+    enable_command: enableCmd || "enable",
+    enable_prompt_pattern: enablePrompt || "[#$]",
     disable_paging_command: pagingCmd || null,
     paging_mode: pagingMode,
     backup_command: backupCmd,
@@ -492,15 +493,6 @@ async function openWorkersDialog() {
 function closeWorkersDialog() {
   const dialog = document.getElementById("workers-management-dialog");
   window.closeDialog(dialog);
-}
-
-function escapeHtml(str) {
-  if (!str) return "";
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 document.addEventListener("DOMContentLoaded", () => {

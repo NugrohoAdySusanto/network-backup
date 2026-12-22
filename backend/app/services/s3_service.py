@@ -136,13 +136,9 @@ class S3Service:
 
     def get_encryption_dek(self, master_password: str) -> str:
         """
-        Resolves the repository Data Encryption Key (DEK).
-        Envelope encryption model:
-        - Master password acts as KEK (Key Encryption Key) wrapping the repository DEK inside repo_manifest.enc.
-        - DEK is a persistent random 256-bit symmetric key that encrypts all backup payloads in S3.
-        - Master password rotation re-wraps the DEK in the manifest without invalidating existing payloads.
-        - Fail-closed: network or manifest verification failures raise S3ServiceError, preventing upload with KEK.
-        - Falls back to master_password ONLY if manifest was successfully verified and explicitly lacks DEK (legacy repository).
+        Resolves a repository encryption key from an existing repo_manifest.enc on S3.
+        Used for legacy repositories that still hold a wrapped envelope DEK inside S3,
+        or returns master_password when the verified manifest contains no embedded DEK.
         """
         if getattr(self, "_cached_dek", None):
             return self._cached_dek
@@ -215,12 +211,11 @@ class S3Service:
             logger.error("Failed to decrypt repo master key: %s", exc.__class__.__name__)
             raise S3ServiceError(f"Master credential decryption failed for repository: {exc}") from exc
 
-        dek = self.get_encryption_dek(master_password)
-
         try:
-            payload_to_upload = encrypt_payload_aes128(data, dek)
+            # Derive payload encryption key outside S3 from repository master_password (+ random per-file Salt -> K_file)
+            payload_to_upload = encrypt_payload_aes128(data, master_password)
         except EncryptionError as exc:
-            logger.error("Failed to encrypt backup payload with repo DEK: %s", exc.__class__.__name__)
+            logger.error("Failed to encrypt backup payload: %s", exc.__class__.__name__)
             raise S3ServiceError(f"Payload encryption failed: {exc}") from exc
 
         try:
@@ -342,19 +337,18 @@ class S3Service:
                     logger.error("Failed to decrypt repo master key for download: %s", exc.__class__.__name__)
                     raise S3ServiceError(f"Master credential decryption failed for repository: {exc}") from exc
 
-                dek = self.get_encryption_dek(master_password)
-
                 try:
-                    return decrypt_payload_aes128(raw, dek)
+                    # 1. Primary path: key derived outside S3 from master_password (+ per-file Salt -> K_file)
+                    return decrypt_payload_aes128(raw, master_password)
                 except (IntegrityVerificationError, DecryptionError) as exc:
-                    # If DEK decryption failed and DEK differs from master_password,
-                    # attempt master_password for legacy payloads captured before envelope migration.
-                    if dek != master_password:
-                        try:
-                            return decrypt_payload_aes128(raw, master_password)
-                        except Exception:
-                            pass
-                    # If decryption failed, check if this object is an explicitly identified legacy plaintext object
+                    # 2. Historical fallback: legacy objects encrypted with an embedded envelope DEK in repo_manifest.enc
+                    try:
+                        legacy_dek = self.get_encryption_dek(master_password)
+                        if legacy_dek and legacy_dek != master_password:
+                            return decrypt_payload_aes128(raw, legacy_dek)
+                    except Exception:
+                        pass
+                    # 3. Pre-encryption legacy plaintext object
                     if self._is_positively_identified_legacy(s3_key, raw):
                         return raw
                     logger.error("Cryptographic verification/decryption failed for S3 object %s: %s", s3_key, exc.__class__.__name__)

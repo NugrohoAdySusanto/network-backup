@@ -7,7 +7,7 @@ async function openPreferencesDialog() {
   if (!currentUser) return;
 
   document.getElementById("current-user-display").textContent = currentUser.username;
-  
+
   const roleBadge = document.getElementById("current-user-role-badge");
   roleBadge.textContent = (currentUser.role || 'viewer').toUpperCase();
 
@@ -58,19 +58,19 @@ async function renderUserListTable() {
   try {
     const res = await window.api.users.list();
     const rawItems = res?.items || [];
-    
+
     // Filter active users only (soft-deleted / deactivated users are excluded)
     currentUsersList = rawItems.filter(u => u.is_active !== false);
-    
+
     const tbody = document.getElementById("user-list-tbody");
     tbody.innerHTML = "";
-    
+
     const currentUser = window.authModule.currentUser();
 
     currentUsersList.forEach(u => {
       const tr = document.createElement("tr");
       tr.className = "hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors";
-      
+
       const isCurrent = currentUser && (u.username.toLowerCase() === currentUser.username.toLowerCase());
       const isLastAdmin = (u.role === "admin" && currentUsersList.filter(x => x.role === "admin").length <= 1);
       const canDelete = !isCurrent && !isLastAdmin;
@@ -81,13 +81,17 @@ async function renderUserListTable() {
         ? "border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400"
         : "border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400";
 
+      const emailHtml = u.email
+        ? escapeHtml(u.email)
+        : '<span class="italic opacity-50">none</span>';
+
       tr.innerHTML = `
         <td class="py-2.5 px-3.5">
-          <span class="font-bold text-xs">${u.username}</span>
+          <span class="font-bold text-xs">${escapeHtml(u.username)}</span>
           ${isCurrent ? '<span class="ml-1 text-[10px] text-sky-500 font-mono font-medium">(You)</span>' : ''}
         </td>
         <td class="py-2.5 px-3.5">
-          <span class="text-xs muted font-mono">${u.email || '<span class="italic opacity-50">none</span>'}</span>
+          <span class="text-xs muted font-mono">${emailHtml}</span>
         </td>
         <td class="py-2.5 px-3.5">
           <span class="font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded-full border ${badgeClass}">
@@ -101,14 +105,17 @@ async function renderUserListTable() {
           <button type="button" 
             class="remove-user-btn rounded-lg w-7 h-7 inline-flex items-center justify-center transition-colors ${canDelete ? 'text-red-500 hover:bg-red-500/10 hover:text-red-600' : 'text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-30'}"
             title="${canDelete ? 'Delete User' : (isCurrent ? 'Cannot delete your own active account' : 'Cannot delete the last remaining admin')}"
-            ${!canDelete ? 'disabled' : ''}
-            onclick="handleDeleteUser('${u.id}', '${u.username}')">
+            ${!canDelete ? 'disabled' : ''}>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
           </button>
         </td>
       `;
+      const removeBtn = tr.querySelector(".remove-user-btn");
+      if (removeBtn && canDelete) {
+        removeBtn.addEventListener("click", () => window.handleDeleteUser(u.id, u.username));
+      }
       tbody.appendChild(tr);
     });
 
@@ -122,7 +129,7 @@ async function renderUserListTable() {
   }
 }
 
-window.handleDeleteUser = async function(userId, username) {
+window.handleDeleteUser = async function (userId, username) {
   const displayName = username || `User #${userId}`;
   if (!confirm(`Are you sure you want to delete user "${displayName}"?`)) {
     return;

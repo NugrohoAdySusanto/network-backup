@@ -41,7 +41,7 @@ async function loadDevices(isSilent = false) {
     if (driversList.length === 0) {
       await loadDrivers();
     }
-    
+
     const res = await window.api.devices.list({ limit: 100 });
     allDevices = res.items || [];
     window.allDevices = allDevices;
@@ -59,7 +59,7 @@ async function updateSummary(devices) {
   try {
     const res = await window.api.dashboard.summary();
     const summary = res || {};
-    
+
     const countEl = document.getElementById("device-count");
     if (countEl) countEl.textContent = `${summary.total_devices ?? devices.length} devices`;
 
@@ -172,22 +172,26 @@ const isDeviceActive = d => (d.availability_status === "up");
 function renderDevicesTable(devices, searchQuery = "") {
   const tbody = document.getElementById("device-rows");
   tbody.innerHTML = "";
-  
+
   if (devices.length === 0) {
     if (searchQuery) {
-      const safeQuery = searchQuery.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const safeQuery = escapeHtml(searchQuery);
       tbody.innerHTML = `<tr><td colspan="11" class="text-center muted py-8">
         No devices found matching "<span class="font-semibold text-ink">${safeQuery}</span>".
-        <button type="button" class="ml-2 text-sky-500 hover:underline font-semibold text-xs" onclick="window.clearDeviceSearch && window.clearDeviceSearch()">Clear search</button>
+        <button type="button" id="clear-device-search-inline" class="ml-2 text-sky-500 hover:underline font-semibold text-xs">Clear search</button>
       </td></tr>`;
+      const clearInlineBtn = document.getElementById("clear-device-search-inline");
+      if (clearInlineBtn && window.clearDeviceSearch) {
+        clearInlineBtn.addEventListener("click", () => window.clearDeviceSearch());
+      }
     } else {
       tbody.innerHTML = `<tr><td colspan="11" class="text-center muted py-8">No devices found. Run Zabbix Sync to import devices.</td></tr>`;
     }
     return;
   }
-  
+
   const template = document.getElementById("row-template");
-  
+
   devices.forEach(d => {
     let row;
     if (template) {
@@ -197,7 +201,7 @@ function renderDevicesTable(devices, searchQuery = "") {
       // Fallback row creation... (simplified)
       return;
     }
-    
+
     row.dataset.rowId = d.id;
 
     const hostnameEl = row.querySelector(".row-hostname");
@@ -213,7 +217,7 @@ function renderDevicesTable(devices, searchQuery = "") {
     const statusLabel = row.querySelector(".status-label");
     const deviceStatusPrint = row.querySelector(".status-print");
     const isActive = isDeviceActive(d);
-    
+
     const displayStatus = isActive ? "Active" : "Non-Active";
     if (statusWrap) {
       statusWrap.setAttribute("data-status", isActive ? "active" : "non-active");
@@ -228,9 +232,9 @@ function renderDevicesTable(devices, searchQuery = "") {
 
     // Worker select (Driver)
     const workerSelect = row.querySelector(".worker-select");
-    workerSelect.innerHTML = `<option value="">-- Unassigned --</option>` + 
-      driversList.map(driver => `<option value="${driver.key}">${driver.label || driver.name || driver.key}</option>`).join("");
-    
+    workerSelect.innerHTML = `<option value="">-- Unassigned --</option>` +
+      driversList.map(driver => `<option value="${escapeHtml(driver.key)}">${escapeHtml(driver.label || driver.name || driver.key)}</option>`).join("");
+
     if (d.backup_settings && d.backup_settings.driver_key) {
       workerSelect.value = d.backup_settings.driver_key;
     }
@@ -238,7 +242,7 @@ function renderDevicesTable(devices, searchQuery = "") {
     // Role-based restrictions
     const currentUser = window.authModule ? window.authModule.currentUser() : null;
     const isViewer = currentUser && currentUser.role === 'viewer';
-    
+
     if (isViewer) {
       workerSelect.disabled = true;
       row.querySelector(".backup-now-btn").disabled = true;
@@ -255,8 +259,8 @@ function renderDevicesTable(devices, searchQuery = "") {
 
     if (statusBadge) {
       if (d.last_backup) {
-        const isSuccess = d.last_backup.status === "success" || 
-          d.last_backup.state === "SUCCESS_NO_CHANGE" || 
+        const isSuccess = d.last_backup.status === "success" ||
+          d.last_backup.state === "SUCCESS_NO_CHANGE" ||
           d.last_backup.state === "SUCCESS_CHANGED" ||
           d.last_backup.state === "SUCCESS" ||
           (!d.last_backup.status && d.last_backup.captured_at && !d.last_backup.failure_message);
@@ -283,7 +287,7 @@ function renderDevicesTable(devices, searchQuery = "") {
         } else if (isFailed) {
           const rawCode = (d.last_backup.failure_code || d.last_backup.state || "").toUpperCase();
           const errMsg = d.last_backup.failure_message || d.last_backup.failure_code || "Failed";
-          
+
           let label = "Failed";
           let badgeBorderClass = "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20";
           let dotColorClass = "bg-rose-500";
@@ -443,15 +447,15 @@ function renderDevicesTable(devices, searchQuery = "") {
 
     // Retention badge (only show if automated schedule is active for this device)
     const pill = row.querySelector(".device-retention-pill");
-    const isSchedActive = d._pending?.schedule_enabled !== undefined 
-      ? Boolean(d._pending.schedule_enabled) 
+    const isSchedActive = d._pending?.schedule_enabled !== undefined
+      ? Boolean(d._pending.schedule_enabled)
       : Boolean(d.backup_settings?.schedule_enabled && d.backup_settings?.daily_time);
 
     if (pill) {
       if (isSchedActive) {
         pill.classList.remove("hidden");
-        const retention = (d._pending?.retention_policy !== undefined 
-          ? d._pending.retention_policy 
+        const retention = (d._pending?.retention_policy !== undefined
+          ? d._pending.retention_policy
           : d.backup_settings?.retention_policy) || "standard_31";
         if (retention.includes("smart")) {
           pill.textContent = "Smart Ret.";
@@ -533,8 +537,8 @@ function renderDevicesTable(devices, searchQuery = "") {
         return;
       }
       if (isViewer) {
-         inform("Viewer role cannot download archives", true);
-         return;
+        inform("Viewer role cannot download archives", true);
+        return;
       }
       openDownloadModal(d);
     });
@@ -545,29 +549,29 @@ function renderDevicesTable(devices, searchQuery = "") {
         saveBtn.disabled = true;
         saveBtn.textContent = "Saving...";
 
-        const finalDriver = d._pending?.driver_key !== undefined 
-          ? d._pending.driver_key 
+        const finalDriver = d._pending?.driver_key !== undefined
+          ? d._pending.driver_key
           : (workerSelect.value || d.backup_settings?.driver_key || null);
 
-        const finalScheduleEnabled = d._pending?.schedule_enabled !== undefined 
-          ? d._pending.schedule_enabled 
+        const finalScheduleEnabled = d._pending?.schedule_enabled !== undefined
+          ? d._pending.schedule_enabled
           : (d.backup_settings?.schedule_enabled || false);
 
-        const finalDailyTime = d._pending?.daily_time !== undefined 
-          ? d._pending.daily_time 
+        const finalDailyTime = d._pending?.daily_time !== undefined
+          ? d._pending.daily_time
           : (d.backup_settings?.daily_time || null);
 
         const finalRetention = finalScheduleEnabled
-          ? (d._pending?.retention_policy !== undefined 
-              ? d._pending.retention_policy 
-              : (d.backup_settings?.retention_policy || 'standard_31'))
+          ? (d._pending?.retention_policy !== undefined
+            ? d._pending.retention_policy
+            : (d.backup_settings?.retention_policy || 'standard_31'))
           : 'standard_31';
 
         await window.api.settings.update(
-          d.id, 
-          finalDriver, 
-          finalScheduleEnabled, 
-          finalDailyTime, 
+          d.id,
+          finalDriver,
+          finalScheduleEnabled,
+          finalDailyTime,
           finalRetention
         );
 
@@ -589,10 +593,10 @@ function renderDevicesTable(devices, searchQuery = "") {
           workerSelect.value = "";
           d._pending = null;
           await window.api.settings.update(
-            d.id, 
-            null, 
-            false, 
-            null, 
+            d.id,
+            null,
+            false,
+            null,
             'standard_31'
           );
           inform(`Settings for ${d.hostname} reset to default.`);
@@ -648,7 +652,7 @@ function startAutoRefresh() {
 function applyDeviceSearchFilter() {
   const searchInput = document.getElementById("device-search-input");
   const query = (searchInput ? searchInput.value : "").trim().toLowerCase();
-  
+
   // Toggle clear button visibility
   const clearBtn = document.getElementById("device-search-clear-btn");
   if (clearBtn) {
@@ -681,13 +685,13 @@ function applyDeviceSearchFilter() {
     const vendor = (d.vendor || "").toLowerCase();
     const status = (d.availability_status === "up" ? "active" : "non-active");
     const driver = (d.backup_settings?.driver_key || "").toLowerCase();
-    
+
     return hostname.includes(query) ||
-           ip.includes(query) ||
-           model.includes(query) ||
-           vendor.includes(query) ||
-           status.includes(query) ||
-           driver.includes(query);
+      ip.includes(query) ||
+      model.includes(query) ||
+      vendor.includes(query) ||
+      status.includes(query) ||
+      driver.includes(query);
   });
 
   renderDevicesTable(filtered, query);
@@ -786,14 +790,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const noticeDot = document.getElementById("notice-dot");
   if (noticeDot) {
     noticeDot.parentElement.addEventListener('click', async () => {
-       inform("Starting manual Zabbix sync...");
-       try {
-         await window.api.devices.syncZabbix();
-         inform("Zabbix sync queued. Devices will update soon.");
-         setTimeout(() => loadDevices(false), 3000);
-       } catch (err) {
-         inform("Zabbix sync failed: " + err.message, true);
-       }
+      inform("Starting manual Zabbix sync...");
+      try {
+        await window.api.devices.syncZabbix();
+        inform("Zabbix sync queued. Devices will update soon.");
+        setTimeout(() => loadDevices(false), 3000);
+      } catch (err) {
+        inform("Zabbix sync failed: " + err.message, true);
+      }
     });
     noticeDot.parentElement.style.cursor = 'pointer';
     noticeDot.parentElement.title = 'Click to trigger manual sync with Zabbix';

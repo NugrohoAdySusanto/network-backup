@@ -68,14 +68,14 @@ class Settings(BaseSettings):
 
     smtp_host: str = "smtp.feishu.cn"
     smtp_port: int = 465
-    smtp_user: str = "no-reply@makuku.co.id"
-    smtp_password: str = "E2ivs1dAT9FcdSfK"
+    smtp_user: str = ""
+    smtp_password: str = ""
     smtp_use_ssl: bool = True
-    smtp_from_email: str = "no-reply@makuku.co.id"
+    smtp_from_email: str = ""
     smtp_timeout_seconds: int = 10
     app_base_url: str = "http://localhost:8081"
 
-    backup_master_key: str = "4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a"
+    backup_master_key: str = ""
     backup_max_attempts: int = 3
     backup_retry_delays_seconds: str = "30,120,300"
     backup_worker_concurrency: int = 3

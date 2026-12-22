@@ -215,6 +215,24 @@ def test_audit_export_service_pdf():
     assert pdf_bytes.startswith(b"%PDF-")  # PDF magic marker
 
 
+def test_audit_export_service_pdf_escapes_xml_characters():
+    log_sample = SystemAuditLog(
+        id=2,
+        created_at=datetime.now(timezone.utc),
+        category="SECURITY",
+        severity="CRITICAL",
+        event_type="XSS_&_SQLI",
+        source_ip="192.168.1.200",
+        username="<admin&co>",
+        endpoint="GET /api/v1/devices?q=<script>alert(1)</script>",
+        message="Blocked payload: <script>alert('xss')</script> & UNION SELECT",
+        details={"request_id": "req-<1&2>"},
+    )
+    stats = {"total_logs": 1, "security_incidents": 1, "failed_logins": 0, "system_errors": 0}
+    pdf_bytes = AuditExportService.export_pdf([log_sample], stats, "Period <2026 & Now>")
+    assert pdf_bytes.startswith(b"%PDF-")
+
+
 @pytest.mark.asyncio
 async def test_security_middleware_blocks_sqli():
     scope = {

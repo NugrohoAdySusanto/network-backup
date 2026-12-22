@@ -3,17 +3,17 @@ let currentDownloadDevice = null;
 let currentDownloadPolicy = "standard_31";
 let allDeviceSnapshots = [];
 
-window.openDownloadModal = async function(device) {
+window.openDownloadModal = async function (device) {
   currentDownloadDevice = device;
   currentDownloadPolicy = device.backup_settings?.retention_policy || "standard_31";
 
   const statusText = (device.availability_status || "UNKNOWN").toUpperCase();
-  const modelText = window.formatDeviceModel 
-    ? window.formatDeviceModel(device) 
+  const modelText = window.formatDeviceModel
+    ? window.formatDeviceModel(device)
     : ((device.vendor ? `${device.vendor} ` : '') + (device.model || '-'));
-    
+
   document.getElementById("download-title").textContent = `Backup Archives: ${device.hostname}`;
-  document.getElementById("download-subtitle").textContent = 
+  document.getElementById("download-subtitle").textContent =
     `IP: ${device.ip_address} • Model: ${modelText} • Worker: ${device.backup_settings?.driver_key || 'None'} • Status: ${statusText}`;
 
   document.getElementById("download-search").value = "";
@@ -36,7 +36,7 @@ window.openDownloadModal = async function(device) {
   }
 
   window.openDialog(
-    document.getElementById("download-dialog"), 
+    document.getElementById("download-dialog"),
     document.getElementById("download-close-btn")
   );
 
@@ -52,7 +52,7 @@ window.openDownloadModal = async function(device) {
       tbodyList.innerHTML = `
         <tr>
           <td colspan="6" class="text-center py-8 text-red-500">
-            Failed to retrieve backup archives: ${err.message}
+            Failed to retrieve backup archives: ${escapeHtml(err.message)}
           </td>
         </tr>
       `;
@@ -99,7 +99,7 @@ function updatePolicyTabUI() {
   }
 }
 
-window.switchDownloadPolicy = function(policyKey) {
+window.switchDownloadPolicy = function (policyKey) {
   if (policyKey === "31") {
     currentDownloadPolicy = "standard_31";
   } else {
@@ -109,7 +109,7 @@ window.switchDownloadPolicy = function(policyKey) {
   renderSnapshotsList();
 };
 
-window.filterBackupsList = function() {
+window.filterBackupsList = function () {
   renderSnapshotsList();
 };
 
@@ -164,15 +164,19 @@ function renderSnapshotsList() {
     const sizeKb = s.object?.size_bytes ? (s.object.size_bytes / 1024).toFixed(1) + " KB" : "-";
     const sha = s.object?.object_sha256 || "";
     const shortSha = sha ? sha.substring(0, 8) : "-";
+    const safeFilename = escapeHtml(s.display_filename || "backup_config");
+    const safeSha = escapeHtml(sha);
+    const safeShortSha = escapeHtml(shortSha);
+    const safeSnapshotId = escapeHtml(s.id);
 
     const isViewer = window.authModule?.currentUser()?.role === "viewer";
-    const lockTitle = isViewer 
-      ? "Read-only (Viewer role cannot download backup files)" 
+    const lockTitle = isViewer
+      ? "Read-only (Viewer role cannot download backup files)"
       : "Download unavailable (S3 storage is disconnected or unmounted)";
     const lockText = isViewer ? "Locked (Viewer)" : "Unavailable (Storage Disconnected)";
 
     const downloadBtn = s.download_available
-      ? `<a href="/api/v1/snapshots/${s.id}/download" download="${s.display_filename}"
+      ? `<a href="/api/v1/snapshots/${safeSnapshotId}/download" download="${safeFilename}"
            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold btn-primary shadow-sm transition-transform active:scale-95"
            title="Download config object from Ceph S3 storage">
            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -185,22 +189,22 @@ function renderSnapshotsList() {
     return `
       <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition-colors">
         <td class="py-2.5 px-3.5 whitespace-nowrap">
-          <div class="font-medium text-xs">${dateStr}</div>
-          <div class="muted text-[11px] font-mono">${timeStr}</div>
+          <div class="font-medium text-xs">${escapeHtml(dateStr)}</div>
+          <div class="muted text-[11px] font-mono">${escapeHtml(timeStr)}</div>
         </td>
         <td class="py-2.5 px-3.5 whitespace-nowrap">
           ${statusPill}
         </td>
         <td class="py-2.5 px-3.5 font-mono text-xs text-sky-700 dark:text-sky-300 font-semibold">
-          ${s.display_filename}
+          ${safeFilename}
         </td>
         <td class="py-2.5 px-3.5 font-mono text-xs">
-          ${sizeKb}
+          ${escapeHtml(sizeKb)}
         </td>
-        <td class="py-2.5 px-3.5 font-mono text-xs text-muted" title="Full SHA-256: ${sha}">
+        <td class="py-2.5 px-3.5 font-mono text-xs text-muted" title="Full SHA-256: ${safeSha}">
           <span class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border line">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            <span>${shortSha}</span>
+            <span>${safeShortSha}</span>
           </span>
         </td>
         <td class="py-2.5 px-3.5 text-right whitespace-nowrap">
@@ -211,7 +215,7 @@ function renderSnapshotsList() {
   }).join("");
 }
 
-window.downloadManifest = function() {
+window.downloadManifest = function () {
   if (!currentDownloadDevice || allDeviceSnapshots.length === 0) {
     if (window.inform) window.inform("No snapshots available to export manifest.", true);
     return;

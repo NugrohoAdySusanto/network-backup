@@ -64,8 +64,12 @@ def get_real_sample_config():
 
 def run_benchmark():
     dev_name, plaintext = get_real_sample_config()
-    master_key = settings.backup_master_key
-    iterations = 50
+    master_key = (settings.backup_master_key or "").strip()
+    if not master_key:
+        print("[!] ERROR: BACKUP_MASTER_KEY is empty. Fail-closed: cannot run benchmark without an explicit key.", file=sys.stderr)
+        sys.exit(1)
+
+    iterations = 100
 
     print("=" * 75)
     print("  HASIL PENGETESTAN SISTEM KEAMANAN & ENKRIPSI BACKUP JARINGAN")
@@ -76,51 +80,51 @@ def run_benchmark():
     print("-" * 75)
 
     # ---------------------------------------------------------
-    # UJI 1 & 2: UKURAN (SIZE) & WAKTU (LATENCY)
+    # UJI 1 & 2: UKURAN (SIZE) & WAKTU (LATENCY) TERPISAH
     # ---------------------------------------------------------
     size_plain = len(plaintext)
 
-    # Measure compression
     t0 = time.perf_counter()
-    p_comp = zlib.compress(plaintext, level=6)
-    t_comp_single = (time.perf_counter() - t0) * 1000  # ms
+    for _ in range(iterations):
+        p_comp = zlib.compress(plaintext, level=6)
+    avg_comp_time = ((time.perf_counter() - t0) / iterations) * 1000  # ms
     size_comp = len(p_comp)
 
-    # Measure encryption
+    encrypted_samples: list[bytes] = []
     t0 = time.perf_counter()
-    c_payload = encrypt_payload(plaintext, master_key)
-    t_enc_single = (time.perf_counter() - t0) * 1000  # ms
+    for _ in range(iterations):
+        encrypted_samples.append(encrypt_payload(plaintext, master_key))
+    avg_enc_time = ((time.perf_counter() - t0) / iterations) * 1000  # ms
+    c_payload = encrypted_samples[-1]
     size_enc = len(c_payload)
 
-    # Measure decryption
     t0 = time.perf_counter()
-    p_decrypted = decrypt_payload(c_payload, master_key)
-    t_dec_single = (time.perf_counter() - t0) * 1000  # ms
+    for blob in encrypted_samples:
+        p_decrypted = decrypt_payload(blob, master_key)
+    avg_dec_time = ((time.perf_counter() - t0) / iterations) * 1000  # ms
 
     assert p_decrypted == plaintext, "Decrypted text must match plaintext exactly!"
 
     saving_ratio = (1.0 - (size_enc / size_plain)) * 100.0
 
     # ---------------------------------------------------------
-    # UJI 3: PENGGUNAAN CPU (CPU PROCESS TIME)
+    # UJI 3: PENGGUNAAN CPU (CPU PROCESS TIME & UTILIZATION %)
     # ---------------------------------------------------------
-    iterations_cpu = 500
     t_start = os.times()
     perf_start = time.perf_counter()
-    for _ in range(iterations_cpu):
+    for _ in range(iterations):
         enc = encrypt_payload(plaintext, master_key)
-        dec = decrypt_payload(enc, master_key)
+        _ = decrypt_payload(enc, master_key)
     t_end = os.times()
     elapsed = time.perf_counter() - perf_start
 
     cpu_user = t_end.user - t_start.user
     cpu_sys = t_end.system - t_start.system
     total_cpu_time = cpu_user + cpu_sys
-    cpu_time_per_cycle = (total_cpu_time / iterations_cpu) * 1000  # ms per enc+dec cycle
-    ops_per_sec = (iterations_cpu * 2) / elapsed if elapsed > 0 else 0
-
-    avg_enc_time = (elapsed / iterations_cpu / 2) * 1000
-    avg_dec_time = (elapsed / iterations_cpu / 2) * 1000
+    cpu_time_per_cycle = (total_cpu_time / iterations) * 1000  # ms per enc+dec cycle
+    cpu_cores = os.cpu_count() or 1
+    cpu_util_pct = ((total_cpu_time / (elapsed * cpu_cores)) * 100.0) if elapsed > 0 else 0.0
+    ops_per_sec = (iterations * 2) / elapsed if elapsed > 0 else 0
 
     # ---------------------------------------------------------
     # UJI 4: PERUBAHAN CIPHERTEXT (CIPHERTEXT TAMPERING / BIT-FLIPPING)
@@ -134,9 +138,12 @@ def run_benchmark():
     tamper_error_msg = ""
     try:
         decrypt_payload(tampered_payload, master_key)
-    except (IntegrityVerificationError, Exception) as exc:
+        tamper_error_msg = "UNEXPECTED: tampered payload succeeded!"
+    except IntegrityVerificationError as exc:
         tamper_passed = True
         tamper_error_msg = str(exc)
+    except Exception as exc:
+        tamper_error_msg = f"Unexpected exception ({exc.__class__.__name__}): {exc}"
 
     # ---------------------------------------------------------
     # UJI 5: PASSWORD SALAH (WRONG PASSWORD / AUTH FAILURE)
@@ -146,9 +153,12 @@ def run_benchmark():
     wrong_pwd_error_msg = ""
     try:
         decrypt_payload(c_payload, wrong_key)
-    except (IntegrityVerificationError, Exception) as exc:
+        wrong_pwd_error_msg = "UNEXPECTED: wrong key decrypted payload!"
+    except IntegrityVerificationError as exc:
         wrong_pwd_passed = True
         wrong_pwd_error_msg = str(exc)
+    except Exception as exc:
+        wrong_pwd_error_msg = f"Unexpected exception ({exc.__class__.__name__}): {exc}"
 
     # ---------------------------------------------------------
     # PRINT FORMATTED TABLES FOR THESIS REPORT (BAB 4)
@@ -161,9 +171,10 @@ def run_benchmark():
     print(f"| Ukuran Terkompresi (zlib) | {size_comp:,} Byte ({size_comp/1024:.2f} KB)                   |")
     print(f"| Ukuran Terenkripsi di S3  | {size_enc:,} Byte ({size_enc/1024:.2f} KB)                   |")
     print(f"| Rasio Penghematan Storage | {saving_ratio:.2f}% (Hemat Ruang S3)               |")
+    print(f"| Rata-rata Waktu Kompresi  | {avg_comp_time:.3f} ms per berkas                      |")
     print(f"| Rata-rata Waktu Enkripsi  | {avg_enc_time:.3f} ms per berkas                      |")
     print(f"| Rata-rata Waktu Dekripsi  | {avg_dec_time:.3f} ms per berkas                      |")
-    print(f"| CPU Time per Siklus       | {cpu_time_per_cycle:.3f} ms (Sangat Ringan & Efisien)  |")
+    print(f"| CPU Time per Siklus       | {cpu_time_per_cycle:.3f} ms ({cpu_util_pct:.2f}% host CPU)    |")
     print(f"| Throughput Kriptografi    | {ops_per_sec:,.0f} operasi per detik                 |")
     print("-" * 75)
 
@@ -177,10 +188,20 @@ def run_benchmark():
     print(f"| Password Salah         | Menggunakan Master Key palsu | Ditolak (Akses Dilarang)|  {w_status}  |")
     print("-" * 75)
 
+    all_security_passed = tamper_passed and wrong_pwd_passed
+    summary_text = (
+        "SELURUH PENGUJIAN KEAMANAN LULUS (FAIL-CLOSED)."
+        if all_security_passed
+        else "TERDAPAT PENGUJIAN YANG GAGAL!"
+    )
+
     print("\n[3] RINCIAN VERIFIKASI KEAMANAN:")
     print(f"  * Respons Uji Tampering : {tamper_error_msg}")
     print(f"  * Respons Uji Password  : {wrong_pwd_error_msg}")
-    print(f"  * Kesimpulan Pengujian  : SEMUA 5 PENGUJIAN LULUS 100% SECARA MUTLAK (FAIL-CLOSED).\n")
+    print(f"  * Kesimpulan Pengujian  : {summary_text}\n")
+
+    if not all_security_passed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

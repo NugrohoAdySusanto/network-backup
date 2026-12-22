@@ -27,6 +27,7 @@ EXPECTED_TABLES = {
     "custom_drivers",
     "storage_repositories",
     "system_audit_logs",
+    "repository_device_setting_archives",
 }
 
 
@@ -68,9 +69,10 @@ def verify_schema_contract() -> None:
 
         logger.info("Database schema contract verification passed.")
     except Exception as exc:
+        logger.critical("Database schema contract check failed during startup: %s", exc)
         if isinstance(exc, RuntimeError):
             raise
-        logger.warning("Could not complete database schema check during startup: %s", exc)
+        raise RuntimeError(f"Database schema contract check failed: {exc}") from exc
 
 
 def verify_security_configuration() -> None:

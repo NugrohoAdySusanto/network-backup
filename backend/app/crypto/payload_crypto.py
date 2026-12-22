@@ -52,12 +52,16 @@ def _resolve_master_key(key_material: str | bytes | None = None) -> bytes:
         key_material = getattr(settings, "backup_master_key", "")
 
     if isinstance(key_material, bytes):
+        if not key_material:
+            raise SecurityError("Master key cannot be empty.")
         if len(key_material) == 16:
             return key_material
         return hashlib.sha256(key_material).digest()[:16]
 
     if isinstance(key_material, str):
         key_str = key_material.strip()
+        if not key_str:
+            raise SecurityError("Master key cannot be empty.")
         if len(key_str) == 32:
             try:
                 return bytes.fromhex(key_str)
@@ -99,7 +103,7 @@ def encrypt_payload_aes128(
     7. Assemble envelope: Salt (16B) || IV (12B) || Ciphertext (M Bytes) || Tag (16B).
        Total fixed overhead = 44 bytes.
     """
-    key = key_material or master_password
+    key = key_material if key_material is not None else master_password
     try:
         master_key = _resolve_master_key(key)
     except Exception as exc:
@@ -156,7 +160,7 @@ def decrypt_payload_aes128(
       [Salt (16B)] || [IV (12B)] || [Ciphertext (M Bytes)] || [Tag GMAC (16B)]
     Minimum size: 44 bytes (16 + 12 + 0 + 16).
     """
-    key = key_material or master_password
+    key = key_material if key_material is not None else master_password
     try:
         master_key = _resolve_master_key(key)
     except Exception as exc:

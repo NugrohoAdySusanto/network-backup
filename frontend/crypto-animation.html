@@ -5,12 +5,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visualisasi Enkripsi, Dekripsi &amp; Rumus S3 (AES-128-GCM) | NetBackup</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
 
-  <!-- Fonts -->
+  <!-- Fonts: DM Sans & Space Mono (DESIGN.MD) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap"
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap"
     rel="stylesheet">
 
   <!-- Tailwind CSS CDN -->
@@ -21,18 +22,8 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            sans: ['"DM Sans"', 'sans-serif'],
             mono: ['"Space Mono"', 'monospace'],
-          },
-          colors: {
-            brand: {
-              50: '#f0f9ff',
-              100: '#e0f2fe',
-              500: '#0ea5e9',
-              600: '#0284c7',
-              700: '#0369a1',
-              900: '#0c4a6e',
-            }
           }
         }
       }
@@ -41,15 +32,53 @@
 
   <style>
     :root {
-      --bg-page: #0a0f18;
-      --bg-surface: #111a28;
-      --bg-surface-elevated: #182438;
-      --border-line: rgba(56, 189, 248, 0.16);
-      --ink: #f0f6fc;
-      --ink-secondary: #94a3b8;
-      --ink-muted: #64748b;
-      --cyan-glow: #38bdf8;
-      --emerald-glow: #10b981;
+      --bg-page: #f5f7f8;
+      --bg-surface: #ffffff;
+      --bg-soft: #edf2f5;
+      --bg-soft-hover: #e2eaee;
+      --border-line: #dbe4e8;
+      --border-focus: #0284c7;
+      --ink: #112330;
+      --muted: #4b6171;
+      --accent: #0f3d56;
+      --accent-hover: #0a2b3d;
+      --accent-text: #ffffff;
+      --success: #15803d;
+      --success-bg: rgba(21, 128, 61, 0.08);
+      --danger: #b91c1c;
+      --amber: #b45309;
+      --code-bg: #112330;
+      --code-ink: #f1f5f9;
+    }
+
+    html.dark,
+    body.dark-mode {
+      --bg-page: #0b1319;
+      --bg-surface: #132029;
+      --bg-soft: #1a2c38;
+      --bg-soft-hover: #223947;
+      --border-line: #243846;
+      --border-focus: #38bdf8;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --accent-text: #081824;
+      --success: #22c55e;
+      --success-bg: rgba(34, 197, 94, 0.12);
+      --danger: #f87171;
+      --amber: #fbbf24;
+      --code-bg: #0b1319;
+      --code-ink: #e2e8f0;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    ::selection {
+      background-color: var(--accent);
+      color: var(--accent-text);
     }
 
     html {
@@ -59,9 +88,38 @@
     body {
       background-color: var(--bg-page);
       color: var(--ink);
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-family: 'DM Sans', sans-serif;
       overflow-x: hidden;
       min-height: 100vh;
+      letter-spacing: -0.01em;
+    }
+
+    .font-mono,
+    .tabular-nums,
+    table td {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0.75rem;
+      z-index: 200;
+      padding: 0.625rem 1rem;
+      border-radius: 0.5rem;
+      background-color: var(--accent);
+      color: var(--accent-text);
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .skip-link:focus {
+      left: 0.75rem;
+    }
+
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-line) transparent;
     }
 
     .app-panel {
@@ -70,42 +128,87 @@
     }
 
     .app-card {
-      background-color: var(--bg-surface-elevated);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+      background-color: var(--bg-soft);
+      border: 1px solid var(--border-line);
+    }
+
+    .surface {
+      background-color: var(--bg-surface);
+      border-color: var(--border-line);
+      color: var(--ink);
+    }
+
+    .soft {
+      background-color: var(--bg-soft);
+      border-color: var(--border-line);
+      color: var(--ink);
+    }
+
+    .soft:hover:not(:disabled) {
+      background-color: var(--bg-soft-hover);
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .line {
+      border-color: var(--border-line);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
     }
 
     .formula-box {
-      background-color: rgba(9, 14, 23, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.22);
-      border-radius: 0.75rem;
-      padding: 0.9rem 1rem;
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-line);
+      border-radius: 0.625rem;
+      padding: 0.85rem 1rem;
       font-family: 'Space Mono', monospace;
       font-size: 0.8rem;
       line-height: 1.7;
-      color: #e0f2fe;
+      color: var(--code-ink);
       overflow-x: auto;
     }
 
     .step-node {
-      transition: all 0.25s ease-out;
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      background-color: rgba(24, 36, 56, 0.5);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+      border: 1px solid var(--border-line);
+      background-color: var(--bg-surface);
+      color: var(--ink);
     }
 
     .step-node:hover {
-      border-color: rgba(56, 189, 248, 0.4);
-      background-color: rgba(24, 36, 56, 0.9);
+      background-color: var(--bg-soft);
+      border-color: var(--border-focus);
     }
 
     .step-node.active {
-      border-color: #38bdf8;
-      background-color: rgba(14, 165, 233, 0.14);
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+      border-color: var(--border-focus);
+      background-color: var(--bg-soft);
+      box-shadow: inset 0 0 0 1px var(--border-focus);
     }
 
     .step-node.completed {
-      border-color: rgba(16, 185, 129, 0.6);
-      background-color: rgba(16, 185, 129, 0.08);
+      border-color: var(--success);
+      background-color: var(--success-bg);
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      background-color: var(--bg-surface) !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--border-line) !important;
+      caret-color: var(--border-focus);
     }
 
     a:focus-visible,
@@ -113,8 +216,8 @@
     select:focus-visible,
     textarea:focus-visible,
     input:focus-visible {
-      outline: 2px solid #38bdf8;
-      outline-offset: 2px;
+      outline: 2px solid var(--border-focus) !important;
+      outline-offset: 2px !important;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -128,82 +231,57 @@
       }
     }
 
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-
-    ::-webkit-scrollbar-track {
-      background: #090e17;
-    }
-
-    ::-webkit-scrollbar-thumb {
-      background: rgba(56, 189, 248, 0.25);
-      border-radius: 4px;
-    }
-
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(56, 189, 248, 0.5);
+    @media (max-width: 639px) {
+      header button,
+      header a,
+      #play-pause-btn,
+      #prev-step-btn,
+      #next-step-btn,
+      #reset-btn {
+        min-height: 44px;
+      }
     }
   </style>
 </head>
 
-<body class="selection:bg-sky-500/30 selection:text-sky-200">
+<body>
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
 
   <!-- ========================================================================= -->
   <!-- NAVIGASI HEADER ATAS                                                      -->
   <!-- ========================================================================= -->
-  <header
-    class="sticky top-0 z-50 app-panel border-b border-sky-500/20 px-4 sm:px-6 py-3.5 backdrop-blur-md bg-[#0d1522]/90">
+  <header class="sticky top-0 z-50 app-panel border-b line px-4 sm:px-6 py-3">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
 
-      <!-- Logo & Judul -->
-      <div class="flex items-center gap-3">
-        <a href="/" class="flex items-center gap-2.5 group" title="Kembali ke Dashboard NetBackup">
-          <div
-            class="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-emerald-500 p-0.5 shadow-md shadow-sky-500/10 group-hover:scale-105 transition-transform">
-            <div class="w-full h-full bg-[#0d1522] rounded-[10px] flex items-center justify-center">
-              <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </div>
-          </div>
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span
-                class="font-mono text-[10px] uppercase tracking-wider text-sky-400 font-bold bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/30">
-                Alur Backup Ceph S3
-              </span>
-              <span
-                class="font-mono text-[10px] uppercase tracking-wider text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
-                AES-128-GCM (AEAD)
-              </span>
-            </div>
-            <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">
-              Visualisasi Enkripsi, Kompresi &amp; Rumus S3
-            </h1>
-          </div>
-        </a>
+      <!-- Judul -->
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-tight">
+          Visualisasi Enkripsi, Kompresi &amp; Rumus S3
+        </h1>
       </div>
 
       <!-- Tombol Aksi Cepat -->
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <a href="#rumus-perhitungan"
-          class="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-medium text-amber-200 hover:text-white bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-colors">
+          class="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-medium soft border line">
           Rumus &amp; Hitungan
         </a>
         <a href="#lab-simulator"
-          class="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition-colors">
+          class="hidden sm:inline-flex px-3 py-1.5 rounded-lg text-xs font-medium soft border line">
           Simulator Kripto
         </a>
         <a href="#technical-spec"
-          class="hidden md:inline-flex px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 transition-colors">
+          class="hidden md:inline-flex px-3 py-1.5 rounded-lg text-xs font-medium soft border line">
           Spesifikasi Teknis
         </a>
+        <button id="theme-toggle-btn" type="button" onclick="toggleVisualizerTheme()"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold soft border line flex items-center gap-1.5"
+          aria-pressed="false">
+          <span id="theme-toggle-icon" aria-hidden="true">◐</span>
+          <span id="theme-toggle-label">Dark mode</span>
+        </button>
         <a href="/"
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-300 hover:text-white bg-sky-950/60 hover:bg-sky-900 border border-sky-500/30 transition-colors flex items-center gap-1.5">
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold btn-primary flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
@@ -217,54 +295,33 @@
   <!-- ========================================================================= -->
   <!-- KONTAINER UTAMA                                                           -->
   <!-- ========================================================================= -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+  <main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
     <!-- Pengenalan Utama -->
-    <section class="app-panel rounded-2xl p-5 sm:p-7 relative overflow-hidden" aria-labelledby="hero-title">
+    <section class="app-panel rounded-xl p-5 sm:p-6" aria-labelledby="hero-title">
       <div class="max-w-4xl space-y-3">
-        <p class="font-mono text-xs uppercase tracking-wider text-sky-400 font-bold flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-          Arsitektur Kriptografi &amp; Alur Penyimpanan Ceph S3
-        </p>
-        <h2 id="hero-title" class="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug">
-          Alur Enkripsi, Dekripsi &amp; Perhitungan File Konfigurasi Jaringan di Ceph S3
+        <h2 id="hero-title" class="text-lg sm:text-xl font-bold tracking-tight leading-snug">
+          Alur Enkripsi, Dekripsi &amp; Perhitungan File Konfigurasi Jaringan di Ceph S3 (AES-128-GCM)
         </h2>
-        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-          Setiap file konfigurasi router atau switch dimampatkan dulu dengan <strong class="text-white">zlib Deflate
-            (Level 6)</strong> agar hemat tempat, lalu dikunci dengan standar <strong
-            class="text-white">AES-128-GCM</strong>. Setiap file memakai <strong class="text-white">Salt 16 byte</strong>
-          acak untuk membentuk kunci khusus (<code class="text-sky-300 font-mono">K_file = SHA-256(K_master &parallel;
-            Salt)[:16]</code>), <strong class="text-white">IV 12 byte</strong> acak, dan segel keutuhan <strong
-            class="text-white">Tag GMAC 16 byte</strong> di akhir berkas (tambahan ukuran tetap hanya <strong
-            class="text-white">44 byte</strong>).
+        <p class="text-xs sm:text-sm muted leading-relaxed">
+          Setiap file konfigurasi perangkat jaringan dimampatkan terlebih dahulu memakai <strong class="text-[var(--ink)]">zlib Deflate
+            (Level 6)</strong>, lalu dienkripsi dengan <strong class="text-[var(--ink)]">AES-128-GCM</strong>. Setiap file memakai
+          <strong class="text-[var(--ink)]">Salt 16 byte</strong> acak untuk membentuk kunci berkas (<code class="font-mono">K_file = SHA-256(K_master &parallel;
+            Salt)[:16]</code>), <strong class="text-[var(--ink)]">IV 12 byte</strong> acak, dan <strong class="text-[var(--ink)]">Tag GMAC 16 byte</strong>
+          di akhir berkas dengan tambahan ukuran tetap <strong class="text-[var(--ink)]">44 byte</strong>.
         </p>
 
         <!-- Ringkasan Tahapan Alur -->
-        <div class="pt-1 flex flex-wrap items-center gap-2 text-xs font-mono text-slate-300">
-          <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            Tahap 1: Kompresi zlib Level 6
-          </span>
-          <span class="text-slate-500">&rarr;</span>
-          <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-            Tahap 2: Salt 16B &amp; K_file (SHA-256)
-          </span>
-          <span class="text-slate-500">&rarr;</span>
-          <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
-            Tahap 3: IV Acak 12B
-          </span>
-          <span class="text-slate-500">&rarr;</span>
-          <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-            Tahap 4: AES-128-GCM (10 Putaran + Tag 16B)
-          </span>
-          <span class="text-slate-500">&rarr;</span>
-          <span class="px-2.5 py-1 rounded bg-slate-900/90 border border-slate-700/80 flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-purple-400"></span>
-            Tahap 5: Upload ke Ceph S3 (Overhead 44B)
-          </span>
+        <div class="pt-1 flex flex-wrap items-center gap-1.5 text-xs font-mono muted">
+          <span class="px-2.5 py-1 rounded-md soft border line">1. Kompresi zlib L6</span>
+          <span aria-hidden="true">&rarr;</span>
+          <span class="px-2.5 py-1 rounded-md soft border line">2. Salt 16B &amp; K_file</span>
+          <span aria-hidden="true">&rarr;</span>
+          <span class="px-2.5 py-1 rounded-md soft border line">3. IV Acak 12B</span>
+          <span aria-hidden="true">&rarr;</span>
+          <span class="px-2.5 py-1 rounded-md soft border line">4. AES-128-GCM + Tag 16B</span>
+          <span aria-hidden="true">&rarr;</span>
+          <span class="px-2.5 py-1 rounded-md soft border line">5. Upload Ceph S3 (44B Overhead)</span>
         </div>
       </div>
     </section>
@@ -276,10 +333,10 @@
       aria-label="Kontrol Animasi Alur">
 
       <!-- Pengalih Alur: Upload (Enkripsi) vs Restore (Dekripsi) -->
-      <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-lg border border-slate-800" role="tablist"
+      <div class="flex flex-wrap items-center gap-1.5 soft p-1 rounded-lg border line" role="tablist"
         aria-label="Pilih Alur Proses">
         <button id="mode-encrypt-btn" onclick="setProcessMode('encrypt')" role="tab" aria-selected="true"
-          class="px-3.5 py-2 rounded-md text-xs font-bold transition-colors bg-sky-600 text-white shadow-sm flex items-center gap-2">
+          class="px-3 py-2 rounded-md text-xs font-semibold btn-primary flex items-center gap-2">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -287,7 +344,7 @@
           <span>Alur A: Upload Backup (Enkripsi)</span>
         </button>
         <button id="mode-decrypt-btn" onclick="setProcessMode('decrypt')" role="tab" aria-selected="false"
-          class="px-3.5 py-2 rounded-md text-xs font-semibold transition-colors text-slate-400 hover:text-white flex items-center gap-2">
+          class="px-3 py-2 rounded-md text-xs font-semibold muted hover:text-inherit flex items-center gap-2">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
@@ -299,14 +356,14 @@
       <!-- Kontrol Pemutaran -->
       <div class="flex items-center gap-1.5">
         <button id="prev-step-btn" onclick="stepPrevious()" title="Tahap Sebelumnya" aria-label="Tahap Sebelumnya"
-          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors">
+          class="w-9 h-9 rounded-lg soft border line flex items-center justify-center">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
           </svg>
         </button>
 
         <button id="play-pause-btn" onclick="togglePlayPause()" aria-label="Putar atau jeda animasi otomatis"
-          class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs flex items-center gap-2 transition-colors">
+          class="px-3.5 py-2 rounded-lg btn-primary text-xs flex items-center gap-2">
           <svg id="play-icon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M4 4l12 6-12 6V4z" />
           </svg>
@@ -314,7 +371,7 @@
         </button>
 
         <button id="next-step-btn" onclick="stepNext()" title="Tahap Berikutnya" aria-label="Tahap Berikutnya"
-          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors">
+          class="w-9 h-9 rounded-lg soft border line flex items-center justify-center">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
           </svg>
@@ -322,7 +379,7 @@
 
         <button id="reset-btn" onclick="resetAnimation()" title="Ulang dari Tahap 1"
           aria-label="Reset animasi ke Tahap 1"
-          class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors">
+          class="w-9 h-9 rounded-lg soft border line flex items-center justify-center">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -331,10 +388,10 @@
       </div>
 
       <!-- Kontrol Kecepatan -->
-      <div class="flex items-center gap-2 font-mono text-xs text-slate-400">
+      <div class="flex items-center gap-2 font-mono text-xs muted">
         <label for="speed-select" class="cursor-pointer">Kecepatan:</label>
         <select id="speed-select" onchange="changeSpeed(this.value)"
-          class="bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-slate-200 text-xs focus:border-sky-500">
+          class="rounded-md px-2.5 py-1.5 text-xs">
           <option value="2600">0.75x (Santai)</option>
           <option value="1800" selected>1.0x (Normal)</option>
           <option value="1100">1.5x (Cepat)</option>
@@ -346,23 +403,23 @@
     <!-- ========================================================================= -->
     <!-- KANVAS VISUALISASI BERTAHAP                                               -->
     <!-- ========================================================================= -->
-    <section class="app-panel rounded-2xl p-5 sm:p-7 space-y-6" aria-label="Papan Tahapan Pipeline">
+    <section class="app-panel rounded-xl p-5 sm:p-6 space-y-5" aria-label="Papan Tahapan Pipeline">
 
       <!-- Header Indikator Tahap -->
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b line pb-4">
         <div>
           <span id="current-feature-tag"
-            class="font-mono text-xs uppercase tracking-wider text-sky-400 font-bold block">
+            class="font-mono text-xs uppercase tracking-wider muted font-semibold block">
             ALUR A: UPLOAD &amp; ENKRIPSI BACKUP KE CEPH S3
           </span>
-          <h3 id="stage-title" class="text-lg sm:text-xl font-bold text-white mt-0.5">
+          <h3 id="stage-title" class="text-base sm:text-lg font-bold mt-0.5">
             Tahap 1: Pengambilan Running-Config Plaintext &amp; Hash SHA-256
           </h3>
         </div>
         <div class="flex items-center gap-2">
-          <span class="font-mono text-xs text-slate-400">Status:</span>
+          <span class="font-mono text-xs muted">Status:</span>
           <span id="stage-step-pill"
-            class="font-mono text-xs font-bold px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300">
+            class="font-mono text-xs font-semibold px-3 py-1 rounded-md soft border line tabular-nums">
             Tahap 1 / 6
           </span>
         </div>
@@ -374,47 +431,41 @@
       </div>
 
       <!-- Kartu Detail Tahap Aktif -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-1">
 
         <!-- Panel Penjelasan & Rumus Tahap (7 kolom) -->
-        <div class="lg:col-span-7 app-card rounded-xl p-5 sm:p-6 space-y-4">
-          <div class="flex items-center gap-2 text-xs font-mono font-bold text-sky-400">
-            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-            <span>CARA KERJA DI KODE SISTEM (BACKEND PYTHON)</span>
+        <div class="lg:col-span-7 app-card rounded-xl p-5 space-y-4">
+          <div class="text-xs font-mono font-bold muted">
+            CARA KERJA DI KODE SISTEM (BACKEND PYTHON)
           </div>
 
-          <div id="stage-explanation-text" class="text-xs sm:text-sm text-slate-200 leading-relaxed space-y-2.5">
+          <div id="stage-explanation-text" class="text-xs sm:text-sm leading-relaxed space-y-2.5">
             <!-- Teks penjelasan dinamis -->
           </div>
 
           <!-- Kotak Rumus & Cara Hitung Tahap Ini -->
-          <div id="stage-formula-box"
-            class="p-3.5 rounded-lg bg-slate-900/95 border border-sky-500/20 font-mono text-xs text-sky-200 space-y-2">
+          <div id="stage-formula-box" class="formula-box space-y-2">
             <!-- Rumus dinamis -->
           </div>
         </div>
 
         <!-- Inspektor Buffer Data Memori (5 kolom) -->
-        <div class="lg:col-span-5 app-card rounded-xl p-5 sm:p-6 space-y-3">
+        <div class="lg:col-span-5 app-card rounded-xl p-5 space-y-3">
           <div class="flex items-center justify-between text-xs font-mono">
-            <span class="font-bold text-emerald-400 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              ISI DATA DI MEMORI (RAM)
-            </span>
+            <span class="font-bold">ISI DATA DI MEMORI (RAM)</span>
             <span id="buffer-size-badge"
-              class="text-slate-300 bg-slate-900 px-2 py-0.5 rounded border border-slate-800 font-mono text-[11px]">
+              class="surface px-2 py-0.5 rounded border line font-mono text-[11px] tabular-nums">
               Sampel: 2.964 byte
             </span>
           </div>
 
           <!-- Penampil Stream Hex Langsung -->
-          <div
-            class="bg-black/90 rounded-lg p-3 border border-slate-800 font-mono text-xs h-48 flex flex-col justify-between overflow-hidden">
+          <div class="formula-box h-48 flex flex-col justify-between overflow-hidden">
             <div id="live-hex-viewer"
-              class="text-sky-300 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap overflow-y-auto pr-1">
+              class="font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap overflow-y-auto pr-1">
               <!-- Dump byte nyata -->
             </div>
-            <div class="pt-2 text-[10px] text-slate-400 border-t border-slate-800/80 flex justify-between font-mono">
+            <div class="pt-2 text-[10px] text-slate-300 border-t border-slate-700 flex justify-between font-mono">
               <span id="buffer-encoding-stat">Format: UTF-8 / Biner</span>
               <span id="compression-ratio-stat">Rasio: Asli (100%)</span>
             </div>
@@ -433,118 +484,104 @@
     <!-- ========================================================================= -->
     <!-- RUMUS MATEMATIS & CARA PERHITUNGAN LENGKAP                                -->
     <!-- ========================================================================= -->
-    <section id="rumus-perhitungan" class="app-panel rounded-2xl p-5 sm:p-7 space-y-6" aria-labelledby="formula-title">
-      <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-800 pb-4">
+    <section id="rumus-perhitungan" class="app-panel rounded-xl p-5 sm:p-6 space-y-5" aria-labelledby="formula-title">
+      <div class="flex flex-wrap items-start justify-between gap-4 border-b line pb-4">
         <div>
-          <span class="font-mono text-xs uppercase tracking-wider text-amber-400 font-bold flex items-center gap-1.5">
-            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            Dokumentasi Matematis &amp; Perhitungan Byte Kriptografi
-          </span>
-          <h3 id="formula-title" class="text-lg sm:text-xl font-bold text-white mt-1">
+          <h3 id="formula-title" class="text-base sm:text-lg font-bold">
             Rumus &amp; Cara Perhitungan Enkripsi Konfigurasi ke Ceph S3 (AES-128-GCM)
           </h3>
-          <p class="text-xs sm:text-sm text-slate-300 mt-1">
+          <p class="text-xs sm:text-sm muted mt-1">
             Disusun sesuai kode produksi aktual pada
-            <code class="text-sky-300 font-mono">kdf.py</code>,
-            <code class="text-sky-300 font-mono">vault_crypto.py</code>,
-            <code class="text-sky-300 font-mono">manifest_crypto.py</code>, dan
-            <code class="text-sky-300 font-mono">payload_crypto.py</code>.
+            <code class="font-mono">kdf.py</code>,
+            <code class="font-mono">vault_crypto.py</code>,
+            <code class="font-mono">manifest_crypto.py</code>, dan
+            <code class="font-mono">payload_crypto.py</code>.
           </p>
         </div>
-        <span
-          class="font-mono text-[11px] px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300">
-          Standar: NIST FIPS 197 &bull; SP 800-38D &bull; RFC 8018 &bull; RFC 1950
+        <span class="font-mono text-[11px] px-3 py-1 rounded-md soft border line muted">
+          NIST FIPS 197 &bull; SP 800-38D &bull; RFC 8018 &bull; RFC 1950
         </span>
       </div>
 
       <!-- 6 Kartu Rumus Matematis -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
         <!-- Rumus 1: SHA-256 Integritas & Deduplikasi -->
-        <article class="app-card rounded-xl p-5 space-y-3">
+        <article class="app-card rounded-xl p-4 sm:p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-sky-300">1. Sidik Jari Asli &amp; Deduplikasi (SHA-256)</h4>
-            <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">Pre-Enkripsi</span>
+            <h4 class="font-bold text-sm">1. Sidik Jari Asli &amp; Deduplikasi (SHA-256)</h4>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded surface border line muted">Pre-Enkripsi</span>
           </div>
           <div class="formula-box">
             <div>object_sha256 &nbsp;= Hex( SHA-256( raw_bytes ) )</div>
             <div>content_sha256 = Hex( SHA-256( UTF8( normalize_config(text) ) ) )</div>
           </div>
-          <ul class="text-xs text-slate-300 space-y-1 font-mono">
-            <li>&bull; Keluaran SHA-256 selalu tepat <strong class="text-white">256 bit = 32 byte = 64 karakter hex</strong>.</li>
-            <li>&bull; <code class="text-sky-300">object_sha256</code> = dipakai mencocokkan keaslian isi teks saat file dipulihkan nanti.</li>
-            <li>&bull; <code class="text-sky-300">content_sha256</code> = mencegah unggah file kembar ke S3 jika isi tidak berubah.</li>
+          <ul class="text-xs muted space-y-1 font-mono">
+            <li>&bull; Keluaran SHA-256 selalu tepat <strong>256 bit = 32 byte = 64 karakter hex</strong>.</li>
+            <li>&bull; <code>object_sha256</code> = dipakai mencocokkan keaslian isi teks saat file dipulihkan nanti.</li>
+            <li>&bull; <code>content_sha256</code> = mencegah unggah file kembar ke S3 jika isi tidak berubah.</li>
           </ul>
         </article>
 
         <!-- Rumus 2: PBKDF2-HMAC-SHA256 untuk Vault & Manifest -->
-        <article class="app-card rounded-xl p-5 space-y-3">
+        <article class="app-card rounded-xl p-4 sm:p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-amber-300">2. Pembuka Kunci Vault (NBV1) &amp; Manifest (NBM1)</h4>
-            <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">100.000 Putaran</span>
+            <h4 class="font-bold text-sm">2. Pembuka Kunci Vault (NBV1) &amp; Manifest (NBM1)</h4>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded surface border line muted">100.000 Putaran</span>
           </div>
           <div class="formula-box">
             <div>K_derived = PBKDF2-HMAC-SHA256(P, S, c = 100.000, dklen = 16B)</div>
             <div>K_derived = (U<sub>1</sub> &oplus; U<sub>2</sub> &oplus; &hellip; &oplus; U<sub>100.000</sub>)[0..15]</div>
             <div>N_hash = 2 &times; 100.000 = 200.000 operasi SHA-256</div>
           </div>
-          <ul class="text-xs text-slate-300 space-y-1 font-mono">
-            <li>&bull; <code class="text-amber-300">P</code> = APP_SECRET (Vault) / Master Password (Manifest); <code
-                class="text-amber-300">S</code> = Salt acak 16 byte.</li>
-            <li>&bull; <code class="text-amber-300">AAD_32B</code> = <code
-                class="text-slate-200">Magic (4B) &parallel; Salt (16B) &parallel; IV (12B)</code> = 32 byte.</li>
-            <li>&bull; DEK 128-bit hasil pembukaan disimpan sementara di memori (<code class="text-slate-200">_cached_dek</code>).</li>
+          <ul class="text-xs muted space-y-1 font-mono">
+            <li>&bull; <code>P</code> = APP_SECRET (Vault) / Master Password (Manifest); <code>S</code> = Salt acak 16 byte.</li>
+            <li>&bull; <code>AAD_32B</code> = <code>Magic (4B) &parallel; Salt (16B) &parallel; IV (12B)</code> = 32 byte.</li>
+            <li>&bull; DEK 128-bit hasil pembukaan disimpan sementara di memori (<code>_cached_dek</code>).</li>
           </ul>
         </article>
 
         <!-- Rumus 3: Salt 16B & Kunci Berkas K_file -->
-        <article class="app-card rounded-xl p-5 space-y-3">
+        <article class="app-card rounded-xl p-4 sm:p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-emerald-300">3. Salt Acak 16B &amp; Kunci Khusus File (K_file)</h4>
-            <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">SHA-256 KDF</span>
+            <h4 class="font-bold text-sm">3. Salt Acak 16B &amp; Kunci Khusus File (K_file)</h4>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded surface border line muted">SHA-256 KDF</span>
           </div>
           <div class="formula-box">
             <div>Salt &nbsp;&nbsp;= os.urandom(16) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[16 Byte acak OS]</div>
             <div>K_file = SHA-256( K_master &parallel; Salt )[0..15] &nbsp;[16 Byte / 128-bit]</div>
           </div>
-          <ul class="text-xs text-slate-300 space-y-1 font-mono">
-            <li>&bull; <code class="text-emerald-300">K_master</code> diselesaikan ke 16 byte (dari DEK manifest 32 hex atau <code class="text-slate-200">BACKUP_MASTER_KEY</code>).</li>
-            <li>&bull; Setiap file memakai kunci unik berbeda dengan ruang kunci <strong class="text-white">2<sup>128</sup> &approx; 3,40 &times; 10<sup>38</sup></strong>.</li>
+          <ul class="text-xs muted space-y-1 font-mono">
+            <li>&bull; <code>K_master</code> diselesaikan ke 16 byte (dari DEK manifest 32 hex atau <code>BACKUP_MASTER_KEY</code>).</li>
+            <li>&bull; Setiap file memakai kunci unik berbeda dengan ruang kunci <strong>2<sup>128</sup> &approx; 3,40 &times; 10<sup>38</sup></strong>.</li>
           </ul>
         </article>
 
         <!-- Rumus 4: Kompresi Payload zlib -->
-        <article class="app-card rounded-xl p-5 space-y-3">
+        <article class="app-card rounded-xl p-4 sm:p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-emerald-300">4. Kompresi Sebelum Enkripsi (zlib Deflate L6)</h4>
-            <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">RFC 1950/1951</span>
+            <h4 class="font-bold text-sm">4. Kompresi Sebelum Enkripsi (zlib Deflate L6)</h4>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded surface border line muted">RFC 1950/1951</span>
           </div>
           <div class="formula-box">
             <div>P_comp = zlib.compress(raw_bytes, level=6)</div>
             <div>R_comp = (|P_comp| / |raw_bytes|) &times; 100%</div>
           </div>
-          <ul class="text-xs text-slate-300 space-y-1 font-mono">
+          <ul class="text-xs muted space-y-1 font-mono">
             <li>&bull; Stream zlib level 6 terdiri dari header 2B + kompresi DEFLATE (LZ77 + Huffman) + checksum Adler-32 4B.</li>
             <li>&bull; Teks konfigurasi jaringan umumnya menyusut 70%–85% sebelum dikunci AES-128-GCM.</li>
           </ul>
         </article>
 
         <!-- Rumus 5: Internal AES-128-GCM (GCTR + GHASH + GMAC) -->
-        <article class="app-card rounded-xl p-5 space-y-3 lg:col-span-2">
+        <article class="app-card rounded-xl p-4 sm:p-5 space-y-3 lg:col-span-2">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-purple-300">5. Perhitungan Internal AES-128-GCM AEAD (Kerahasiaan &amp;
-              Keutuhan Data)</h4>
-            <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/30">NIST
-              SP 800-38D</span>
+            <h4 class="font-bold text-sm">5. Perhitungan Internal AES-128-GCM AEAD (Kerahasiaan &amp; Keutuhan Data)</h4>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded surface border line muted">NIST SP 800-38D</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="space-y-2">
-              <div class="text-xs font-mono font-bold text-sky-300">5A. Inisialisasi IV &amp; Enkripsi Counter (GCTR)</div>
+              <div class="text-xs font-mono font-bold">5A. Inisialisasi IV &amp; Enkripsi Counter (GCTR)</div>
               <div class="formula-box">
                 <div>IV = os.urandom(12), &nbsp;&nbsp; J<sub>0</sub> = IV &parallel; 0x00000001 &nbsp;(16B)</div>
                 <div>H &nbsp;= AES-128<sub>K_file</sub>(0<sup>128</sup>) &nbsp;(Hash Subkey Galois)</div>
@@ -554,7 +591,7 @@
               </div>
             </div>
             <div class="space-y-2">
-              <div class="text-xs font-mono font-bold text-amber-300">5B. Segel Keutuhan Galois Field (GHASH &amp; Tag GMAC)</div>
+              <div class="text-xs font-mono font-bold">5B. Segel Keutuhan Galois Field (GHASH &amp; Tag GMAC)</div>
               <div class="formula-box">
                 <div>u = 128 &times; &lceil; |C|<sub>bit</sub> / 128 &rceil; - |C|<sub>bit</sub> &nbsp;(pad nol sementara di RAM)</div>
                 <div>X_input = C &parallel; 0<sup>u</sup> &parallel; [0]<sub>64</sub> &parallel; [|C|<sub>bit</sub>]<sub>64</sub> &nbsp;(AAD = 0)</div>
@@ -564,21 +601,19 @@
               </div>
             </div>
           </div>
-          <ul class="text-xs text-slate-300 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 font-mono pt-1">
-            <li>&bull; <code class="text-purple-300">AES-128</code> = 10 putaran transformasi FIPS 197 (lebih cepat dan hemat CPU).</li>
-            <li>&bull; <code class="text-purple-300">&bull; H</code> = perkalian polinomial pada Galois Field GF(2<sup>128</sup>).</li>
-            <li>&bull; Jika <code class="text-slate-200">Salt</code> diubah, <code class="text-slate-200">K_file</code> berubah sehingga Tag GMAC tetap gagal.</li>
-            <li>&bull; Perubahan 1 bit di <code class="text-slate-200">Salt</code>, <code class="text-slate-200">IV</code>, <code class="text-slate-200">C</code>, atau <code class="text-slate-200">T</code> memicu <code class="text-rose-300">InvalidTag</code>.</li>
+          <ul class="text-xs muted grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 font-mono pt-1">
+            <li>&bull; <code>AES-128</code> = 10 putaran transformasi FIPS 197 (lebih cepat dan hemat CPU).</li>
+            <li>&bull; <code>&bull; H</code> = perkalian polinomial pada Galois Field GF(2<sup>128</sup>).</li>
+            <li>&bull; Jika <code>Salt</code> diubah, <code>K_file</code> berubah sehingga Tag GMAC tetap gagal.</li>
+            <li>&bull; Perubahan 1 bit di <code>Salt</code>, <code>IV</code>, <code>C</code>, atau <code>T</code> memicu <code>InvalidTag</code>.</li>
           </ul>
         </article>
 
         <!-- Rumus 6: Ukuran Akhir S3 & Persamaan Fail-Closed -->
-        <article class="app-card rounded-xl p-5 space-y-3 lg:col-span-2">
+        <article class="app-card rounded-xl p-4 sm:p-5 space-y-3 lg:col-span-2">
           <div class="flex items-center justify-between gap-2">
-            <h4 class="font-bold text-sm text-sky-300">6. Susunan Akhir File di S3 &amp; Validasi Restore Dua Lapis (Fail-Closed)</h4>
-            <span
-              class="font-mono text-[10px] px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/30">Total
-              Overhead = 44 Byte</span>
+            <h4 class="font-bold text-sm">6. Susunan Akhir File di S3 &amp; Validasi Restore Dua Lapis (Fail-Closed)</h4>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded surface border line muted">Total Overhead = 44 Byte</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="formula-box">
@@ -599,28 +634,27 @@
       </div>
 
       <!-- Kalkulator Interaktif Cara Perhitungan Byte & Blok -->
-      <div class="app-card rounded-xl p-5 sm:p-6 space-y-4 border border-sky-500/25">
+      <div class="app-card rounded-xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h4 class="font-bold text-sm sm:text-base text-white flex items-center gap-2">
-              <span class="text-sky-400 font-mono">[Kalkulator Interaktif]</span>
-              Simulasi Hitungan Ukuran Byte, Blok GCTR &amp; Blok GHASH
+            <h4 class="font-bold text-sm sm:text-base">
+              Kalkulator Simulasi Ukuran Byte, Blok GCTR &amp; Blok GHASH
             </h4>
-            <p class="text-xs text-slate-300 mt-0.5">
+            <p class="text-xs muted mt-0.5">
               Masukkan ukuran file konfigurasi asli dan hasil kompresi zlib untuk melihat perhitungan lengkap langkah demi langkah.
             </p>
           </div>
           <div class="flex flex-wrap gap-1.5 font-mono text-[11px]">
             <button type="button" onclick="applyCalcPreset(2964, 439)"
-              class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition-colors">
+              class="px-2.5 py-1.5 rounded-md surface border line hover:border-sky-500">
               Sampel Ruijie (2.964 B)
             </button>
             <button type="button" onclick="applyCalcPreset(10240, 2560)"
-              class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition-colors">
+              class="px-2.5 py-1.5 rounded-md surface border line hover:border-sky-500">
               Router 10 KiB
             </button>
             <button type="button" onclick="applyCalcPreset(102400, 18432)"
-              class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition-colors">
+              class="px-2.5 py-1.5 rounded-md surface border line hover:border-sky-500">
               Core Switch 100 KiB
             </button>
           </div>
@@ -628,47 +662,47 @@
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label for="calc-raw-bytes" class="block text-xs font-mono text-slate-300 font-bold mb-1.5">
+            <label for="calc-raw-bytes" class="block text-xs font-mono font-semibold mb-1.5">
               Ukuran File Asli |raw_bytes| (Byte):
             </label>
             <input id="calc-raw-bytes" type="number" min="1" step="1" value="2964" oninput="updateMathCalculator()"
-              class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 font-mono text-xs text-sky-200 focus:outline-none">
+              class="w-full rounded-lg px-3 py-2 font-mono text-xs tabular-nums">
           </div>
           <div>
-            <label for="calc-comp-bytes" class="block text-xs font-mono text-slate-300 font-bold mb-1.5">
+            <label for="calc-comp-bytes" class="block text-xs font-mono font-semibold mb-1.5">
               Ukuran Setelah Kompresi zlib |P_comp| (Byte):
             </label>
             <input id="calc-comp-bytes" type="number" min="1" step="1" value="439" oninput="updateMathCalculator()"
-              class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 font-mono text-xs text-emerald-300 focus:outline-none">
+              class="w-full rounded-lg px-3 py-2 font-mono text-xs tabular-nums">
           </div>
         </div>
 
         <!-- Ringkasan Angka Hasil Hitung -->
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono">
-          <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
-            <span class="text-[10px] text-slate-400 block">1. |P_comp| (zlib)</span>
-            <strong id="calc-out-mcomp" class="text-emerald-300 text-sm block mt-0.5">439 B</strong>
+          <div class="p-3 rounded-lg surface border line">
+            <span class="text-[10px] muted block">1. |P_comp| (zlib)</span>
+            <strong id="calc-out-mcomp" class="text-sm block mt-0.5 tabular-nums">439 B</strong>
           </div>
-          <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
-            <span class="text-[10px] text-slate-400 block">2. Hemat Total Storage</span>
-            <strong id="calc-out-ratio" class="text-sky-300 text-sm block mt-0.5">83,70%</strong>
+          <div class="p-3 rounded-lg surface border line">
+            <span class="text-[10px] muted block">2. Hemat Total Storage</span>
+            <strong id="calc-out-ratio" class="text-sm block mt-0.5 tabular-nums">83,70%</strong>
           </div>
-          <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
-            <span class="text-[10px] text-slate-400 block">3. Blok GCTR (n)</span>
-            <strong id="calc-out-gctr" class="text-amber-300 text-sm block mt-0.5">28 blok</strong>
+          <div class="p-3 rounded-lg surface border line">
+            <span class="text-[10px] muted block">3. Blok GCTR (n)</span>
+            <strong id="calc-out-gctr" class="text-sm block mt-0.5 tabular-nums">28 blok</strong>
           </div>
-          <div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800">
-            <span class="text-[10px] text-slate-400 block">4. Blok GHASH (m)</span>
-            <strong id="calc-out-ghash" class="text-purple-300 text-sm block mt-0.5">29 blok</strong>
+          <div class="p-3 rounded-lg surface border line">
+            <span class="text-[10px] muted block">4. Blok GHASH (m)</span>
+            <strong id="calc-out-ghash" class="text-sm block mt-0.5 tabular-nums">29 blok</strong>
           </div>
-          <div class="p-3 rounded-lg bg-slate-900/80 border border-sky-500/40 col-span-2 sm:col-span-1">
-            <span class="text-[10px] text-slate-400 block">5. Total File di S3</span>
-            <strong id="calc-out-total" class="text-white text-sm block mt-0.5">483 B</strong>
+          <div class="p-3 rounded-lg surface border line col-span-2 sm:col-span-1">
+            <span class="text-[10px] muted block">5. Total File di S3</span>
+            <strong id="calc-out-total" class="text-sm block mt-0.5 tabular-nums">483 B</strong>
           </div>
         </div>
 
         <!-- Penjabaran Langkah Hitung Angka -->
-        <div id="calc-out-steps" class="formula-box text-xs text-slate-200">
+        <div id="calc-out-steps" class="formula-box text-xs">
           <!-- Diisi otomatis oleh JavaScript -->
         </div>
       </div>
@@ -678,24 +712,16 @@
     <!-- ========================================================================= -->
     <!-- LABORATORIUM SIMULATOR INTERAKTIF (Web Crypto API Nyata)                  -->
     <!-- ========================================================================= -->
-    <section id="lab-simulator" class="app-panel rounded-2xl p-5 sm:p-7 space-y-6" aria-labelledby="sandbox-title">
+    <section id="lab-simulator" class="app-panel rounded-xl p-5 sm:p-6 space-y-5" aria-labelledby="sandbox-title">
       <div>
-        <span class="font-mono text-xs uppercase tracking-wider text-amber-400 font-bold flex items-center gap-1.5">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-          </svg>
-          Simulator Interaktif Kriptografi S3
-        </span>
-        <h3 id="sandbox-title" class="text-lg sm:text-xl font-bold text-white mt-1">
-          Sandbox Web Crypto API Langsung (AES-128-GCM + Salt 16B + IV 12B + Tag 16B)
+        <h3 id="sandbox-title" class="text-base sm:text-lg font-bold">
+          Simulator Web Crypto API (AES-128-GCM + Salt 16B + IV 12B + Tag 16B)
         </h3>
-        <p class="text-xs sm:text-sm text-slate-300 mt-1">
-          Laboratorium ini mengeksekusi <strong class="text-white">AES-128-GCM AEAD</strong> asli di browser
-          (<code class="text-sky-300">crypto.subtle</code>), menurunkan kunci berkas <code
-            class="text-sky-300 font-mono">K_file = SHA-256(K_master &parallel; Salt)[:16]</code>,
-          memeriksa integritas <strong class="text-white">Tag GMAC 16 byte</strong>, dan menguji penolakan manipulasi 1 bit
-          (<em>fail-closed</em>). Tahap kompresinya bersifat ilustratif; rujuk kode Python backend untuk zlib level 6 produksi.
+        <p class="text-xs sm:text-sm muted mt-1">
+          Simulator ini mengeksekusi <strong>AES-128-GCM AEAD</strong> asli di browser
+          (<code class="font-mono">crypto.subtle</code>), menurunkan kunci berkas <code class="font-mono">K_file = SHA-256(K_master &parallel; Salt)[:16]</code>,
+          memeriksa <strong>Tag GMAC 16 byte</strong>, dan menguji penolakan manipulasi 1 bit
+          (<em>fail-closed</em>). Tahap kompresinya bersifat ilustratif; produksi memakai zlib level 6 di backend Python.
         </p>
       </div>
 
@@ -704,11 +730,11 @@
         <!-- Input Sandbox -->
         <div class="space-y-4">
           <div>
-            <label for="sandbox-input" class="block text-xs font-mono text-slate-300 font-bold mb-1.5">
+            <label for="sandbox-input" class="block text-xs font-mono font-semibold mb-1.5">
               CONTOH RUNNING-CONFIG PERANGKAT (Plaintext Demo):
             </label>
             <textarea id="sandbox-input" rows="6"
-              class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl p-3 font-mono text-xs text-sky-200 focus:outline-none transition-colors">hostname DEMO-SWITCH-01
+              class="w-full rounded-lg p-3 font-mono text-xs">hostname DEMO-SWITCH-01
 interface GigabitEthernet0/1
  description Uplink ke Distribution Router
  switchport mode trunk
@@ -721,18 +747,18 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="sandbox-key" class="block text-xs font-mono text-slate-300 font-bold mb-1.5">
+              <label for="sandbox-key" class="block text-xs font-mono font-semibold mb-1.5">
                 KUNCI INDUK / DEK (32-Hex / Password Demo):
               </label>
               <input id="sandbox-key" type="text" value="4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a"
-                class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 font-mono text-xs text-emerald-300 focus:outline-none">
+                class="w-full rounded-lg px-3 py-2 font-mono text-xs">
             </div>
             <div>
-              <label for="sandbox-tamper" class="block text-xs font-mono text-slate-300 font-bold mb-1.5">
+              <label for="sandbox-tamper" class="block text-xs font-mono font-semibold mb-1.5">
                 SIMULASI SERANGAN &amp; UJI INTEGRITAS:
               </label>
               <select id="sandbox-tamper"
-                class="w-full bg-slate-900/90 border border-slate-700 focus:border-sky-500 rounded-xl px-3 py-2 font-mono text-xs text-rose-300 focus:outline-none">
+                class="w-full rounded-lg px-3 py-2 font-mono text-xs">
                 <option value="none">Normal (Data Asli &amp; Utuh)</option>
                 <option value="wrong_key">Uji 5: Gunakan Kunci / Password Salah</option>
                 <option value="tamper_cipher">Uji 4a: Ubah 1 Bit pada Ciphertext / Tag GMAC</option>
@@ -742,17 +768,17 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-3 pt-2">
-            <button onclick="runSandboxEncrypt()"
-              class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-colors">
+          <div class="flex flex-wrap gap-3 pt-1">
+            <button type="button" onclick="runSandboxEncrypt()"
+              class="px-4 py-2.5 rounded-lg btn-primary text-xs flex items-center gap-2">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
               <span>1. Jalankan Kompresi &amp; Enkripsi</span>
             </button>
-            <button onclick="runSandboxDecrypt()"
-              class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-colors">
+            <button type="button" onclick="runSandboxDecrypt()"
+              class="px-4 py-2.5 rounded-lg soft border line font-semibold text-xs flex items-center gap-2 hover:border-sky-500">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
@@ -766,34 +792,34 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
         <div class="space-y-4">
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label for="sandbox-output-cipher" class="text-xs font-mono text-slate-300 font-bold">
-                HASIL FILE TERENKRIPSI S3 (Salt + IV + Ciphertext + Tag dalam Base64):
+              <label for="sandbox-output-cipher" class="text-xs font-mono font-semibold">
+                HASIL FILE TERENKRIPSI S3 (Salt + IV + Ciphertext + Tag Base64):
               </label>
-              <span id="sandbox-ratio-label" class="text-[11px] font-mono text-amber-300">
+              <span id="sandbox-ratio-label" class="text-[11px] font-mono muted tabular-nums">
                 Ukuran Teks Asli: 264 Byte
               </span>
             </div>
             <textarea id="sandbox-output-cipher" rows="4" readonly
               placeholder="Hasil enkripsi akan muncul di sini setelah Langkah 1 dijalankan..."
-              class="w-full bg-slate-900/90 border border-slate-800 rounded-xl p-3 font-mono text-[11px] text-amber-200 focus:outline-none"></textarea>
+              class="w-full rounded-lg p-3 font-mono text-[11px]"></textarea>
           </div>
 
-          <div id="sandbox-math-breakdown" class="formula-box text-[11px] text-sky-200">
+          <div id="sandbox-math-breakdown" class="formula-box text-[11px]">
             Rincian perhitungan byte &amp; blok hasil simulasi akan tampil otomatis setelah Langkah 1 dijalankan.
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1.5">
-              <label for="sandbox-output-plain" class="text-xs font-mono text-slate-300 font-bold">
+              <label for="sandbox-output-plain" class="text-xs font-mono font-semibold">
                 HASIL VERIFIKASI TAG GMAC &amp; PEMULIHAN PLAINTEXT:
               </label>
-              <span id="sandbox-status-tag" class="text-[11px] font-mono text-slate-400">
+              <span id="sandbox-status-tag" class="text-[11px] font-mono muted" role="status" aria-live="polite">
                 Menunggu eksekusi
               </span>
             </div>
             <textarea id="sandbox-output-plain" rows="4" readonly
               placeholder="Plaintext yang dipulihkan akan muncul di sini setelah Langkah 2 dijalankan..."
-              class="w-full bg-slate-900/90 border border-slate-800 rounded-xl p-3 font-mono text-[11px] text-emerald-300 focus:outline-none"></textarea>
+              class="w-full rounded-lg p-3 font-mono text-[11px]"></textarea>
           </div>
         </div>
 
@@ -804,171 +830,148 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
     <!-- ========================================================================= -->
     <!-- SPESIFIKASI TEKNIS & REFERENSI ARSITEKTUR                                 -->
     <!-- ========================================================================= -->
-    <section id="technical-spec" class="app-panel rounded-2xl p-5 sm:p-7 space-y-6" aria-labelledby="tech-title">
+    <section id="technical-spec" class="app-panel rounded-xl p-5 sm:p-6 space-y-5" aria-labelledby="tech-title">
       <div>
-        <span class="font-mono text-xs uppercase tracking-wider text-purple-400 font-bold">
-          Spesifikasi Kriptografi &amp; Arsitektur Keamanan
-        </span>
-        <h3 id="tech-title" class="text-lg sm:text-xl font-bold text-white mt-1">
+        <h3 id="tech-title" class="text-base sm:text-lg font-bold">
           Parameter Teknis &amp; Desain Pipeline Ceph S3
         </h3>
-        <p class="text-xs sm:text-sm text-slate-300 mt-1">
+        <p class="text-xs sm:text-sm muted mt-1">
           Selaras dengan kode produksi pada
-          <code class="text-sky-300 font-mono">backend/app/crypto/payload_crypto.py</code>,
-          <code class="text-sky-300 font-mono">backend/app/services/s3_service.py</code>, dan dokumen
-          <code class="text-sky-300 font-mono">docs/03-design/komponen-flowchart-dan-pengetestan-enkripsi-dekripsi-s3.md</code>.
+          <code class="font-mono">backend/app/crypto/payload_crypto.py</code>,
+          <code class="font-mono">backend/app/services/s3_service.py</code>, dan
+          <code class="font-mono">docs/03-design/komponen-flowchart-dan-pengetestan-enkripsi-dekripsi-s3.md</code>.
         </p>
       </div>
 
       <!-- Tabel Parameter Teknis -->
-      <div class="overflow-x-auto rounded-xl border border-slate-800">
-        <table class="w-full text-left text-xs font-mono border-collapse bg-slate-900/70">
+      <div class="overflow-x-auto rounded-xl border line">
+        <table class="w-full text-left text-xs font-mono border-collapse surface">
           <thead>
-            <tr class="border-b border-slate-800 text-slate-300 bg-slate-900">
+            <tr class="border-b line muted soft">
               <th class="py-3 px-4">Parameter</th>
               <th class="py-3 px-4">Implementasi NetBackup</th>
               <th class="py-3 px-4">Standar / RFC</th>
               <th class="py-3 px-4">Fungsi dalam Bahasa Sederhana</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-800/80 text-slate-300">
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Algoritma Enkripsi</td>
+          <tbody class="divide-y line">
+            <tr>
+              <td class="py-2.5 px-4 font-bold">Algoritma Enkripsi</td>
               <td class="py-2.5 px-4">AES-128-GCM (Advanced Encryption Standard)</td>
               <td class="py-2.5 px-4">FIPS PUB 197 / NIST</td>
-              <td class="py-2.5 px-4 text-slate-300">Standar global pengunci data dengan 10 putaran proses yang cepat dan hemat CPU</td>
+              <td class="py-2.5 px-4 muted">Standar pengunci data dengan 10 putaran proses yang cepat dan hemat CPU</td>
             </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Ukuran Kunci</td>
-              <td class="py-2.5 px-4"><span
-                  class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 font-bold">128-bit (16
-                  byte)</span></td>
+            <tr>
+              <td class="py-2.5 px-4 font-bold">Ukuran Kunci</td>
+              <td class="py-2.5 px-4 font-semibold">128-bit (16 byte)</td>
               <td class="py-2.5 px-4">AES-128 (10 putaran)</td>
-              <td class="py-2.5 px-4 text-slate-300">Memiliki 2<sup>128</sup> kombinasi kunci yang aman dari serangan tebak paksa</td>
+              <td class="py-2.5 px-4 muted">Memiliki 2<sup>128</sup> kombinasi kunci yang aman dari serangan tebak paksa</td>
             </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Mode Cipher</td>
-              <td class="py-2.5 px-4"><span
-                  class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-bold">GCM
-                  (Galois/Counter Mode)</span></td>
+            <tr>
+              <td class="py-2.5 px-4 font-bold">Mode Cipher</td>
+              <td class="py-2.5 px-4 font-semibold">GCM (Galois/Counter Mode)</td>
               <td class="py-2.5 px-4">NIST SP 800-38D (AEAD)</td>
-              <td class="py-2.5 px-4 text-slate-300">Mengunci kerahasiaan data sekaligus memberi segel pendeteksi manipulasi data</td>
+              <td class="py-2.5 px-4 muted">Mengunci kerahasiaan data sekaligus memberi segel pendeteksi manipulasi data</td>
             </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Salt Kriptografi</td>
-              <td class="py-2.5 px-4">16 byte acak CSPRNG (<code class="text-sky-300">os.urandom(16)</code>)</td>
+            <tr>
+              <td class="py-2.5 px-4 font-bold">Salt Kriptografi</td>
+              <td class="py-2.5 px-4">16 byte acak CSPRNG (<code>os.urandom(16)</code>)</td>
               <td class="py-2.5 px-4">NIST SP 800-132</td>
-              <td class="py-2.5 px-4 text-slate-300">Membuat kunci tiap file selalu berbeda meskipun file config yang dibackup sama</td>
+              <td class="py-2.5 px-4 muted">Membuat kunci tiap file selalu berbeda meskipun file config yang dibackup sama</td>
             </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Kunci Berkas (K_file)</td>
-              <td class="py-2.5 px-4"><code class="text-sky-300">SHA-256(K_master || Salt)[0..15]</code></td>
+            <tr>
+              <td class="py-2.5 px-4 font-bold">Kunci Berkas (K_file)</td>
+              <td class="py-2.5 px-4"><code>SHA-256(K_master || Salt)[0..15]</code></td>
               <td class="py-2.5 px-4">SHA-256 KDF Tunggal</td>
-              <td class="py-2.5 px-4 text-slate-300">Menurunkan kunci 16 byte unik per file dengan sangat cepat (PBKDF2 100k menjaga Vault NBV1 &amp; Manifest NBM1)</td>
+              <td class="py-2.5 px-4 muted">Menurunkan kunci 16 byte unik per file (PBKDF2 100k menjaga Vault NBV1 &amp; Manifest NBM1)</td>
             </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">IV (Nonce)</td>
-              <td class="py-2.5 px-4">12 byte acak CSPRNG (<code class="text-sky-300">os.urandom(12)</code>)</td>
+            <tr>
+              <td class="py-2.5 px-4 font-bold">IV (Initialization Vector)</td>
+              <td class="py-2.5 px-4">12 byte acak CSPRNG (<code>os.urandom(12)</code>)</td>
               <td class="py-2.5 px-4">Standar 96-bit NIST GCM</td>
-              <td class="py-2.5 px-4 text-slate-300">Angka pengacak putaran agar hasil ciphertext selalu unik</td>
+              <td class="py-2.5 px-4 muted">Angka pengacak putaran agar hasil ciphertext selalu unik</td>
             </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-sky-300">Integritas &amp; Autentikasi</td>
+            <tr>
+              <td class="py-2.5 px-4 font-bold">Integritas &amp; Autentikasi</td>
               <td class="py-2.5 px-4">Tag Autentikasi GMAC (16 byte)</td>
               <td class="py-2.5 px-4">NIST SP 800-38D (128-bit)</td>
-              <td class="py-2.5 px-4 text-slate-300">Segel di akhir file; diperiksa lebih dulu sebelum file diizinkan dibuka</td>
+              <td class="py-2.5 px-4 muted">Segel di akhir file; diperiksa lebih dulu sebelum file diizinkan dibuka</td>
             </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-emerald-400">Kompresi Data</td>
-              <td class="py-2.5 px-4"><code class="text-emerald-300">zlib.compress(level=6)</code></td>
+            <tr>
+              <td class="py-2.5 px-4 font-bold">Kompresi Data</td>
+              <td class="py-2.5 px-4"><code>zlib.compress(level=6)</code></td>
               <td class="py-2.5 px-4">RFC 1950 / RFC 1951</td>
-              <td class="py-2.5 px-4 text-slate-300">Memperkecil ukuran file 70%–85% sebelum dikunci + checksum Adler-32</td>
+              <td class="py-2.5 px-4 muted">Memperkecil ukuran file 70%–85% sebelum dikunci + checksum Adler-32</td>
             </tr>
-            <tr class="hover:bg-slate-800/30">
-              <td class="py-2.5 px-4 font-bold text-purple-300">Susunan File S3</td>
-              <td class="py-2.5 px-4"><code
-                  class="text-slate-200">[Salt 16B] &parallel; [IV 12B] &parallel; [Ciphertext] &parallel; [Tag GMAC 16B]</code>
-              </td>
+            <tr>
+              <td class="py-2.5 px-4 font-bold">Susunan File S3</td>
+              <td class="py-2.5 px-4"><code>[Salt 16B] &parallel; [IV 12B] &parallel; [Ciphertext] &parallel; [Tag GMAC 16B]</code></td>
               <td class="py-2.5 px-4">Overhead Tetap 44 Byte</td>
-              <td class="py-2.5 px-4 text-slate-300">Semua komponen berada di dalam satu berkas biner mandiri di Ceph S3</td>
+              <td class="py-2.5 px-4 muted">Semua komponen berada di dalam satu berkas biner mandiri di Ceph S3</td>
             </tr>
           </tbody>
         </table>
       </div>
 
       <!-- Kartu Analisis Keamanan -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-xs text-slate-300">
-
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 text-xs">
         <div class="p-4 rounded-xl app-card space-y-2">
-          <h4 class="font-bold text-sky-400 flex items-center gap-1.5">
-            <span>Mengapa Memilih AES-128-GCM?</span>
-          </h4>
-          <p class="text-slate-300 leading-relaxed">
-            AES-128 bekerja dalam 10 putaran sehingga prosesnya lebih cepat dan hemat beban CPU daripada 14 putaran AES-256, namun tetap sangat aman. Mode GCM menambahkan Tag GMAC 16 byte dan bekerja tanpa padding sehingga kebal serangan <strong class="text-white">Padding Oracle</strong>.
+          <h4 class="font-bold">Mengapa Memilih AES-128-GCM?</h4>
+          <p class="muted leading-relaxed">
+            AES-128 bekerja dalam 10 putaran sehingga prosesnya lebih cepat dan hemat beban CPU daripada 14 putaran AES-256, namun tetap sangat aman. Mode GCM menambahkan Tag GMAC 16 byte dan bekerja tanpa padding sehingga kebal serangan <strong>Padding Oracle</strong>.
           </p>
         </div>
 
         <div class="p-4 rounded-xl app-card space-y-2">
-          <h4 class="font-bold text-emerald-400 flex items-center gap-1.5">
-            <span>Mengapa Kompresi Sebelum Enkripsi?</span>
-          </h4>
-          <p class="text-slate-300 leading-relaxed">
-            Data yang sudah dienkripsi berisi angka acak tanpa pola berulang sehingga mustahil dikecilkan lagi. Dengan mengompresi teks asli lebih dulu memakai <code class="text-emerald-300">zlib</code>, ukuran berkas di Ceph S3 dapat dihemat 70%–85%.
+          <h4 class="font-bold">Mengapa Kompresi Sebelum Enkripsi?</h4>
+          <p class="muted leading-relaxed">
+            Data yang sudah dienkripsi berisi angka acak tanpa pola berulang sehingga mustahil dikecilkan lagi. Dengan mengompresi teks asli lebih dulu memakai <code class="font-mono">zlib</code>, ukuran berkas di Ceph S3 dapat dihemat 70%–85%.
           </p>
         </div>
 
         <div class="p-4 rounded-xl app-card space-y-2">
-          <h4 class="font-bold text-amber-400 flex items-center gap-1.5">
-            <span>Mengapa Ada Tag GMAC dan SHA-256?</span>
-          </h4>
-          <p class="text-slate-300 leading-relaxed">
-            Keduanya bekerja saling melengkapi (verifikasi dua lapis): <strong class="text-white">Tag GMAC (16B)</strong> menjaga berkas biner di S3 agar tidak diubah peretas, sedangkan <strong class="text-white">SHA-256</strong> membuktikan isi teks setelah didekripsi sama 100% dengan catatan database.
+          <h4 class="font-bold">Mengapa Ada Tag GMAC dan SHA-256?</h4>
+          <p class="muted leading-relaxed">
+            Keduanya bekerja saling melengkapi (verifikasi dua lapis): <strong>Tag GMAC (16B)</strong> menjaga berkas biner di S3 agar tidak diubah peretas, sedangkan <strong>SHA-256</strong> membuktikan isi teks setelah didekripsi sama 100% dengan catatan database.
           </p>
         </div>
-
       </div>
 
       <!-- Glosarium Istilah -->
-      <div class="pt-4 border-t border-slate-800">
-        <h4 class="font-bold text-slate-200 text-xs mb-3 flex items-center gap-1.5">
-          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          Glosarium Istilah (Bahasa Sederhana):
-        </h4>
+      <div class="pt-4 border-t line">
+        <h4 class="font-bold text-xs mb-3">Glosarium Istilah:</h4>
         <dl class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-          <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">Plaintext</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Teks konfigurasi asli dari router/switch yang masih bisa dibaca biasa.</dd>
+          <div class="p-3 rounded-lg app-card">
+            <dt class="font-bold font-mono">Plaintext</dt>
+            <dd class="muted text-[11px] mt-0.5">Teks konfigurasi asli dari router/switch yang masih bisa dibaca biasa.</dd>
           </div>
-          <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">Ciphertext</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Data biner acak hasil enkripsi yang tidak bisa dibaca tanpa kunci pembukanya.</dd>
+          <div class="p-3 rounded-lg app-card">
+            <dt class="font-bold font-mono">Ciphertext</dt>
+            <dd class="muted text-[11px] mt-0.5">Data biner acak hasil enkripsi yang tidak bisa dibaca tanpa kunci pembukanya.</dd>
           </div>
-          <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">Salt (16B)</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">16 byte angka acak yang dicampur dengan Kunci Induk agar kunci tiap file selalu unik.</dd>
+          <div class="p-3 rounded-lg app-card">
+            <dt class="font-bold font-mono">Salt (16B)</dt>
+            <dd class="muted text-[11px] mt-0.5">16 byte angka acak yang dicampur dengan Kunci Induk agar kunci tiap file selalu unik.</dd>
           </div>
-          <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">IV (12B)</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Angka acak 12 byte sebagai titik awal pengacak putaran enkripsi AES-GCM.</dd>
+          <div class="p-3 rounded-lg app-card">
+            <dt class="font-bold font-mono">IV (12B)</dt>
+            <dd class="muted text-[11px] mt-0.5">Angka acak 12 byte sebagai titik awal pengacak putaran enkripsi AES-GCM.</dd>
           </div>
-          <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">Tag GMAC (16B)</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Segel matematika 16 byte di akhir file untuk mendeteksi kerusakan atau manipulasi data.</dd>
+          <div class="p-3 rounded-lg app-card">
+            <dt class="font-bold font-mono">Tag GMAC (16B)</dt>
+            <dd class="muted text-[11px] mt-0.5">Segel matematika 16 byte di akhir file untuk mendeteksi kerusakan atau manipulasi data.</dd>
           </div>
-          <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">K_file (16B)</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Kunci enkripsi 128-bit khusus untuk satu file, hasil SHA-256(K_master + Salt).</dd>
+          <div class="p-3 rounded-lg app-card">
+            <dt class="font-bold font-mono">K_file (16B)</dt>
+            <dd class="muted text-[11px] mt-0.5">Kunci enkripsi 128-bit khusus untuk satu file, hasil SHA-256(K_master + Salt).</dd>
           </div>
-          <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">Ceph RGW S3</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Penyimpanan objek terdistribusi yang kompatibel dengan protokol bucket AWS S3.</dd>
+          <div class="p-3 rounded-lg app-card">
+            <dt class="font-bold font-mono">Ceph RGW S3</dt>
+            <dd class="muted text-[11px] mt-0.5">Penyimpanan objek terdistribusi yang kompatibel dengan protokol bucket AWS S3.</dd>
           </div>
-          <div class="p-2.5 rounded-lg bg-slate-900/60 border border-slate-800">
-            <dt class="font-bold text-sky-300 font-mono">Fail-Closed</dt>
-            <dd class="text-slate-400 text-[11px] mt-0.5">Aturan keamanan: dekripsi dibatalkan seketika jika verifikasi tag, salt, IV, atau kunci gagal.</dd>
+          <div class="p-3 rounded-lg app-card">
+            <dt class="font-bold font-mono">Fail-Closed</dt>
+            <dd class="muted text-[11px] mt-0.5">Aturan keamanan: dekripsi dibatalkan seketika jika verifikasi tag, salt, IV, atau kunci gagal.</dd>
           </div>
         </dl>
       </div>
@@ -1351,16 +1354,16 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
 
         const stepNumber = idx + 1;
         const badgeColor = isActive
-          ? 'bg-sky-500 text-slate-950 font-bold'
+          ? 'btn-primary font-bold'
           : isCompleted
-            ? 'bg-emerald-500 text-slate-950 font-bold'
-            : 'bg-slate-800 text-slate-400 font-medium';
+            ? 'bg-emerald-700 text-white font-bold'
+            : 'soft border line muted font-medium';
 
         const statusText = isActive
-          ? '<span class="text-[10px] font-mono font-bold text-sky-400">AKTIF</span>'
+          ? '<span class="text-[10px] font-mono font-bold text-sky-700 dark:text-sky-400">AKTIF</span>'
           : isCompleted
-            ? '<span class="text-[10px] font-mono text-emerald-400">SELESAI</span>'
-            : '<span class="text-[10px] font-mono text-slate-500">ANTRIAN</span>';
+            ? '<span class="text-[10px] font-mono font-semibold text-emerald-700 dark:text-emerald-400">SELESAI</span>'
+            : '<span class="text-[10px] font-mono muted">ANTRIAN</span>';
 
         nodeEl.innerHTML = `
           <div class="flex items-center justify-between mb-1.5">
@@ -1369,7 +1372,7 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
             </span>
             ${statusText}
           </div>
-          <p class="text-xs font-semibold text-slate-200 line-clamp-2 leading-tight">
+          <p class="text-xs font-semibold line-clamp-2 leading-tight">
             ${st.title.split(':')[1] || st.title}
           </p>
         `;
@@ -1393,7 +1396,7 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
 
       document.getElementById('stage-explanation-text').innerHTML = cur.explanation;
       document.getElementById('stage-formula-box').innerHTML = `
-        <div class="font-bold text-amber-300 text-[11px] mb-1">RUMUS &amp; CARA KERJA DI TAHAP INI:</div>
+        <div class="font-bold text-sky-300 text-[11px] mb-1">RUMUS &amp; CARA KERJA DI TAHAP INI:</div>
         <div class="whitespace-pre-wrap leading-relaxed">${cur.formula}</div>
       `;
 
@@ -1406,10 +1409,10 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
       propsGrid.innerHTML = '';
       (cur.props || []).forEach(p => {
         const item = document.createElement('div');
-        item.className = 'p-2 rounded-lg bg-slate-900/80 border border-slate-800';
+        item.className = 'p-2 rounded-lg surface border line';
         item.innerHTML = `
-          <span class="text-slate-400 block text-[10px]">${p.label}</span>
-          <strong class="text-sky-300 font-bold block truncate">${p.val}</strong>
+          <span class="muted block text-[10px]">${p.label}</span>
+          <strong class="font-bold block truncate">${p.val}</strong>
         `;
         propsGrid.appendChild(item);
       });
@@ -1425,14 +1428,14 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
       const decBtn = document.getElementById('mode-decrypt-btn');
 
       if (mode === 'encrypt') {
-        encBtn.className = "px-3.5 py-2 rounded-md text-xs font-bold transition-colors bg-sky-600 text-white shadow-sm flex items-center gap-2";
+        encBtn.className = "px-3 py-2 rounded-md text-xs font-semibold btn-primary flex items-center gap-2";
         encBtn.setAttribute('aria-selected', 'true');
-        decBtn.className = "px-3.5 py-2 rounded-md text-xs font-semibold transition-colors text-slate-400 hover:text-white flex items-center gap-2";
+        decBtn.className = "px-3 py-2 rounded-md text-xs font-semibold muted hover:text-inherit flex items-center gap-2";
         decBtn.setAttribute('aria-selected', 'false');
       } else {
-        decBtn.className = "px-3.5 py-2 rounded-md text-xs font-bold transition-colors bg-emerald-600 text-white shadow-sm flex items-center gap-2";
+        decBtn.className = "px-3 py-2 rounded-md text-xs font-semibold btn-primary flex items-center gap-2";
         decBtn.setAttribute('aria-selected', 'true');
-        encBtn.className = "px-3.5 py-2 rounded-md text-xs font-semibold transition-colors text-slate-400 hover:text-white flex items-center gap-2";
+        encBtn.className = "px-3 py-2 rounded-md text-xs font-semibold muted hover:text-inherit flex items-center gap-2";
         encBtn.setAttribute('aria-selected', 'false');
       }
 
@@ -1569,7 +1572,9 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
       const text = document.getElementById('sandbox-input').value;
       const keyStr = document.getElementById('sandbox-key').value;
       if (!keyStr.trim()) {
-        alert("Kunci induk / DEK tidak boleh kosong!");
+        document.getElementById('sandbox-status-tag').innerHTML =
+          '<span class="text-red-700 dark:text-red-400 font-bold">Kunci induk / DEK tidak boleh kosong.</span>';
+        document.getElementById('sandbox-key').focus();
         return;
       }
       const rawBytes = stringToBytes(text);
@@ -1626,7 +1631,8 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
 
     async function runSandboxDecrypt() {
       if (!lastSimulatedPackage) {
-        alert("Silakan klik '1. Jalankan Kompresi & Enkripsi' terlebih dahulu!");
+        document.getElementById('sandbox-status-tag').innerHTML =
+          '<span class="text-red-700 dark:text-red-400 font-bold">Jalankan Langkah 1 (Enkripsi) terlebih dahulu.</span>';
         return;
       }
 
@@ -1689,7 +1695,35 @@ enable secret &lt;REDACTED_DEMO_VALUE&gt;</textarea>
       }
     }
 
+    function applyVisualizerTheme(isDark) {
+      const btn = document.getElementById('theme-toggle-btn');
+      const icon = document.getElementById('theme-toggle-icon');
+      const label = document.getElementById('theme-toggle-label');
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+        document.body.classList.add('dark-mode');
+        if (btn) btn.setAttribute('aria-pressed', 'true');
+        if (icon) icon.textContent = '☼';
+        if (label) label.textContent = 'Light mode';
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.body.classList.remove('dark-mode');
+        if (btn) btn.setAttribute('aria-pressed', 'false');
+        if (icon) icon.textContent = '◐';
+        if (label) label.textContent = 'Dark mode';
+      }
+      try { localStorage.setItem('theme_preference', isDark ? 'dark' : 'light'); } catch (_) {}
+    }
+
+    function toggleVisualizerTheme() {
+      const isDark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark-mode');
+      applyVisualizerTheme(!isDark);
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = localStorage.getItem('theme_preference');
+      const preferDark = savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      applyVisualizerTheme(preferDark);
       updateStageDetails();
       updateMathCalculator();
     });

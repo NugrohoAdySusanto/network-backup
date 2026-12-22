@@ -111,3 +111,51 @@ def test_custom_driver_model_instantiation():
     assert str(model.id) == str(driver_id)
     assert model.key == "arista-eos"
     assert model.need_enable is True
+
+
+def test_parametric_driver_uses_ssh_host_key_settings(monkeypatch):
+    from app.config import settings
+    from app.drivers.base import DeviceConnectionContext
+
+    monkeypatch.setattr(settings, "ssh_strict_host_key_checking", True)
+    driver = ParametricCLIDriver({"key": "custom-strict", "label": "Strict Custom"})
+    ctx = DeviceConnectionContext(
+        device_id=10,
+        hostname="sw-core",
+        host="10.0.0.10",
+        port=22,
+        username="admin",
+        password="secret",
+        connect_timeout=10,
+        command_timeout=30,
+    )
+    params = driver.get_connection_parameters(ctx)
+    assert params["ssh_strict"] is True
+    assert params["system_host_keys"] is True
+
+
+def test_parametric_driver_interactive_paging_waits_for_slow_pages():
+    from unittest.mock import MagicMock, patch
+
+    driver = ParametricCLIDriver({
+        "key": "custom-paging",
+        "label": "Paging Custom",
+        "paging_mode": "interactive_keypress",
+        "backup_command": "show running-config",
+    })
+    fake_conn = MagicMock()
+    fake_conn.find_prompt.return_value = "SW-CORE#"
+    # First poll: initial output with --More--, second poll: slow gap (False), third poll: final lines + prompt
+    recv_ready_seq = [True, False, True]
+    recv_data_seq = ["hostname SW-CORE\n--More--", "interface Gi0/1\nSW-CORE#"]
+
+    fake_conn.channel.recv_ready.side_effect = lambda: recv_ready_seq.pop(0) if recv_ready_seq else False
+    fake_conn.channel.recv.side_effect = lambda _n: recv_data_seq.pop(0).encode("utf-8")
+    driver._connection = fake_conn
+
+    with patch("app.drivers.parametric.time.sleep"):
+        collected = driver.collect_config()
+
+    assert "hostname SW-CORE" in collected.text
+    assert "interface Gi0/1" in collected.text
+    fake_conn.channel.send.assert_called_once_with(" ")

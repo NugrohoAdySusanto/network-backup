@@ -36,6 +36,8 @@ class EmailService:
         self.timeout = timeout or settings.smtp_timeout_seconds
 
     def _create_smtp_connection(self) -> smtplib.SMTP:
+        if not self.host or not self.from_email or not self.username or not self.password:
+            raise ValueError("SMTP configuration is incomplete (host, user, password, and from_email are required).")
         if self.use_ssl:
             context = ssl.create_default_context()
             server = smtplib.SMTP_SSL(self.host, self.port, context=context, timeout=self.timeout)
@@ -43,8 +45,7 @@ class EmailService:
             server = smtplib.SMTP(self.host, self.port, timeout=self.timeout)
             server.starttls(context=ssl.create_default_context())
 
-        if self.username and self.password:
-            server.login(self.username, self.password)
+        server.login(self.username, self.password)
         return server
 
     def send_password_reset_email(

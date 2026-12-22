@@ -8,17 +8,6 @@ let allHistoryJobs = [];
 let currentHistoryTab = "all";
 let currentHistoryQuery = "";
 
-// Helper to escape HTML safely
-function escapeHtml(str) {
-  if (!str) return "";
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
 // Format bytes into readable string (B, KB, MB)
 function formatBytes(bytes) {
   if (bytes === null || bytes === undefined || isNaN(bytes)) return "-";
@@ -59,7 +48,7 @@ function formatWibDateTime(isoStr) {
 }
 
 // Copy text to clipboard with notification
-window.copyHistorySha = function(text, event) {
+window.copyHistorySha = function (text, event) {
   if (event) event.stopPropagation();
   if (!navigator.clipboard) {
     const el = document.createElement("textarea");
@@ -77,7 +66,7 @@ window.copyHistorySha = function(text, event) {
 };
 
 // Open the Backup History Modal for a specific device
-window.openBackupHistoryModal = async function(device) {
+window.openBackupHistoryModal = async function (device) {
   if (!device) return;
   currentHistoryDevice = device;
   currentHistoryTab = "all";
@@ -101,8 +90,8 @@ window.openBackupHistoryModal = async function(device) {
       : "font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400";
   }
 
-  const modelText = window.formatDeviceModel 
-    ? window.formatDeviceModel(device) 
+  const modelText = window.formatDeviceModel
+    ? window.formatDeviceModel(device)
     : ((device.vendor ? `${device.vendor} ` : "") + (device.model || "-"));
   const workerText = device.backup_settings?.driver_key || "Unassigned";
   const schedText = device.backup_settings?.schedule_enabled && device.backup_settings?.daily_time
@@ -179,7 +168,7 @@ async function fetchHistoryJobs() {
 }
 
 // Refresh current history live
-window.refreshCurrentHistory = async function() {
+window.refreshCurrentHistory = async function () {
   const btn = document.getElementById("history-refresh-btn");
   if (btn) btn.classList.add("animate-spin");
   await fetchHistoryJobs();
@@ -192,10 +181,10 @@ window.refreshCurrentHistory = async function() {
 // Update top statistics cards and tab badges
 function updateHistoryStats() {
   const total = allHistoryJobs.length;
-  const successJobs = allHistoryJobs.filter(j => 
+  const successJobs = allHistoryJobs.filter(j =>
     j.state === "SUCCESS_CHANGED" || j.state === "SUCCESS_NO_CHANGE" || j.state === "SUCCESS"
   );
-  const failedJobs = allHistoryJobs.filter(j => 
+  const failedJobs = allHistoryJobs.filter(j =>
     j.state === "FAILED" || (j.state && j.state.startsWith("SKIPPED"))
   );
   const scheduledJobs = allHistoryJobs.filter(j => j.trigger_type === "scheduled");
@@ -241,7 +230,7 @@ function updateHistoryStats() {
 }
 
 // Switch Filter Tab
-window.filterHistoryTab = function(tabName) {
+window.filterHistoryTab = function (tabName) {
   currentHistoryTab = tabName;
   document.querySelectorAll(".history-tab").forEach(tab => {
     if (tab.dataset.tab === tabName) {
@@ -254,7 +243,7 @@ window.filterHistoryTab = function(tabName) {
 };
 
 // Live Search Input Handler
-window.handleHistorySearch = function(query) {
+window.handleHistorySearch = function (query) {
   currentHistoryQuery = (query || "").trim().toLowerCase();
   renderHistoryTable();
 };
@@ -292,13 +281,13 @@ function renderHistoryTable() {
       const dateStr = (job.created_at || "").toLowerCase();
 
       return trigger.includes(currentHistoryQuery) ||
-             state.includes(currentHistoryQuery) ||
-             change.includes(currentHistoryQuery) ||
-             sha.includes(currentHistoryQuery) ||
-             failMsg.includes(currentHistoryQuery) ||
-             failCode.includes(currentHistoryQuery) ||
-             failStage.includes(currentHistoryQuery) ||
-             dateStr.includes(currentHistoryQuery);
+        state.includes(currentHistoryQuery) ||
+        change.includes(currentHistoryQuery) ||
+        sha.includes(currentHistoryQuery) ||
+        failMsg.includes(currentHistoryQuery) ||
+        failCode.includes(currentHistoryQuery) ||
+        failStage.includes(currentHistoryQuery) ||
+        dateStr.includes(currentHistoryQuery);
     });
   }
 
@@ -372,14 +361,14 @@ function renderHistoryTable() {
       statusPill = `
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
           <span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
-          <span>${job.state}</span>
+          <span>${escapeHtml(job.state)}</span>
         </span>
       `;
     } else {
       statusPill = `
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span>${job.state || "UNKNOWN"}</span>
+          <span>${escapeHtml(job.state || "UNKNOWN")}</span>
         </span>
       `;
     }
@@ -406,7 +395,7 @@ function renderHistoryTable() {
     if (job.snapshot) {
       const policyName = job.snapshot.retention_policy === "smart_7_4_12_3" ? "Smart Ret." : "31 Days";
       const marks = job.snapshot.retention_marks && job.snapshot.retention_marks.length > 0
-        ? ` [${job.snapshot.retention_marks.join(", ")}]`
+        ? ` [${job.snapshot.retention_marks.map(m => escapeHtml(m)).join(", ")}]`
         : "";
       retentionHtml = `<div class="font-semibold text-[10px] text-purple-600 dark:text-purple-400 font-mono">${policyName}${marks}</div>`;
     } else {
@@ -415,11 +404,12 @@ function renderHistoryTable() {
 
     const sha = job.content_sha256 || "";
     const shortSha = sha ? `${sha.slice(0, 8)}...${sha.slice(-6)}` : "-";
+    const safeSha = escapeHtml(sha);
     const shaHtml = sha
       ? `
-        <div class="flex items-center gap-1 font-mono text-[10px] muted mt-0.5" title="Full SHA-256: ${sha}">
-          <span class="font-bold text-slate-700 dark:text-slate-300">${shortSha}</span>
-          <button type="button" class="muted hover:text-sky-500 p-0.5" onclick="copyHistorySha('${sha}', event)" title="Copy SHA-256">
+        <div class="flex items-center gap-1 font-mono text-[10px] muted mt-0.5" title="Full SHA-256: ${safeSha}">
+          <span class="font-bold text-slate-700 dark:text-slate-300">${escapeHtml(shortSha)}</span>
+          <button type="button" class="copy-sha-btn muted hover:text-sky-500 p-0.5" data-sha="${safeSha}" title="Copy SHA-256">
             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
             </svg>
@@ -447,10 +437,10 @@ function renderHistoryTable() {
         </div>
       `;
     } else if (isSuccess) {
-      const changeMsg = change === "no_change" 
-        ? "CAS Deduplicated (Config unchanged)" 
-        : change === "baseline" 
-          ? "Initial baseline snapshot created" 
+      const changeMsg = change === "no_change"
+        ? "CAS Deduplicated (Config unchanged)"
+        : change === "baseline"
+          ? "Initial baseline snapshot created"
           : "Configuration changed & backed up";
       diagHtml = `
         <div class="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
@@ -532,6 +522,12 @@ function renderHistoryTable() {
       </tr>
     `;
   }).join("");
+
+  tbody.querySelectorAll(".copy-sha-btn").forEach(btn => {
+    btn.addEventListener("click", (e) => {
+      window.copyHistorySha(btn.getAttribute("data-sha") || "", e);
+    });
+  });
 }
 
 // Bind modal close buttons
