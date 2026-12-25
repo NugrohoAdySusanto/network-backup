@@ -43,10 +43,7 @@ def _resolve_master_key(key_material: str | bytes | None = None) -> bytes:
     """
     Resolves a 16-byte (128-bit) symmetric master key for AES-128-GCM derivation:
     - If None: read from settings.backup_master_key.
-    - If 16 raw bytes: used directly.
-    - If 32-character hex string (16 bytes hex): decoded directly.
-    - If 64-character hex string (32 bytes hex DEK): decoded and truncated/hashed to 16 bytes.
-    - Otherwise (passphrase/raw bytes): hashed with single-pass SHA-256 and truncated to 16 bytes.
+    - Always hashes the key material with SHA-256 and takes the first 16 bytes.
     """
     if key_material is None:
         from app.config import settings
@@ -55,24 +52,12 @@ def _resolve_master_key(key_material: str | bytes | None = None) -> bytes:
     if isinstance(key_material, bytes):
         if not key_material:
             raise SecurityError("Master key cannot be empty.")
-        if len(key_material) == 16:
-            return key_material
         return hashlib.sha256(key_material).digest()[:16]
 
     if isinstance(key_material, str):
         key_str = key_material.strip()
         if not key_str:
             raise SecurityError("Master key cannot be empty.")
-        if len(key_str) == 32:
-            try:
-                return bytes.fromhex(key_str)
-            except ValueError:
-                pass
-        elif len(key_str) == 64:
-            try:
-                return bytes.fromhex(key_str)[:16]
-            except ValueError:
-                pass
         return hashlib.sha256(key_str.encode("utf-8")).digest()[:16]
 
     raise SecurityError("Invalid key material type for master key.")

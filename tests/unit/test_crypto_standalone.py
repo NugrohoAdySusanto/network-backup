@@ -14,6 +14,7 @@ from app.crypto.manifest_crypto import (
 )
 from app.crypto.payload_crypto import (
     PBKDF2_ITERATIONS,
+    _resolve_master_key,
     decrypt_payload_aes128,
     derive_file_key,
     encrypt_payload_aes128,
@@ -136,6 +137,13 @@ def test_point3_payload_crypto_roundtrip(monkeypatch):
     expected_k_file = hashlib.pbkdf2_hmac("sha256", master_raw, salt_sample, PBKDF2_ITERATIONS, dklen=16)
     assert derive_file_key(master_raw, salt_sample) == expected_k_file
     assert PBKDF2_ITERATIONS == 100_000
+
+    # All key formats (16-byte raw bytes, 32/64-char hex strings) must be hashed with SHA-256[:16]
+    hex32 = "4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a"
+    hex64 = "4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a0123456789abcdef0123456789abcdef"
+    assert _resolve_master_key(master_raw) == hashlib.sha256(master_raw).digest()[:16]
+    assert _resolve_master_key(hex32) == hashlib.sha256(hex32.encode("utf-8")).digest()[:16]
+    assert _resolve_master_key(hex64) == hashlib.sha256(hex64.encode("utf-8")).digest()[:16]
 
     config_data = b"hostname Core-Switch-01\ninterface GigabitEthernet0/1\n switchport mode access\n vlan 10\n"
     key_material = "4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a"
