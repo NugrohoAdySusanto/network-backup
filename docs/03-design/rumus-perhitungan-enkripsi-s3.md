@@ -13,7 +13,7 @@
 | **1. Sidik Jari Asli & Deduplikasi** | `backend/app/services/backup_execution_service.py` | Menghitung hash **SHA-256** pada teks asli mentah dan teks yang sudah dinormalisasi. |
 | **2. Pembuka Kunci Vault & Manifest** | `backend/app/crypto/kdf.py`, `vault_crypto.py`, `manifest_crypto.py` | Menurunkan kunci 128-bit (16 byte) dengan **PBKDF2-HMAC-SHA256** ($100\,000$ putaran) lalu membuka **AES-128-GCM**. |
 | **3. Kompresi Teks Konfigurasi** | `backend/app/crypto/payload_crypto.py` | Memampatkan teks dengan **`zlib` DEFLATE (Level 6)** + checksum **Adler-32** (tanpa header tambahan). |
-| **4. Pembuatan Kunci Khusus File** | `backend/app/crypto/payload_crypto.py` (`derive_file_key`) | Menggabungkan Kunci Induk (DEK / `.env`) + **Salt 16 byte acak**, lalu di-hash dengan **SHA-256** dan diambil 16 byte pertama. |
+| **4. Pembuatan Kunci Khusus File** | `backend/app/crypto/payload_crypto.py` (`derive_file_key`) | Memproses Kunci Induk + **Salt 16 byte acak** dengan **PBKDF2-HMAC-SHA256** (100.000 putaran, keluaran 16 byte). |
 | **5. Penguncian & Segel Data** | `backend/app/crypto/payload_crypto.py` (`AESGCM`) | Menjalankan **AES-128-GCM** (10 putaran mode Counter **GCTR** + perkalian **GHASH** di $GF(2^{128})$ untuk **Tag GMAC 16 byte**). |
 | **6. Verifikasi Dua Lapis Saat Restore** | `payload_crypto.py` & `backup_execution_service.py` | Memeriksa **Tag GMAC 16 byte** terlebih dahulu, mendekompresi data, lalu mencocokkan **SHA-256** terhadap database. |
 
@@ -93,14 +93,14 @@ Dari DEK repositori (32 karakter hex) atau konfigurasi `.env` (`BACKUP_MASTER_KE
 $$K_{\text{master}} = \begin{cases} k, & \text{jika } k \in \text{bytes} \land |k| = 16\text{ byte} \\ \text{bytes.fromhex}(k), & \text{jika } k \in \text{str} \land |k| = 32\text{ karakter hex} \\ \text{bytes.fromhex}(k)[0..15], & \text{jika } k \in \text{str} \land |k| = 64\text{ karakter hex (DEK lama)} \\ \text{SHA-256}(\text{UTF8}(k))[0..15], & \text{jika format teks/byte bebas lainnya} \end{cases}$$
 
 ### 4.2 Pembuatan Kunci Unik Tiap Berkas ($K_{\text{file}}$)
-Untuk setiap file backup yang akan diunggah, sistem membangkitkan **Salt 16 byte** acak baru (`os.urandom(16)`), lalu menggabungkannya dengan $K_{\text{master}}$:
+Untuk setiap file backup yang akan diunggah, sistem membangkitkan **Salt 16 byte** acak baru (`os.urandom(16)`), lalu memprosesnya bersama $K_{\text{master}}$ memakai PBKDF2-HMAC-SHA256 (rumus yang sama dengan Bagian 2, dengan $dklen = 16$):
 
 $$S = \text{os.urandom}(16), \qquad |S| = 16\text{ byte}$$
 
-$$K_{\text{file}} = \text{SHA-256}\big(K_{\text{master}} \parallel S\big)[0..15], \qquad |K_{\text{file}}| = 16\text{ byte } (128\text{ bit})$$
+$$K_{\text{file}} = \text{PBKDF2-HMAC-SHA256}\big(K_{\text{master}},\ S,\ c = 100\,000,\ dklen = 16\big), \qquad |K_{\text{file}}| = 16\text{ byte } (128\text{ bit})$$
 
-### Mengapa Cara Ini Cepat dan Tetap Aman?
-* Operasi SHA-256 tunggal hanya berjalan kurang dari $0{,}01\text{ ms}$, sehingga server tidak kehabisan CPU saat membackup puluhan perangkat secara bersamaan.
+### Mengapa Memakai PBKDF2 dengan 100.000 Putaran?
+* Pengulangan 100.000 putaran HMAC-SHA256 membuat setiap percobaan menebak `master_password` memerlukan perhitungan berulang. Biayanya adalah tambahan waktu CPU pada setiap enkripsi dan dekripsi berkas, yang diukur pada pengujian kinerja.
 * Karena setiap berkas memiliki **Salt 16 byte** acak yang baru, nilai $K_{\text{file}}$ selalu berbeda untuk setiap berkas backup (*Key Freshness*).
 * Panjang kunci 128-bit memiliki $2^{128} \approx 3{,}40 \times 10^{38}$ kemungkinan kombinasi kunci.
 
@@ -189,7 +189,7 @@ Saat file diunduh kembali dari Ceph S3, data hanya boleh dipulihkan jika **keemp
 1. **Cek Ukuran Minimum:**
    $$\big|\text{Envelope}_{\text{S3}}\big| \ge 44\text{ byte}$$
 2. **Hitung Ulang Kunci File & Cek Segel Tag GMAC (Gerbang 1):**
-   $$K_{\text{file}} = \text{SHA-256}(K_{\text{master}} \parallel S_{\text{S3}})[0..15]$$
+   $$K_{\text{file}} = \text{PBKDF2-HMAC-SHA256}(K_{\text{master}},\ S_{\text{S3}},\ 100\,000,\ 16)$$
    $$T_{\text{hitung}} = \text{GHASH}_H(C_{\text{S3}}) \oplus \text{AES-128}_{K_{\text{file}}}(J_0) \stackrel{?}{=} T_{\text{S3}}$$
    *(Jika berbeda walau 1 bit pada Salt, IV, Ciphertext, Tag, atau kunci salah $\implies$ langsung lempar `IntegrityVerificationError` dan batalkan sebelum dekripsi!)*
 3. **Dekripsi & Dekompresi:**

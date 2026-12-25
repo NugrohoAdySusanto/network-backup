@@ -42,11 +42,6 @@ class S3UnlockRequest(BaseModel):
     master_password: str = Field(..., min_length=1)
 
 
-class S3RotatePasswordRequest(BaseModel):
-    current_master_password: str = Field(..., min_length=1)
-    new_master_password: str = Field(..., min_length=8)
-
-
 @router.post("/test")
 def test_s3_connection(
     payload: S3TestRequest,
@@ -235,39 +230,5 @@ def disconnect_repository(
         "data": {
             "success": True,
             "message": "S3 storage disconnected successfully.",
-        }
-    }
-
-
-@router.post("/repositories/{repo_id}/rotate-password")
-def rotate_repository_password(
-    repo_id: uuid.UUID,
-    payload: S3RotatePasswordRequest,
-    db: Session = Depends(get_db),
-    _ctx=Depends(require_admin_csrf),
-) -> dict[str, Any]:
-    svc = StorageRepositoryService(db)
-    repo = svc.rotate_repository_password(
-        repo_id,
-        current_master_password=payload.current_master_password,
-        new_master_password=payload.new_master_password,
-    )
-    from app.services.audit_log_service import AuditLogService
-    AuditLogService.record_event_standalone(
-        category="STORAGE",
-        severity="WARNING",
-        event_type="STORAGE_PASSWORD_ROTATED",
-        message=f"Master password rotated and manifest re-encrypted for repository '{repo.name}'.",
-        source_ip=getattr(_ctx, "source_ip", None),
-        user_id=_ctx.user.id,
-        username=_ctx.user.username,
-        endpoint=f"/storage/repositories/{repo_id}/rotate-password",
-        details={"repo_id": str(repo.id), "name": repo.name},
-    )
-    return {
-        "data": {
-            "success": True,
-            "message": f"Master password for repository '{repo.name}' rotated and manifest re-encrypted successfully.",
-            "repo_id": str(repo.id),
         }
     }

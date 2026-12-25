@@ -46,6 +46,7 @@ Validasi FastAPI dapat menghasilkan status `422`. Source route belum mendeklaras
 | `POST /api/v1/auth/login` | Publik | `username`, `password`, `remember_me` opsional | `200`, user dan token CSRF; memasang cookie session |
 | `POST /api/v1/auth/logout` | Login dan CSRF | Tidak ada body | `204` dan menghapus session |
 | `GET /api/v1/auth/me` | Login | Tidak ada | `200`, user dan token CSRF |
+| `POST /api/v1/auth/heartbeat` | Login | Tidak ada | `200`, `status` `ok` dan `username`; dipanggil antarmuka web untuk menjaga session tetap aktif selama pengguna aktif |
 | `POST /api/v1/auth/change-password` | Login dan CSRF | `current_password`, `new_password`, `confirm_password` | `204` dan menghapus seluruh session user |
 | `POST /api/v1/auth/forgot-password` | Publik | `email` | `200` dengan pesan netral |
 | `POST /api/v1/auth/reset-password` | Publik | `token`, `new_password`, `confirm_password` | `200` dan menghapus seluruh session user |
@@ -105,8 +106,7 @@ Field lengkap dan batas perilaku driver berada di [Kontrak Backup Driver](BACKUP
 | `POST /api/v1/storage/repositories/{repo_id}/activate` | Admin dan CSRF | UUID repository | Mengaktifkan satu repository |
 | `POST /api/v1/storage/disconnect` | Admin dan CSRF | Tidak ada | Menonaktifkan repository aktif dan mengarsipkan pengaturan backup perangkat |
 | `DELETE /api/v1/storage/repositories/{repo_id}` | Admin dan CSRF | UUID repository | Menghapus record yang memenuhi aturan service |
-| `POST /api/v1/storage/repositories/{repo_id}/rotate-password` | Admin dan CSRF | Password master lama dan baru | Manifest dibungkus ulang |
-| `POST /api/v1/repositories/{repo_id}/rotate-password` | Admin dan CSRF | Sama seperti path storage | Alias kompatibilitas untuk rotasi yang sama |
+| `POST /api/v1/storage/repositories/{repo_id}/rotate-password` | - | - | **Dinonaktifkan (25 Desember 2026).** Password master repository dibuat satu kali dan tidak dapat diganti; endpoint ini dan alias `/api/v1/repositories/{repo_id}/rotate-password` tidak lagi terdaftar. Penggantian password akun aplikasi tetap melalui `POST /api/v1/auth/change-password`. |
 
 Body init:
 

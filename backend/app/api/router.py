@@ -29,11 +29,3 @@ api_router.include_router(health_router)
 api_router.include_router(reports_router)
 api_router.include_router(audit_logs_router)
 
-from app.api.storage import rotate_repository_password
-api_router.add_api_route(
-    "/repositories/{repo_id}/rotate-password",
-    rotate_repository_password,
-    methods=["POST"],
-    tags=["storage"],
-)
-

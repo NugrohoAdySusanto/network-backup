@@ -86,14 +86,11 @@ from app.core.security_logging import log_security_event
 from app.crypto import (
     constant_time_equal,
     create_repo_manifest,
-    decrypt_payload,
     decrypt_payload_aes128,
     decrypt_secret,
     derive_key_aes128_gcm,
-    encrypt_payload,
     encrypt_payload_aes128,
     encrypt_secret,
-    get_repo_dek,
     verify_and_read_repo_manifest,
 )
 
@@ -109,11 +106,8 @@ __all__ = [
     "decrypt_secret",
     "create_repo_manifest",
     "verify_and_read_repo_manifest",
-    "get_repo_dek",
     "encrypt_payload_aes128",
     "decrypt_payload_aes128",
-    "encrypt_payload",
-    "decrypt_payload",
     "SecurityError",
     "EncryptionError",
     "DecryptionError",

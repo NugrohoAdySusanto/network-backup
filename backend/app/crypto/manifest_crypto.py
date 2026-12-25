@@ -245,18 +245,3 @@ def verify_and_read_repo_manifest(
     raise RepositoryManifestVerificationError(
         "Repository manifest verification failed: invalid master password, tag/HMAC mismatch, or unrecognized envelope format."
     )
-
-
-def get_repo_dek(manifest: dict, master_password: str | None = None) -> str:
-    """
-    Extracts the repository Data Encryption Key (DEK) from a verified manifest dictionary.
-    """
-    dek = manifest.get("dek") or manifest.get("dek_hex")
-    if dek:
-        return dek
-
-    # Legacy manifest without embedded DEK: fallback to master_password as symmetric key
-    if master_password:
-        return master_password
-
-    raise RepositoryManifestVerificationError("Repository manifest is missing DEK token.")

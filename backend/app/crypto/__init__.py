@@ -15,13 +15,10 @@ from app.crypto.kdf import (
 )
 from app.crypto.manifest_crypto import (
     create_repo_manifest,
-    get_repo_dek,
     verify_and_read_repo_manifest,
 )
 from app.crypto.payload_crypto import (
-    decrypt_payload,
     decrypt_payload_aes128,
-    encrypt_payload,
     encrypt_payload_aes128,
 )
 from app.crypto.vault_crypto import (
@@ -36,9 +33,6 @@ __all__ = [
     "decrypt_secret",
     "create_repo_manifest",
     "verify_and_read_repo_manifest",
-    "get_repo_dek",
     "encrypt_payload_aes128",
     "decrypt_payload_aes128",
-    "encrypt_payload",
-    "decrypt_payload",
 ]

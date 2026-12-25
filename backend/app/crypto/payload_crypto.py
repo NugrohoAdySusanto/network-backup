@@ -7,7 +7,7 @@ Standards and Architecture Reference:
 - Compression: DEFLATE via zlib (level=6, RFC 1950) with Adler-32 checksum (Compress-then-Encrypt)
 - Master Key (K_master): 16-byte symmetric key loaded from settings.backup_master_key (.env)
 - Cryptographic Salt (S): 16 bytes CSPRNG (os.urandom(16)) stored at bytes 0..15 in S3 payload
-- Key Derivation Function (KDF): SHA-256(K_master || Salt)[:16] (128-bit key K_file)
+- Key Derivation Function (KDF): PBKDF2-HMAC-SHA256(K_master, Salt, 100_000, dklen=16) (128-bit key K_file)
 - Initialization Vector (IV): 12 bytes CSPRNG (os.urandom(12)) NIST SP 800-38D, stored at bytes 16..27
 - AEAD Cipher: AES-128 in GCM mode (NIST SP 800-38D / FIPS 197)
 - GMAC Tag (T): 16 bytes (128 bits) authentication tag stored at the last 16 bytes
@@ -36,6 +36,7 @@ SALT_SIZE = 16
 IV_SIZE = 12
 TAG_SIZE = 16
 MIN_ENVELOPE_SIZE = SALT_SIZE + IV_SIZE + TAG_SIZE  # 44 bytes
+PBKDF2_ITERATIONS = 100_000
 
 
 def _resolve_master_key(key_material: str | bytes | None = None) -> bytes:
@@ -80,9 +81,13 @@ def _resolve_master_key(key_material: str | bytes | None = None) -> bytes:
 def derive_file_key(master_key: bytes, salt: bytes) -> bytes:
     """
     Derives a 16-byte (128-bit) file encryption key (K_file):
-    K_file = SHA-256(K_master || Salt)[:16]
+    K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100_000, dklen=16)
     """
-    return hashlib.sha256(master_key + salt).digest()[:16]
+    if not master_key:
+        raise SecurityError("Master key cannot be empty for PBKDF2 key derivation.")
+    if not salt or len(salt) != SALT_SIZE:
+        raise SecurityError("Salt must be exactly 16 bytes for PBKDF2 key derivation.")
+    return hashlib.pbkdf2_hmac("sha256", master_key, salt, PBKDF2_ITERATIONS, dklen=16)
 
 
 def encrypt_payload_aes128(
@@ -97,7 +102,7 @@ def encrypt_payload_aes128(
     1. Resolve Master Key (K_master) from key_material or settings.backup_master_key.
     2. Compress plaintext: P_comp = zlib.compress(raw_bytes, level=6).
     3. Generate 16-byte CSPRNG Salt.
-    4. Derive 16-byte file key: K_file = SHA-256(K_master || Salt)[:16].
+    4. Derive 16-byte file key: K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100_000, dklen=16).
     5. Generate 12-byte CSPRNG IV.
     6. Encrypt with AES-128-GCM: Ciphertext + 16B Tag = AESGCM(K_file).encrypt(IV, P_comp, None).
     7. Assemble envelope: Salt (16B) || IV (12B) || Ciphertext (M Bytes) || Tag (16B).
@@ -241,8 +246,3 @@ def decrypt_payload_aes128(
             details=f"Decompression failed: {zerr}",
         )
         raise DecryptionError(f"Decompression of decrypted payload failed: {zerr}") from zerr
-
-
-# Standard clean aliases
-encrypt_payload = encrypt_payload_aes128
-decrypt_payload = decrypt_payload_aes128

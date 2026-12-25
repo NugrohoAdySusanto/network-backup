@@ -174,7 +174,6 @@ def test_sec01_password_rotation_envelope_dek_preserves_old_backups() -> None:
     from app.core.security import (
         create_repo_manifest,
         verify_and_read_repo_manifest,
-        get_repo_dek,
         encrypt_payload_aes128,
         decrypt_payload_aes128,
     )
@@ -187,7 +186,7 @@ def test_sec01_password_rotation_envelope_dek_preserves_old_backups() -> None:
     manifest_bytes = create_repo_manifest(old_master, repo_id)
     manifest_data = verify_and_read_repo_manifest(manifest_bytes, old_master)
     assert "dek" not in manifest_data and "dek_hex" not in manifest_data
-    repo_dek = get_repo_dek(manifest_data, old_master)
+    repo_dek = manifest_data.get("dek") or manifest_data.get("dek_hex") or old_master
     assert repo_dek == old_master
 
     # 2. Encrypt payload using repository DEK
@@ -201,7 +200,7 @@ def test_sec01_password_rotation_envelope_dek_preserves_old_backups() -> None:
     # 4. Rotate master password: re-wrap the SAME DEK in a new manifest under new_master
     rotated_manifest_bytes = create_repo_manifest(new_master, repo_id, dek=repo_dek)
     new_manifest_data = verify_and_read_repo_manifest(rotated_manifest_bytes, new_master)
-    new_resolved_dek = get_repo_dek(new_manifest_data, new_master)
+    new_resolved_dek = new_manifest_data.get("dek") or new_manifest_data.get("dek_hex") or new_master
     assert new_resolved_dek == repo_dek
 
     # 5. Restore with new key succeeds without IntegrityVerificationError!

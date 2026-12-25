@@ -23,9 +23,9 @@ Kode acuan utama:
 
 > S3Service membaca master_key_encrypted dari tabel storage_repositories untuk repositori aktif. APP_SECRET dari konfigurasi server digunakan untuk membuka nilai tersebut dan memperoleh master_password. Modul payload_crypto.py menormalkan bahan kunci menjadi K_master sepanjang 16 byte. Untuk bahan kunci berupa frasa sandi, K_master dibentuk dari 16 byte pertama hasil SHA-256 atas frasa tersebut. Bahan kunci heksadesimal 32 karakter dinormalkan dengan dekode menjadi 16 byte. Pada pengujian modul secara terisolasi, bahan kunci diperoleh dari BACKUP_MASTER_KEY. Pembentukan kunci berlangsung di server, di luar bucket penyimpanan.
 >
-> Setiap proses enkripsi membangkitkan salt 16 byte dan IV 12 byte dengan generator bilangan acak kriptografis. Salt digabungkan dengan K_master dan hasilnya diproses memakai SHA-256. Enam belas byte pertama menjadi K_file, yaitu kunci 128 bit yang digunakan untuk file tersebut. IV menjadi nilai awal penghitung pada GCM. Objek baru memakai kunci dari master_password repositori. repo_manifest.enc digunakan sebagai penanda inisialisasi dan untuk memeriksa Master Password saat Unlock. Jalur pembacaan arsip historis dapat menggunakan manifest lama sesuai format arsip yang dikenali.
+> Setiap proses enkripsi membangkitkan salt 16 byte dan IV 12 byte dengan generator bilangan acak kriptografis. Salt dan K_master diproses memakai PBKDF2-HMAC-SHA256 sebanyak 100.000 iterasi dengan keluaran 16 byte. Hasilnya menjadi K_file, yaitu kunci 128 bit yang digunakan untuk file tersebut. IV menjadi nilai awal penghitung pada GCM. Objek baru memakai kunci dari master_password repositori. repo_manifest.enc digunakan sebagai penanda inisialisasi dan untuk memeriksa Master Password saat Unlock. Jalur pembacaan arsip historis dapat menggunakan manifest lama sesuai format arsip yang dikenali.
 >
-> K_file = SHA-256(K_master ‖ Salt)[0..15]
+> K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)
 >
 > Tanda ‖ berarti penggabungan byte. Salt dan IV disimpan bersama objek agar NetBackup dapat membentuk kembali kunci file dan nilai penghitung saat dekripsi. K_master dan K_file digunakan pada server selama pemrosesan. Aplikasi ini menggunakan AAD = None, sehingga tidak ada data tambahan yang diberikan ke fungsi autentikasi. Panjang ciphertext sama dengan panjang hasil kompresi. Ukuran paket S3 adalah ukuran tersebut ditambah 44 byte.
 
@@ -41,7 +41,7 @@ master_password  ← dari storage_repositories.master_key_encrypted
    │  _resolve_master_key()
    ▼
 K_master (16 byte)
-   │  SHA-256(K_master ‖ Salt)[0..15]
+   │  PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)
    ▼
 K_file (16 byte, unik per berkas)
    │  AESGCM(K_file).encrypt(IV, P_comp, None)
@@ -59,7 +59,7 @@ Salt(16) ‖ IV(12) ‖ Ciphertext(M) ‖ Tag(16)   →  Ceph RGW
 | Hex 32 karakter didekode menjadi 16 byte | `payload_crypto.py:65-67` |
 | `BACKUP_MASTER_KEY` hanya untuk pengujian terisolasi | `settings.backup_master_key` hanya dipakai di `benchmark_crypto_test.py` dan sebagai fallback saat key kosong |
 | Salt 16 B dan IV 12 B dari `os.urandom` | `payload_crypto.py:122` dan `:124` |
-| K_file = SHA-256(K_master ‖ Salt)[0..15] | `payload_crypto.py:85` |
+| K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16) | `payload_crypto.py:81-90` (`derive_file_key`) |
 | AAD = None, tag 16 byte di akhir, overhead 44 byte | `payload_crypto.py:128` dan `:200` |
 | Susunan paket: Salt byte 0–15, IV 16–27, ciphertext, tag | `ENVELOPE_HEADER_SIZE = 28` |
 | Kunci dibentuk di server, tidak ada di bucket | Kunci tidak pernah ditulis ke S3 |
@@ -133,7 +133,7 @@ Fungsi `encrypt_payload_aes128` (`payload_crypto.py:88-148`) dipanggil dari `S3S
 | 1 | Normalisasi bahan kunci menjadi `K_master` 16 byte | `_resolve_master_key`, baris 108 |
 | 2 | `P_comp = zlib.compress(raw_bytes, level=6)` | baris 121 (variabel `compressed_bytes`) |
 | 3 | `Salt = os.urandom(16)` | baris 122 |
-| 4 | `K_file = SHA-256(K_master ‖ Salt)[0..15]` | baris 123 |
+| 4 | `K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)` | baris 128 |
 | 5 | `IV = os.urandom(12)` | baris 124 |
 | 6 | `AESGCM(K_file).encrypt(IV, P_comp, None)` menghasilkan `Ciphertext ‖ Tag` | baris 126–128 |
 | 7 | Catat `SEC_PAYLOAD_ENCRYPT_SUCCESS` | baris 130 |
@@ -145,7 +145,7 @@ Hanya langkah 6 yang merupakan AES-GCM. Langkah 1 sampai 5 adalah persiapan masu
 
 | Masukan | Nilai | Asal |
 |---|---|---|
-| Kunci | `K_file` (16 B) | `SHA-256(K_master ‖ Salt)[0..15]` |
+| Kunci | `K_file` (16 B) | `PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)` |
 | IV | 12 B acak | `os.urandom(12)` |
 | Plaintext | `P_comp`, M byte, dipecah menjadi blok P₁ … P_N berukuran 16 byte | hasil `zlib.compress` |
 | AAD | kosong (`None`) | argumen ketiga |
@@ -175,7 +175,7 @@ Pertanyaan: pada proses ini hanya ada K_file, Salt, IV, dan Ciphertext, mengapa 
 >
 > Fungsi menerima dua masukan, yaitu bahan kunci dan byte asli konfigurasi (raw_bytes). Dalam alur aplikasi, S3Service membuka master_key_encrypted dengan APP_SECRET untuk memperoleh master_password. Dalam pengujian modul secara terisolasi, bahan kunci berasal dari BACKUP_MASTER_KEY. Bahan kunci dinormalkan menjadi K_master sepanjang 16 byte sesuai Subbab 3.3.4. Jika bahan kunci kosong atau tidak dapat digunakan, fungsi menghentikan proses dengan EncryptionError sebelum memproses file.
 >
-> Setelah bahan kunci valid, fungsi mengompresi raw_bytes menggunakan zlib.compress(raw_bytes, level=6). Hasilnya disebut P_comp. Fungsi membangkitkan salt acak 16 byte dan menghitung K_file dari 16 byte pertama SHA-256 atas gabungan K_master dan salt. Fungsi kemudian membangkitkan IV acak 12 byte dan menyerahkan P_comp secara utuh ke AESGCM(K_file).encrypt(IV, P_comp, None). Argumen None menunjukkan bahwa aplikasi tidak menyertakan data autentikasi tambahan atau AAD.
+> Setelah bahan kunci valid, fungsi mengompresi raw_bytes menggunakan zlib.compress(raw_bytes, level=6). Hasilnya disebut P_comp. Fungsi membangkitkan salt acak 16 byte dan menghitung K_file menggunakan PBKDF2-HMAC-SHA256 dari K_master dan salt dengan 100.000 iterasi dan keluaran 16 byte. Fungsi kemudian membangkitkan IV acak 12 byte dan menyerahkan P_comp secara utuh ke AESGCM(K_file).encrypt(IV, P_comp, None). Argumen None menunjukkan bahwa aplikasi tidak menyertakan data autentikasi tambahan atau AAD.
 >
 > Kotak subproses pada Gambar 3.4 menjelaskan operasi GCM menurut Dworkin (2007). Dengan IV 12 byte, Counter 0 atau J₀ dibentuk dari gabungan IV dan 0x00000001. Operasi inc₃₂ menambah nilai pada 32 bit paling kanan untuk membentuk Counter 1 hingga Counter N. AES-128 mengenkripsi setiap penghitung tersebut dengan K_file. Hasil enkripsi Counter i kemudian di-XOR dengan blok Pᵢ dari P_comp untuk menghasilkan blok ciphertext Cᵢ. Untuk blok terakhir yang lebih pendek dari 16 byte, operasi XOR menggunakan aliran kunci sepanjang sisa data. Gambar menampilkan empat blok pertama dan pola yang sama berlanjut hingga blok ke-N.
 >
@@ -215,10 +215,10 @@ Notasi: `‖` penggabungan byte, `⊕` XOR, `•` perkalian di GF(2¹²⁸).
 **a. Kunci file (di luar GCM)**
 
 ```
-K_file = SHA-256(K_master ‖ Salt)[0..15]
+K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)
 ```
 
-SHA-256 menghasilkan 32 byte. Fungsi mengambil 16 byte pertama sebagai kunci AES-128. Salt yang berubah menghasilkan `K_file` yang berbeda dari `K_master` yang sama.
+PBKDF2-HMAC-SHA256 mengulang HMAC-SHA256 sebanyak 100.000 iterasi dan menghasilkan keluaran sepanjang 16 byte (`dkLen = 16`) yang dipakai sebagai kunci AES-128. Salt yang berubah menghasilkan `K_file` yang berbeda dari `K_master` yang sama, dan pengulangan 100.000 iterasi memperlambat setiap percobaan menebak `master_password`.
 
 **b. Counter awal**
 
@@ -364,7 +364,7 @@ Bagian ini menelusuri setiap nilai antara pada Gambar 3.4: dibuat dari apa, dipa
 
 | Nilai | Dibentuk dari | Dipakai pada | Nasib |
 |---|---|---|---|
-| `K_file` | `SHA-256(K_master ‖ Salt)[0..15]` | semua panggilan `E_K` | variabel lokal, tidak ditulis ke S3 maupun DB |
+| `K_file` | `PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)` | semua panggilan `E_K` | variabel lokal, tidak ditulis ke S3 maupun DB |
 | `J₀` (Counter 0) | `IV ‖ 0x00000001` | menghasilkan `E_K(J₀)` dan menjadi dasar `inc₃₂` | dihitung sekali |
 | `E_K(J₀)` | `E_K` atas `J₀` | hanya langkah akhir (tag) | **ditahan** sampai langkah terakhir |
 | `H` | `E_K(0¹²⁸)` | semua perkalian `mult_H` | **ditahan** sampai GHASH selesai |
@@ -513,7 +513,7 @@ Objek dari Ceph RGW (Salt ‖ IV ‖ C ‖ T)
 [2] Pecah paket: Salt, IV, (C ‖ T)
    │
    ▼
-[3] Bentuk ulang K_file = SHA-256(K_master ‖ Salt)[0..15]
+[3] Bentuk ulang K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)
    │
    ▼
 [4] AESGCM.decrypt  ── di dalam pustaka, dua tahap berurutan ──┐
@@ -557,7 +557,7 @@ Dua gerbang pemeriksaan:
 | 1 | Normalisasi bahan kunci menjadi `K_master`; gagal → `SEC_PAYLOAD_DECRYPT_FAILED`, `DecryptionError` | 163–175 |
 | 2 | Periksa `len(data) ≥ 44`; kurang → `SEC_PAYLOAD_DECRYPT_FAILED`, `DecryptionError` | 177–188 |
 | 3 | `salt = data[0:16]`, `iv = data[16:28]`, `ciphertext_and_tag = data[28:]` | 190–192 |
-| 4 | `k_file = SHA-256(K_master ‖ salt)[0..15]` | 194 |
+| 4 | `k_file = PBKDF2-HMAC-SHA256(K_master, salt, 100000, 16)` | 199 |
 | 5 | `AESGCM(k_file).decrypt(iv, ciphertext_and_tag, None)` | 196–200 |
 | 5a | `InvalidTag` → catat `SEC_PAYLOAD_INTEGRITY_FAILED`, lempar `IntegrityVerificationError` | 201–212 |
 | 5b | exception lain → catat `SEC_PAYLOAD_DECRYPT_FAILED`, lempar `DecryptionError` | 213–222 |
@@ -583,7 +583,7 @@ Pembentukan ulang kunci:
 
 ```
 K_master = _resolve_master_key(master_password)        (identik dengan saat enkripsi)
-K_file   = SHA-256(K_master ‖ Salt)[0..15]             (Salt dibaca dari paket)
+K_file   = PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)             (Salt dibaca dari paket)
 ```
 
 `K_file` yang dihasilkan sama dengan saat enkripsi hanya bila `master_password` dan Salt sama. Itu sebabnya Salt disimpan di paket, sedangkan `K_master` tidak.
@@ -643,7 +643,7 @@ Keystream `Sᵢ` identik dengan keystream saat enkripsi karena `K_file`, IV, dan
 | Nilai | Dibentuk dari | Dipakai pada |
 |---|---|---|
 | `Salt`, `IV`, `C`, `T` | dipecah dari paket S3 | langkah berikutnya |
-| `K_file` | `SHA-256(K_master ‖ Salt)[0..15]` | semua panggilan `E_K` |
+| `K_file` | `PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)` | semua panggilan `E_K` |
 | `J₀` | `IV ‖ 0x00000001` | `E_K(J₀)` dan dasar `inc₃₂` |
 | `H` | `E_K(0¹²⁸)` | semua perkalian `mult_H` |
 | `E_K(J₀)` | `E_K` atas `J₀` | hanya pembentukan `T'` |

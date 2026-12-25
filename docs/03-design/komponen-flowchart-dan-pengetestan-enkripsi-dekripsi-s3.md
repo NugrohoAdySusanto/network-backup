@@ -55,7 +55,7 @@ Tabel berikut menjelaskan setiap komponen yang terlibat, penjelasan singkatnya, 
 | **Data Terkompresi ($P_{\text{comp}}$)** | Teks konfigurasi yang ukurannya telah diringkas | Hasil pemampatan teks asli oleh modul `zlib Deflate` | Memori kerja server (RAM) | Memperkecil ukuran file sebesar 70%–85% agar penggunaan kapasitas Ceph RGW lebih hemat. |
 | **Kunci Master / DEK ($K_{\text{master}}$)** | Kunci utama pembuka dan pembuat kunci enkripsi | Kunci akar pada `.env` membuka DEK 128-bit dari `repo_manifest.enc` di S3 (atau langsung memakai `BACKUP_MASTER_KEY`) | File `.env` server (hak akses terbatas) dan RAM saat proses aktif | Kunci rahasia 128-bit yang diturunkan menjadi kunci enkripsi tiap berkas. |
 | **Salt ($S$)** | Deretan 16 byte angka acak pembeda kunci antar berkas | Dibangkitkan acak oleh kernel Linux lewat `os.urandom(16)` | Disimpan pada 16 byte paling awal berkas di Ceph RGW | Memastikan kunci enkripsi yang dipakai tiap berkas selalu berbeda meskipun Kunci Masternya sama. |
-| **Kunci Berkas ($K_{\text{file}}$)** | Kunci enkripsi 128-bit khusus untuk satu berkas backup | Hasil penggabungan Kunci Master dan Salt melalui fungsi SHA-256 | Memori kerja server (RAM), tidak pernah ditulis ke penyimpanan | Kunci aktif yang langsung digunakan algoritma AES-128-GCM untuk mengenkripsi dan mendekripsi satu berkas. |
+| **Kunci Berkas ($K_{\text{file}}$)** | Kunci enkripsi 128-bit khusus untuk satu berkas backup | Hasil pemrosesan Kunci Master dan Salt melalui fungsi PBKDF2-HMAC-SHA256 (100.000 putaran) | Memori kerja server (RAM), tidak pernah ditulis ke penyimpanan | Kunci aktif yang langsung digunakan algoritma AES-128-GCM untuk mengenkripsi dan mendekripsi satu berkas. |
 | **IV (*Initialization Vector*)** | Deretan 12 byte angka acak titik awal enkripsi | Dibangkitkan acak oleh kernel Linux lewat `os.urandom(12)` | Disimpan pada byte ke-16 sampai 27 berkas di Ceph RGW | Memastikan proses pengacakan AES-GCM dimulai dari posisi berbeda sehingga teks yang sama menghasilkan hasil sandi yang berbeda. |
 | **Ciphertext ($C$)** | Data konfigurasi terkompresi yang telah berubah menjadi sandi biner acak | Hasil operasi enkripsi AES-128-GCM terhadap data terkompresi | Bagian tengah berkas di Ceph RGW | Bentuk data terkunci yang tidak dapat dibaca oleh pihak tanpa kunci yang sah. |
 | **Tag Autentikasi GCM ($T$)** | Nilai pemeriksa keaslian data terenkripsi sepanjang 16 byte | Dihitung otomatis oleh mode GCM berdasarkan Ciphertext dan Kunci Berkas | Disimpan pada 16 byte paling akhir berkas di Ceph RGW | Menghentikan dekripsi secara otomatis ketika data di Ceph RGW mengalami perubahan atau kunci yang dimasukkan salah. |
@@ -157,19 +157,17 @@ flowchart TD
 ### 3.6 Kunci Enkripsi Khusus Berkas ($K_{\text{file}}$)
 
 * **Penjelasan Langsung:**  
-  Server menggabungkan **Kunci Master** dan **Salt** secara berurutan, lalu mengacak campurannya melalui fungsi **SHA-256** dan mengambil **16 byte pertama** sebagai **Kunci Berkas** (128 bit). Kunci inilah yang dipakai langsung oleh algoritma AES-128-GCM untuk mengunci dan membuka satu berkas tertentu, kemudian langsung dilepas dari RAM setelah proses selesai.
+  Server memproses **Kunci Master** dan **Salt** melalui fungsi **PBKDF2-HMAC-SHA256** sebanyak **100.000 putaran** dan mengambil keluaran sepanjang **16 byte** sebagai **Kunci Berkas** (128 bit). Kunci inilah yang dipakai langsung oleh algoritma AES-128-GCM untuk mengunci dan membuka satu berkas tertentu, kemudian langsung dilepas dari RAM setelah proses selesai.
 
 ```mermaid
 flowchart TD
-    Kmaster["Kunci Master (dari .env / DEK)"] --> Concat["1. Gabungkan Berurutan: Kunci Master + Salt"]
-    Salt["Salt 16 Byte"] --> Concat
-    Concat --> Hash["2. Acak Campuran dengan SHA-256\n(Menghasilkan 32 Byte Intisari Hash)"]
-    Hash --> Cut["3. Ambil 16 Byte Pertama (128-bit)\n(Menyesuaikan Panjang Kunci Standar AES-128)"]
-    Cut --> Kfile["Output: Kunci Khusus Berkas (K_file) di RAM"]
+    Kmaster["Kunci Master (16 Byte)"] --> Kdf["PBKDF2-HMAC-SHA256\n(100.000 putaran, keluaran 16 Byte)"]
+    Salt["Salt 16 Byte"] --> Kdf
+    Kdf --> Kfile["Output: Kunci Khusus Berkas (K_file) di RAM"]
 ```
 
 * **Rincian Teknis:** Mengikuti fungsi `derive_file_key` pada [`payload_crypto.py`](file:///opt/network-backup/backend/app/crypto/payload_crypto.py#L76-L81):  
-  $$K_{\text{file}} = \text{SHA-256}(K_{\text{master}} \parallel S)[0 \dots 15] \quad (16\text{ Byte / }128\text{ bit})$$
+  $$K_{\text{file}} = \text{PBKDF2-HMAC-SHA256}(K_{\text{master}},\ S,\ 100\,000,\ 16) \quad (16\text{ Byte / }128\text{ bit})$$
 
 ---
 
@@ -283,7 +281,7 @@ flowchart TD
     Step2 --> Step3["3. Kompresi Teks dengan zlib Deflate\n(Ukuran Susut 70% - 85% Sebelum Enkripsi)"]
     Step3 --> Step4A["4a. Bangkitkan Salt Acak 16 Byte"]
     Step4A --> Step4B["4b. Muat Kunci Master / DEK ke Memori RAM"]
-    Step4B --> Step4C["4c. Hitung Kunci Berkas 128-bit\n(SHA-256 dari Kunci Master + Salt, Ambil 16 Byte Awal)"]
+    Step4B --> Step4C["4c. Hitung Kunci Berkas 128-bit\n(PBKDF2-HMAC-SHA256 dari Kunci Master + Salt)"]
     Step4C --> Step5["5. Bangkitkan IV Acak 12 Byte"]
     Step5 --> Step6["6. Enkripsi Data & Hitung Tag GCM Memakai AES-128-GCM\n(Hasil: Ciphertext + Tag Autentikasi GCM 16 Byte)"]
     Step6 --> Step7["7. Susun Berkas S3: Salt (16B) + IV (12B) + Ciphertext + Tag GCM (16B)"]
@@ -318,7 +316,7 @@ flowchart TD
     Start(["Mulai: Permintaan Pemulihan oleh Administrator"]) --> Step1[("1. Ambil Info Objek S3 & Checksum SHA-256 Awal dari Database")]
     Step1 --> Step2["2. Unduh Berkas Terenkripsi dari Bucket Ceph RGW"]
     Step2 --> Step3["3. Pisahkan Bagian Berkas:\nSalt (16B Awal) | IV (12B) | Ciphertext (Tengah) | Tag GCM (16B Akhir)"]
-    Step3 --> Step4["4. Hitung Ulang Kunci Berkas di RAM\n(Kunci Master + Salt Melalui SHA-256)"]
+    Step3 --> Step4["4. Hitung Ulang Kunci Berkas di RAM\n(Kunci Master + Salt Melalui PBKDF2-HMAC-SHA256)"]
 
     subgraph Gate1 ["GERBANG 1: Pemeriksaan Keaslian Data Terenkripsi (Tag GCM)"]
         Step4 --> CheckTag{"Apakah Tag GCM Cocok\n& Kunci Pembuka Benar?"}

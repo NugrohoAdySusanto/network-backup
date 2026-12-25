@@ -1,0 +1,35 @@
+%%{init: {"flowchart": {"wrappingWidth": 380, "padding": 12, "nodeSpacing": 35, "rankSpacing": 45}}}%%
+flowchart TD
+    NET(["Internet"])
+    FW["Firewall ★"]
+    NET -->|"HTTPS 443"| FW
+
+    subgraph DMZ ["Segmen Server (DMZ) · 10.11.50.0/24"]
+        DSW["DMZ Switch ★"]
+        RP["Reverse Proxy<br/>ceph01 · ceph02 · ceph03"]
+        APP["NetBackup + PostgreSQL<br/>server ceph03<br/>AES-128-GCM"]
+        subgraph CL ["Penyimpanan Ceph"]
+            RGW[("Ceph RGW (S3)")]
+            NODES["ceph01 · ceph02 · ceph03"]
+            RGW -->|"data direplikasi ke 3 node"| NODES
+        end
+        DSW --> RP --> APP
+        APP ==> RGW
+    end
+
+    subgraph USR ["Segmen Pengguna Internal"]
+        RTR["Router ★"] --> CORE["Core Switch ★"] --> ASW["Access Switch ★"] --> AP["Access Point ★"]
+    end
+
+    FW --> DSW
+    FW --> RTR
+    APP -.->|"SSH 22"| DSW
+
+    classDef secure fill:#dbeafe,stroke:#1d4ed8,stroke-width:3px,color:#111
+    classDef store fill:#e5e7eb,stroke:#374151,color:#111
+    classDef net fill:#f3f4f6,stroke:#6b7280,color:#111
+    classDef target fill:#f3f4f6,stroke:#111,stroke-width:2px,color:#111
+    class APP secure
+    class RGW,NODES store
+    class NET,RP net
+    class FW,DSW,RTR,CORE,ASW,AP target

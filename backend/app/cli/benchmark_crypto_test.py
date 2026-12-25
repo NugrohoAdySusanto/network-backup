@@ -19,7 +19,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 sys.path.insert(0, "/opt/network-backup/backend")
 
 from app.config import settings
-from app.crypto.payload_crypto import encrypt_payload, decrypt_payload
+from app.crypto.payload_crypto import encrypt_payload_aes128, decrypt_payload_aes128
 from app.core.security import IntegrityVerificationError
 from app.database import get_db_context
 from app.models.storage_repository import StorageRepository
@@ -93,14 +93,14 @@ def run_benchmark():
     encrypted_samples: list[bytes] = []
     t0 = time.perf_counter()
     for _ in range(iterations):
-        encrypted_samples.append(encrypt_payload(plaintext, master_key))
+        encrypted_samples.append(encrypt_payload_aes128(plaintext, master_key))
     avg_enc_time = ((time.perf_counter() - t0) / iterations) * 1000  # ms
     c_payload = encrypted_samples[-1]
     size_enc = len(c_payload)
 
     t0 = time.perf_counter()
     for blob in encrypted_samples:
-        p_decrypted = decrypt_payload(blob, master_key)
+        p_decrypted = decrypt_payload_aes128(blob, master_key)
     avg_dec_time = ((time.perf_counter() - t0) / iterations) * 1000  # ms
 
     assert p_decrypted == plaintext, "Decrypted text must match plaintext exactly!"
@@ -113,8 +113,8 @@ def run_benchmark():
     t_start = os.times()
     perf_start = time.perf_counter()
     for _ in range(iterations):
-        enc = encrypt_payload(plaintext, master_key)
-        _ = decrypt_payload(enc, master_key)
+        enc = encrypt_payload_aes128(plaintext, master_key)
+        _ = decrypt_payload_aes128(enc, master_key)
     t_end = os.times()
     elapsed = time.perf_counter() - perf_start
 
@@ -137,7 +137,7 @@ def run_benchmark():
     tamper_passed = False
     tamper_error_msg = ""
     try:
-        decrypt_payload(tampered_payload, master_key)
+        decrypt_payload_aes128(tampered_payload, master_key)
         tamper_error_msg = "UNEXPECTED: tampered payload succeeded!"
     except IntegrityVerificationError as exc:
         tamper_passed = True
@@ -152,7 +152,7 @@ def run_benchmark():
     wrong_pwd_passed = False
     wrong_pwd_error_msg = ""
     try:
-        decrypt_payload(c_payload, wrong_key)
+        decrypt_payload_aes128(c_payload, wrong_key)
         wrong_pwd_error_msg = "UNEXPECTED: wrong key decrypted payload!"
     except IntegrityVerificationError as exc:
         wrong_pwd_passed = True

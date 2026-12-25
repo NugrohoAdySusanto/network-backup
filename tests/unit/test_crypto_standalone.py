@@ -10,13 +10,12 @@ import pytest
 from app.crypto.kdf import constant_time_equal, derive_key_aes128_gcm
 from app.crypto.manifest_crypto import (
     create_repo_manifest,
-    get_repo_dek,
     verify_and_read_repo_manifest,
 )
 from app.crypto.payload_crypto import (
-    decrypt_payload,
+    PBKDF2_ITERATIONS,
     decrypt_payload_aes128,
-    encrypt_payload,
+    derive_file_key,
     encrypt_payload_aes128,
 )
 from app.crypto.vault_crypto import (
@@ -103,12 +102,12 @@ def test_point2_manifest_envelope_crypto_roundtrip():
     assert "dek_hex" not in parsed
 
     # Fallback resolution uses caller master password when manifest embeds no DEK
-    assert get_repo_dek(parsed, master_kek) == master_kek
+    assert (parsed.get("dek") or parsed.get("dek_hex") or master_kek) == master_kek
 
-    # Legacy manifest with embedded DEK still preserves get_repo_dek extraction
+    # Legacy manifest with embedded DEK is still readable
     legacy_manifest = create_repo_manifest(master_kek, repo_id=repo_id, dek="0123456789abcdef0123456789abcdef")
     legacy_parsed = verify_and_read_repo_manifest(legacy_manifest, master_kek)
-    assert get_repo_dek(legacy_parsed, master_kek) == "0123456789abcdef0123456789abcdef"
+    assert legacy_parsed["dek"] == "0123456789abcdef0123456789abcdef"
 
     # Verify fail-closed with wrong master password
     with pytest.raises(RepositoryManifestVerificationError):
@@ -129,7 +128,14 @@ def test_point2_manifest_envelope_crypto_roundtrip():
 
 def test_point3_payload_crypto_roundtrip(monkeypatch):
     """Point 3: Test At-Rest Network Config Payload zlib compression + AES-128-GCM (AEAD)."""
+    import hashlib
     from app.config import settings
+
+    master_raw = b"0123456789abcdef"
+    salt_sample = b"fedcba9876543210"
+    expected_k_file = hashlib.pbkdf2_hmac("sha256", master_raw, salt_sample, PBKDF2_ITERATIONS, dklen=16)
+    assert derive_file_key(master_raw, salt_sample) == expected_k_file
+    assert PBKDF2_ITERATIONS == 100_000
 
     config_data = b"hostname Core-Switch-01\ninterface GigabitEthernet0/1\n switchport mode access\n vlan 10\n"
     key_material = "4f8a9c2b1e7d3a5f6e8c0b2d4a6f8e1a"
@@ -160,14 +166,14 @@ def test_point3_payload_crypto_roundtrip(monkeypatch):
         encrypt_payload_aes128(config_data, master_password="")
 
     # Encrypt/Decrypt using configured settings.backup_master_key
-    encrypted_default = encrypt_payload(config_data)
-    decrypted_default = decrypt_payload(encrypted_default)
+    encrypted_default = encrypt_payload_aes128(config_data)
+    decrypted_default = decrypt_payload_aes128(encrypted_default)
     assert decrypted_default == config_data
 
     # Fail closed when settings.backup_master_key is empty
     monkeypatch.setattr(settings, "backup_master_key", "")
     with pytest.raises(EncryptionError):
-        encrypt_payload(config_data)
+        encrypt_payload_aes128(config_data)
 
     # Fail closed on wrong key
     with pytest.raises(IntegrityVerificationError):

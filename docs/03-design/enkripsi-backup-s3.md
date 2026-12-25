@@ -30,7 +30,7 @@ Dengan metode **AES-128-GCM**, setiap berkas tidak hanya dikunci agar tidak bisa
 | :--- | :--- | :--- | :--- | :--- |
 | **Titik 1: Database Vault** | `backend/app/crypto/vault_crypto.py` | `b"NBV1"` (4 byte) | Database PostgreSQL (teks Base64URL) | **PBKDF2-HMAC-SHA256** (100.000 putaran dari `APP_SECRET` + Salt 16 byte) |
 | **Titik 2: S3 Manifest** | `backend/app/crypto/manifest_crypto.py` | `b"NBM1"` (4 byte) | Ceph S3 (`repo_manifest.enc`) | **PBKDF2-HMAC-SHA256** (100.000 putaran dari *Master Password* + Salt 16 byte) untuk membungkus DEK 128-bit |
-| **Titik 3: File Backup S3** | `backend/app/crypto/payload_crypto.py` | Tanpa header magic (`Salt 16B` di awal file) | Ceph S3 (`network-config/...`) | **SHA-256 tunggal**: `SHA-256(Master Key / DEK + Salt 16B)[0..15]` menghasilkan kunci unik 128-bit per berkas |
+| **Titik 3: File Backup S3** | `backend/app/crypto/payload_crypto.py` | Tanpa header magic (`Salt 16B` di awal file) | Ceph S3 (`network-config/...`) | **PBKDF2-HMAC-SHA256** (100.000 putaran dari `K_master` + Salt 16 byte, keluaran 16 byte) menghasilkan kunci unik 128-bit per berkas |
 | **Fungsi Pembantu KDF** | `backend/app/crypto/kdf.py` | — | Pustaka internal Python | `derive_key_aes128_gcm` & `constant_time_equal` |
 
 ---
@@ -42,7 +42,7 @@ Penjelasan singkat setiap komponen agar mudah dipahami fungsinya tanpa istilah y
 1. **Kompresi `zlib Deflate` (Level 6) Sebelum Enkripsi:**
    Teks konfigurasi router memiliki banyak kata yang berulang (seperti `interface`, `vlan`, `switchport`, `ip address`). Data terenkripsi memiliki susunan byte acak sempurna sehingga mustahil bisa dikompresi lagi. Oleh karena itu, sistem **mengompresi teks lebih dahulu** menggunakan `zlib` (mampu mengecilkan ukuran 70%–85%), baru menguncinya.
 2. **Salt (16 Byte Angka Acak):**
-   Dibuat baru oleh sistem operasi secara acak setiap kali menyimpan file. Salt digabungkan dengan Kunci Induk (*Master Key* / *DEK*) sebelum dihitung dengan SHA-256. Tujuannya agar kunci enkripsi setiap file selalu berbeda, bahkan ketika file konfigurasi router yang dibackup isinya sama persis.
+   Dibuat baru oleh sistem operasi secara acak setiap kali menyimpan file. Salt diproses bersama Kunci Induk (`K_master`) memakai PBKDF2-HMAC-SHA256 sebanyak 100.000 putaran. Tujuannya agar kunci enkripsi setiap file selalu berbeda, bahkan ketika file konfigurasi router yang dibackup isinya sama persis.
 3. **IV / Initialization Vector (12 Byte Angka Acak):**
    Angka acak 12 byte sebagai titik awal pengacak putaran di mesin AES-128-GCM sesuai standar NIST SP 800-38D. Tujuannya memastikan hasil enkripsi (*ciphertext*) selalu tampak berbeda setiap kali proses enkripsi dijalankan.
 4. **Enkripsi AES-128-GCM (10 Putaran, Tanpa Padding):**
@@ -63,7 +63,7 @@ Penjelasan singkat setiap komponen agar mudah dipahami fungsinya tanpa istilah y
 | **Algoritma Enkripsi** | **AES-128-GCM** (kunci 128-bit / 16 byte) | **AES-128-GCM** (kunci 128-bit / 16 byte) | NIST FIPS 197 & SP 800-38D |
 | **Putaran Cipher AES** | **10 putaran transformasi** | **10 putaran transformasi** | Standar baku AES-128 |
 | **Pengganjal Blok (Padding)** | **Tidak ada** (mode Counter stream) | **Tidak ada** (mode Counter stream) | Kebal serangan Padding Oracle |
-| **Pembangkitan Kunci (KDF)** | `SHA-256(K_master \|\| Salt)[0..15]` (ringan & cepat per file) | `PBKDF2-HMAC-SHA256` (100.000 putaran untuk melambatkan tebakan password manusia) | RFC 8018 / NIST SP 800-132 |
+| **Pembangkitan Kunci (KDF)** | `PBKDF2-HMAC-SHA256(K_master, Salt, 100000, 16)` (100.000 putaran per file) | `PBKDF2-HMAC-SHA256` (100.000 putaran untuk melambatkan tebakan password manusia) | RFC 8018 / NIST SP 800-132 |
 | **Panjang Salt** | **16 byte** acak (`os.urandom(16)`) | **16 byte** acak (`os.urandom(16)`) | Disimpan terbuka di awal envelope |
 | **Panjang IV (Nonce)** | **12 byte** acak (`os.urandom(12)`) | **12 byte** acak (`os.urandom(12)`) | Ukuran optimal standar 96-bit GCM |
 | **Tag Autentikasi** | **16 byte** (128-bit GMAC Tag) | **16 byte** (128-bit GMAC Tag) | Mendeteksi perubahan sekecil 1 bit |
@@ -126,7 +126,7 @@ sequenceDiagram
     W->>M: 4. Buka repo_manifest.enc -> ambil DEK 128-bit
     W->>C: 5. Kirim raw_bytes + DEK (sebagai K_master)
     C->>C: 6. Mampatkan data dengan zlib.compress(level=6)
-    C->>C: 7. Buat Salt acak 16B & hitung K_file = SHA-256(K_master || Salt)[:16]
+    C->>C: 7. Buat Salt acak 16B & hitung K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100.000, 16B)
     C->>C: 8. Buat IV acak 12B -> kunci data & buat Tag GMAC 16B (AES-128-GCM)
     C-->>W: 9. Gabungkan: [Salt 16B] + [IV 12B] + [Ciphertext] + [Tag 16B]
     W->>S: 10. Unggah file biner ke Ceph S3 via HTTPS
@@ -148,7 +148,7 @@ sequenceDiagram
     API->>DB: 2. Baca lokasi file S3 & catatan SHA-256 asli
     API->>S: 3. Unduh file terenkripsi dari Ceph S3
     API->>C: 4. Pilah Salt (0..15), IV (16..27), Ciphertext, Tag (16B akhir)
-    C->>C: 5. Hitung ulang K_file = SHA-256(K_master || Salt)[:16]
+    C->>C: 5. Hitung ulang K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100.000, 16B)
     C->>C: 6. GERBANG 1: Cocokkan Tag GMAC via AES-128-GCM
     alt Tag GMAC Tidak Cocok / File Diubah / Kunci Salah
         C-->>API: STOP! Tolak proses seketika (IntegrityVerificationError)
