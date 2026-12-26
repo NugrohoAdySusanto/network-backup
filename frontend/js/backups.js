@@ -81,13 +81,20 @@ window.openBackupHistoryModal = async function (device) {
   if (titleEl) titleEl.textContent = `Backup History & Logs: ${device.hostname}`;
   if (hostnameBadge) hostnameBadge.textContent = device.hostname;
 
+  const hasSchedule = Boolean(device.backup_settings?.schedule_enabled);
   const retention = device.backup_settings?.retention_policy || "standard_31";
   const retentionName = retention === "smart_7_4_12_3" ? "Smart Retention (GFS)" : "Standard 31 Days";
   if (policyBadge) {
-    policyBadge.textContent = retentionName;
-    policyBadge.className = retention === "smart_7_4_12_3"
-      ? "font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400"
-      : "font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400";
+    if (hasSchedule) {
+      policyBadge.classList.remove("hidden");
+      policyBadge.textContent = retentionName;
+      policyBadge.className = retention === "smart_7_4_12_3"
+        ? "font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400"
+        : "font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400";
+    } else {
+      policyBadge.classList.add("hidden");
+      policyBadge.textContent = "";
+    }
   }
 
   const modelText = window.formatDeviceModel
@@ -393,11 +400,13 @@ function renderHistoryTable() {
     // Retention & SHA-256
     let retentionHtml = "";
     if (job.snapshot) {
-      const policyName = job.snapshot.retention_policy === "smart_7_4_12_3" ? "Smart Ret." : "31 Days";
-      const marks = job.snapshot.retention_marks && job.snapshot.retention_marks.length > 0
-        ? ` [${job.snapshot.retention_marks.map(m => escapeHtml(m)).join(", ")}]`
-        : "";
-      retentionHtml = `<div class="font-semibold text-[10px] text-purple-600 dark:text-purple-400 font-mono">${policyName}${marks}</div>`;
+      if (currentHistoryDevice?.backup_settings?.schedule_enabled) {
+        const policyName = job.snapshot.retention_policy === "smart_7_4_12_3" ? "Smart Ret." : "31 Days";
+        const marks = job.snapshot.retention_marks && job.snapshot.retention_marks.length > 0
+          ? ` [${job.snapshot.retention_marks.map(m => escapeHtml(m)).join(", ")}]`
+          : "";
+        retentionHtml = `<div class="font-semibold text-[10px] text-purple-600 dark:text-purple-400 font-mono">${policyName}${marks}</div>`;
+      }
     } else {
       retentionHtml = `<div class="text-[10px] muted font-mono">No snapshot</div>`;
     }
@@ -461,33 +470,6 @@ function renderHistoryTable() {
       diagHtml = `<span class="muted text-xs">-</span>`;
     }
 
-    // Action: Download Snapshot
-    let actionHtml = `<span class="text-muted block text-right pr-2">-</span>`;
-    if (job.snapshot && job.snapshot.id) {
-      if (!isViewer) {
-        const downloadUrl = window.api.snapshots.downloadUrl(job.snapshot.id);
-        const filename = escapeHtml(job.snapshot.display_filename || "backup_config");
-        actionHtml = `
-          <div class="flex items-center justify-end gap-1.5 ml-auto">
-            <a href="${downloadUrl}" download="${filename}"
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold btn-primary shadow-sm hover:opacity-90 active:scale-95 transition-transform"
-              title="Download ${filename} from Ceph S3">
-              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Download</span>
-            </a>
-          </div>
-        `;
-      } else {
-        actionHtml = `
-          <div class="flex items-center justify-end gap-1.5 ml-auto">
-            <span class="text-[10px] muted px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border line" title="Viewer cannot download files">Locked</span>
-          </div>
-        `;
-      }
-    }
-
     return `
       <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
         <td class="py-2.5 px-3 whitespace-nowrap">
@@ -515,9 +497,6 @@ function renderHistoryTable() {
         </td>
         <td class="py-2.5 px-3">
           ${diagHtml}
-        </td>
-        <td class="py-2.5 px-3 text-right whitespace-nowrap">
-          ${actionHtml}
         </td>
       </tr>
     `;

@@ -28,11 +28,11 @@ class ConfigObject(Base):
             name="ck_config_objects_storage_status",
         ),
         Index(
-            "uq_config_object_content",
+            "ix_config_object_content",
             "repository_id",
             "device_id",
             "content_sha256",
-            unique=True,
+            unique=False,
         ),
         Index(
             "uq_config_object_s3_key",

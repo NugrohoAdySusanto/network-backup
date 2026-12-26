@@ -57,7 +57,7 @@ function updateExportFormatUI() {
       tabPdf.className = inactiveTab;
     }
     if (descEl) {
-      descEl.textContent = "Exports formatted Microsoft Excel (.xlsx) spreadsheet with styled headers, KPI summary cards, SLA rates, auto-fit columns, and complete execution audit metadata.";
+      descEl.textContent = "Downloads an Excel (.xlsx) file with summary stats, SLA rates, and job logs.";
     }
   } else {
     currentExportFormat = 'pdf';
@@ -68,7 +68,7 @@ function updateExportFormatUI() {
       tabXlsx.className = inactiveTab;
     }
     if (descEl) {
-      descEl.textContent = "Generates a formal executive PDF audit report with vector distribution charts, KPI metrics, failure logs, and full execution records formatted for A4 landscape printing.";
+      descEl.textContent = "Downloads a PDF report with charts, summary stats, failure logs, and job history.";
     }
   }
 }

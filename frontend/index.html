@@ -581,7 +581,6 @@
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">RETENTION &amp; SHA-256
               </th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">DIAGNOSTICS / LOG</th>
-              <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted text-right">ACTION</th>
             </tr>
           </thead>
           <tbody id="history-list-rows" class="divide-y line font-normal">
@@ -593,7 +592,7 @@
       <!-- Footer -->
       <div class="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t line text-xs mt-2">
         <span class="muted text-[11px]">
-          Showing historical backup jobs across scheduled cycles and retention marks.
+          Past backup jobs for this device.
         </span>
         <div class="flex items-center gap-2">
           <button id="history-close-btn" type="button"
@@ -638,54 +637,18 @@
         </button>
       </div>
 
-      <!-- Retention Policy Switcher & Filter Controls -->
-      <div class="py-3.5 space-y-3 border-b line">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <!-- Policy Switcher Tabs -->
-          <div
-            class="flex items-center p-1 rounded-xl soft border line text-xs font-semibold overflow-x-auto max-w-full">
-            <button id="tab-policy-31" type="button" class="policy-tab active px-3.5 py-1.5 rounded-lg transition-all"
-              onclick="switchDownloadPolicy('31')">
-              <span>31 Days Retention</span>
-              <span id="count-badge-31"
-                class="ml-1.5 opacity-90 font-mono text-[10px] bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">31
-                files</span>
-            </button>
-            <button id="tab-policy-smart" type="button" class="policy-tab px-3.5 py-1.5 rounded-lg transition-all"
-              onclick="switchDownloadPolicy('smart')">
-              <span>Smart Retention</span>
-              <span id="count-badge-smart"
-                class="ml-1.5 opacity-90 font-mono text-[10px] bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">26
-                archives</span>
-            </button>
-          </div>
-
-          <!-- Search filter input -->
-          <div class="relative min-w-[240px]">
-            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none muted">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </span>
-            <input id="download-search" type="text" placeholder="Search date, filename, status..."
-              class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border line" oninput="filterBackupsList()">
-          </div>
-        </div>
-
-        <!-- Policy Description banner -->
-        <div id="policy-banner"
-          class="text-xs p-3 rounded-xl border line soft flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-sky-500"></span>
-            <span id="policy-banner-text" class="font-medium">
-              Displaying consecutive daily backup snapshots for the last 31 days.
-            </span>
-          </div>
-          <span id="policy-banner-breakdown" class="font-mono text-[11px] muted">
-            Total 31 snapshots
+      <!-- Policy Description Banner -->
+      <div id="policy-banner"
+        class="text-xs p-3 my-3 rounded-xl border line soft flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-500"></span>
+          <span id="policy-banner-text" class="font-medium">
+            Daily backups from the last 31 days.
           </span>
         </div>
+        <span id="policy-banner-breakdown" class="font-mono text-[11px] muted">
+          Total 31 snapshots
+        </span>
       </div>
 
       <!-- Scrollable Archives Table -->
@@ -714,7 +677,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
               d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <span>Configurations tailored to authentic device firmware (Sangfor / Mikrotik RouterOS / Cisco IOS).</span>
+          <span>Saved configs for Sangfor, Mikrotik RouterOS, and Cisco IOS.</span>
         </span>
         <div class="flex items-center gap-2">
           <button id="download-all-btn" type="button"
@@ -813,8 +776,7 @@
             </div>
           </div>
           <input id="schedule-time" type="hidden" value="00:00">
-          <p class="muted text-[11px] mt-1.5">Automated daily recurring backup executed by Celery Beat on the server
-            (aligned to 5-minute slots).</p>
+          <p class="muted text-[11px] mt-1.5">Runs once a day via Celery Beat (5-minute intervals).</p>
         </div>
 
         <fieldset class="border line rounded-xl p-4">
@@ -823,7 +785,7 @@
             <input id="retention-31" name="retention" type="radio" value="standard_31" checked class="status-radio">
             <span class="font-medium">31 Days Retention (Standard)</span>
           </label>
-          <p class="muted text-[11px] ml-6 mb-2">Preserves consecutive daily snapshots for 31 days.</p>
+          <p class="muted text-[11px] ml-6 mb-2">Keeps daily backups for 31 days.</p>
           <label class="flex items-center gap-2.5 mt-2 cursor-pointer text-sm">
             <input id="retention-smart" name="retention" type="radio" value="smart_7_4_12_3" class="status-radio">
             <span class="font-medium">Smart Retention (GFS Tiered)</span>
@@ -840,7 +802,7 @@
                 Weekly: 4 snapshots<br>
                 Monthly: 12 snapshots<br>
                 Yearly: 3 snapshots<br>
-                <span class="muted block mt-1.5">Grandfather-Father-Son (GFS) rotation scheme.</span>
+                <span class="muted block mt-1.5">GFS rotation.</span>
               </span>
             </span>
           </label>
@@ -1096,7 +1058,7 @@
           <div>
             <h2 id="export-dialog-title" class="text-xl font-bold leading-tight">Export Backup Report</h2>
             <p class="muted text-xs mt-0.5">
-              Generate historical audit records with custom time range and analytical diagrams.
+              Export backup history for a custom date range.
             </p>
           </div>
         </div>
@@ -1133,8 +1095,7 @@
             </button>
           </div>
           <p id="export-format-desc" class="muted text-[11px] mt-1.5 leading-relaxed">
-            Exports formatted Microsoft Excel (.xlsx) spreadsheet with styled headers, KPI summary cards, SLA rates,
-            auto-fit columns, and complete execution audit metadata.
+            Downloads an Excel (.xlsx) file with summary stats, SLA rates, and job logs.
           </p>
         </div>
 
@@ -1237,7 +1198,7 @@
         <div>
           <h2 id="audit-logs-dialog-title" class="text-xl font-bold leading-tight">Audit &amp; Security Logs</h2>
           <p class="muted text-xs mt-1">
-            System activity, failed logins, security inspections, and storage audit records.
+            Logins, security events, and storage activity.
           </p>
         </div>
 
@@ -1445,8 +1406,7 @@
       <div class="flex items-start justify-between gap-4 pb-4 border-b line">
         <div>
           <h2 id="s3-dialog-title" class="text-xl font-bold leading-tight">S3 Storage Management</h2>
-          <p class="muted text-xs mt-1">Configure S3 bucket endpoints, repository encryption keys, and active storage
-            pool</p>
+          <p class="muted text-xs mt-1">Manage S3 endpoints, repository keys, and the active bucket</p>
         </div>
         <button id="s3-close-x" type="button"
           class="w-9 h-9 rounded-lg soft border line flex items-center justify-center muted hover:text-inherit hover:border-sky-500"
@@ -1800,8 +1760,7 @@
               <option value="fortinet_fortios">Fortinet FortiGate Firewall (CLI) - show full-configuration</option>
               <option value="sangfor_ngaf_cli">Sangfor NGAF Firewall (CLI) - show running-configuration</option>
             </select>
-            <span class="text-[10px] muted block">Selecting a template auto-populates command sequences, paging
-              handling, line cleanup, and validation parameters below.</span>
+            <span class="text-[10px] muted block">Picking a template fills in the commands, paging, cleanup, and checks below.</span>
           </div>
 
           <form id="worker-editor-form" class="space-y-3.5" onsubmit="return false;">
@@ -1922,8 +1881,7 @@
                 Regex Patterns (One pattern per line)</label>
               <textarea id="worker-field-strip-patterns" rows="2" placeholder="^! Last configuration.*&#10;^--More--.*"
                 class="w-full py-2 px-3 rounded-xl text-xs font-mono"></textarea>
-              <span class="text-[10px] muted">Lines matching these regular expressions will be stripped from the saved
-                backup.</span>
+              <span class="text-[10px] muted">Matching lines are removed before saving.</span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

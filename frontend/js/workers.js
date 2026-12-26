@@ -197,7 +197,7 @@ async function loadWorkersTable() {
         if (!confirm("Are you sure you want to delete this custom backup worker?")) return;
         try {
           await window.api.drivers.deleteCustom(key);
-          showWorkerAlert("Custom worker driver removed successfully.", true);
+          showWorkerAlert("Worker removed.", true);
           await loadWorkersTable();
           if (window.devicesModule && window.devicesModule.loadDevices) {
             window.devicesModule.loadDevices();
@@ -386,10 +386,10 @@ async function handleSaveWorker() {
   try {
     if (id) {
       await window.api.drivers.updateCustom(id, payload);
-      showWorkerAlert(`Worker '${label}' updated successfully.`, true);
+      showWorkerAlert(`Updated worker '${label}'.`, true);
     } else {
       await window.api.drivers.createCustom(payload);
-      showWorkerAlert(`Worker '${label}' registered successfully.`, true);
+      showWorkerAlert(`Registered worker '${label}'.`, true);
     }
     closeWorkerForm();
     await loadWorkersTable();
@@ -463,7 +463,7 @@ async function handleTestWorker() {
     previewBox.classList.remove("hidden");
     previewBox.className = "p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/5 font-mono text-[11px] max-h-48 overflow-y-auto whitespace-pre-wrap text-emerald-700 dark:text-emerald-300";
     previewBox.textContent = `[SUCCESS] ${res.message || 'Configuration output extracted successfully.'}\nRaw size: ${res.raw_size_bytes || 0} bytes | Normalized: ${res.normalized_size_bytes || 0} bytes\n\n--- CONFIGURATION OUTPUT PREVIEW ---\n${res.preview || "(Empty output)"}`;
-    showWorkerAlert("Live test extraction completed and output verified.", true);
+    showWorkerAlert("Test extraction finished and output checked.", true);
   } catch (err) {
     previewBox.classList.remove("hidden");
     previewBox.className = "p-2.5 rounded-lg border border-red-500/30 bg-red-500/5 font-mono text-[11px] max-h-48 overflow-y-auto whitespace-pre-wrap text-red-600 dark:text-red-400";

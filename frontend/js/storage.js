@@ -215,7 +215,7 @@ async function loadRepositoriesTable() {
         showS3Alert("Activating repository connection...", true);
         try {
           await window.api.storage.activateRepo(repoId);
-          showS3Alert("Repository activated successfully. Scoped snapshots and archives updated.", true);
+          showS3Alert("Repository activated. Snapshots and archives updated.", true);
           if (window.inform) window.inform("S3 repository activated successfully.");
           await loadActiveRepository();
           await loadRepositoriesTable();
@@ -271,7 +271,7 @@ async function loadRepositoriesTable() {
         showS3Alert(`Removing repository "${repoName}"...`, true);
         try {
           await window.api.storage.removeRepo(repoId);
-          showS3Alert(`Repository "${repoName}" deleted successfully.`, true);
+          showS3Alert(`Deleted repository "${repoName}".`, true);
           if (window.inform) window.inform(`Repository "${repoName}" removed successfully.`);
           await loadActiveRepository();
           await loadRepositoriesTable();
@@ -520,7 +520,7 @@ async function handleInitRepository() {
       master_password: pass
     });
 
-    showS3Alert("Repository initialized and mounted successfully.", true);
+    showS3Alert("Repository initialized and mounted.", true);
     resetS3Form();
     await loadActiveRepository();
     await loadRepositoriesTable();
@@ -558,7 +558,7 @@ async function handleUnlockRepository() {
       master_password: pass
     });
 
-    showS3Alert("Repository unlocked and mounted successfully.", true);
+    showS3Alert("Repository unlocked and mounted.", true);
     resetS3Form();
     await loadActiveRepository();
     await loadRepositoriesTable();
@@ -600,7 +600,7 @@ async function handleDisconnectRepository() {
 
   try {
     await window.api.storage.disconnect();
-    showS3Alert("S3 repository disconnected successfully.", true);
+    showS3Alert("S3 repository disconnected.", true);
     if (window.inform) window.inform("S3 repository disconnected successfully.");
     await loadActiveRepository();
     await loadRepositoriesTable();

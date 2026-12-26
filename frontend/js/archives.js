@@ -16,7 +16,8 @@ window.openDownloadModal = async function (device) {
   document.getElementById("download-subtitle").textContent =
     `IP: ${device.ip_address} • Model: ${modelText} • Worker: ${device.backup_settings?.driver_key || 'None'} • Status: ${statusText}`;
 
-  document.getElementById("download-search").value = "";
+  const downloadSearchEl = document.getElementById("download-search");
+  if (downloadSearchEl) downloadSearchEl.value = "";
 
   // Set initial policy tab styling
   updatePolicyTabUI();
@@ -74,27 +75,39 @@ function updatePolicyTabUI() {
   const tab31 = document.getElementById("tab-policy-31");
   const tabSmart = document.getElementById("tab-policy-smart");
   const badge = document.getElementById("download-policy-badge");
+  const policyBanner = document.getElementById("policy-banner");
   const bannerText = document.getElementById("policy-banner-text");
+  const hasSchedule = Boolean(currentDownloadDevice?.backup_settings?.schedule_enabled);
+
+  if (badge && !hasSchedule) {
+    badge.classList.add("hidden");
+    badge.textContent = "";
+  }
+  if (policyBanner) {
+    policyBanner.classList.toggle("hidden", !hasSchedule);
+  }
 
   if (currentDownloadPolicy === "standard_31") {
     if (tab31) tab31.className = "policy-tab active px-3.5 py-1.5 rounded-lg transition-all text-sky-600 dark:text-sky-400 font-bold bg-white dark:bg-slate-800 shadow-sm";
     if (tabSmart) tabSmart.className = "policy-tab px-3.5 py-1.5 rounded-lg transition-all muted hover:text-inherit";
-    if (badge) {
+    if (badge && hasSchedule) {
+      badge.classList.remove("hidden");
       badge.textContent = "31 Days Retention";
       badge.className = "font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400";
     }
     if (bannerText) {
-      bannerText.textContent = "Displaying consecutive daily backup snapshots for 31-day retention.";
+      bannerText.textContent = "Daily backups from the last 31 days.";
     }
   } else {
     if (tabSmart) tabSmart.className = "policy-tab active px-3.5 py-1.5 rounded-lg transition-all text-purple-600 dark:text-purple-400 font-bold bg-white dark:bg-slate-800 shadow-sm";
     if (tab31) tab31.className = "policy-tab px-3.5 py-1.5 rounded-lg transition-all muted hover:text-inherit";
-    if (badge) {
+    if (badge && hasSchedule) {
+      badge.classList.remove("hidden");
       badge.textContent = "Smart Retention (7D/4W/12M/3Y)";
       badge.className = "font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-purple-500/30 bg-purple-500/10 text-purple-600 dark:text-purple-400";
     }
     if (bannerText) {
-      bannerText.textContent = "Displaying Grandfather-Father-Son (GFS) tiered smart retention snapshots.";
+      bannerText.textContent = "GFS backups (7 daily, 4 weekly, 12 monthly, 3 yearly).";
     }
   }
 }
@@ -119,14 +132,8 @@ function renderSnapshotsList() {
 
   const searchQuery = (document.getElementById("download-search")?.value || "").toLowerCase().trim();
 
-  // Filter by retention policy and search query
+  // Filter by search query (show all snapshots regardless of retention policy)
   let filtered = allDeviceSnapshots.filter(s => {
-    // If device only has standard_31 snapshots and user clicks smart or vice-versa, allow showing all if none match policy
-    const matchesPolicy = s.retention_policy_at_capture === currentDownloadPolicy;
-    if (!matchesPolicy && allDeviceSnapshots.some(x => x.retention_policy_at_capture === currentDownloadPolicy)) {
-      return false;
-    }
-
     if (!searchQuery) return true;
     return (
       (s.display_filename || "").toLowerCase().includes(searchQuery) ||

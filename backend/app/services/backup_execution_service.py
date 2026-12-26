@@ -642,46 +642,7 @@ class BackupExecutionService:
                 job.change_status = change_status
                 self.db.commit()
 
-                if change_status == "no_change":
-                    # Deduplication: reuse verified physical ConfigObject
-                    snapshot = Snapshot(
-                        device_id=device.id,
-                        backup_job_id=job.id,
-                        config_object_id=last_snapshot.config_object_id,
-                        repository_id=repo_id,
-                        captured_at=now,
-                        change_status="no_change",
-                        retention_policy_at_capture=retention_policy,
-                        display_filename=display_filename,
-                        is_retained=True,
-                    )
-                    self.db.add(snapshot)
-                    self.db.commit()
-
-                    clear_job_heartbeat(job.id)
-                    self.job_service.transition(
-                        job=job,
-                        target="SUCCESS_NO_CHANGE",
-                    )
-                    self._record_audit_log(
-                        category="BACKUP_JOB",
-                        severity="INFO",
-                        event_type="BACKUP_SUCCESS",
-                        message=f"Backup execution succeeded for device '{device.hostname}' ({device_ip}): No changes detected (Configuration deduplicated, Snapshot #{snapshot.id}).",
-                        job=job,
-                        details={
-                            "job_id": str(job.id),
-                            "device_id": device.id,
-                            "hostname": device.hostname,
-                            "ip_address": device_ip,
-                            "status": "SUCCESS_NO_CHANGE",
-                            "snapshot_id": snapshot.id,
-                            "duration_ms": job.duration_ms,
-                            "trigger_type": job.trigger_type,
-                        },
-                    )
-                    return
-
+                # Always store a new physical object & ConfigObject row per backup (deduplication disabled for TA)
                 # Stage 7: Uploading to S3
                 self.job_service.transition(
                     job=job,
@@ -689,96 +650,31 @@ class BackupExecutionService:
                 )
 
                 try:
-                    # Check if ConfigObject with (device_id, content_sha256) exists
-                    existing_obj_stmt = (
-                        select(ConfigObject)
-                        .where(
-                            ConfigObject.device_id == device.id,
-                            ConfigObject.content_sha256 == content_sha256,
-                            (
-                                (ConfigObject.repository_id == repo_id)
-                                | (
-                                    ConfigObject.repository_id.is_(None)
-                                    & (ConfigObject.s3_bucket == self.s3.bucket_name)
-                                )
-                            ),
-                        )
-                        .order_by(ConfigObject.id.asc())
-                        .limit(1)
+                    version_ts = int(now.timestamp())
+                    job_short = str(job.id).replace("-", "")[:8]
+                    s3_key = (
+                        f"network-config/{device.id}/objects/{content_sha256}_{version_ts}_{job_short}.{collected.extension}"
                     )
-                    config_obj = self.db.scalar(existing_obj_stmt)
-                    if config_obj and config_obj.repository_id is None and repo_id is not None:
-                        config_obj.repository_id = repo_id
-                        self.db.commit()
-
-                    needs_upload = False
-                    if config_obj is None:
-                        needs_upload = True
-                        s3_key = (
-                            f"network-config/{device.id}/objects/{content_sha256}.{collected.extension}"
-                        )
-                    else:
-                        # REL-03: Verify if existing S3 object is intact and decryptable
-                        try:
-                            decrypted = self.s3.get_config_object(config_obj.s3_key)
-                            if hashlib.sha256(decrypted).hexdigest() != config_obj.object_sha256:
-                                needs_upload = True
-                        except Exception:
-                            needs_upload = True
-
-                        if needs_upload:
-                            # Replace missing/corrupt object with new object version/key
-                            version_ts = int(now.timestamp())
-                            s3_key = (
-                                f"network-config/{device.id}/objects/{content_sha256}_{version_ts}.{collected.extension}"
-                            )
-                            logger.info(
-                                "Replacing missing or corrupt S3 object for device %s with key %s",
-                                device.id,
-                                s3_key,
-                            )
-                        else:
-                            s3_key = config_obj.s3_key
-
-                    if needs_upload:
-                        upload_res = self.s3.put_config_object(
-                            s3_key=s3_key,
-                            data=raw_bytes,
-                        )
-                        if config_obj is None:
-                            config_obj = ConfigObject(
-                                device_id=device.id,
-                                repository_id=repo_id,
-                                content_sha256=content_sha256,
-                                object_sha256=object_sha256,
-                                s3_bucket=self.s3.bucket_name,
-                                s3_key=s3_key,
-                                extension=collected.extension,
-                                size_bytes=len(raw_bytes),
-                                etag=str(upload_res.get("etag", "")),
-                                storage_status="available",
-                                uploaded_at=now,
-                            )
-                            self.db.add(config_obj)
-                        else:
-                            config_obj.s3_key = s3_key
-                            config_obj.s3_bucket = self.s3.bucket_name
-                            config_obj.etag = str(upload_res.get("etag", ""))
-                            config_obj.storage_status = "available"
-                            config_obj.deleted_at = None
-                            config_obj.uploaded_at = now
-                            config_obj.size_bytes = len(raw_bytes)
-                            config_obj.object_sha256 = object_sha256
-                        self.db.commit()
-                        self.db.refresh(config_obj)
-                    else:
-                        # Existing object was verified intact in S3: unstage if it was pending deletion
-                        if config_obj.storage_status != "available" or config_obj.deleted_at is not None:
-                            config_obj.storage_status = "available"
-                            config_obj.deleted_at = None
-                            config_obj.verified_at = now
-                            self.db.commit()
-                            self.db.refresh(config_obj)
+                    upload_res = self.s3.put_config_object(
+                        s3_key=s3_key,
+                        data=raw_bytes,
+                    )
+                    config_obj = ConfigObject(
+                        device_id=device.id,
+                        repository_id=repo_id,
+                        content_sha256=content_sha256,
+                        object_sha256=object_sha256,
+                        s3_bucket=self.s3.bucket_name,
+                        s3_key=s3_key,
+                        extension=collected.extension,
+                        size_bytes=len(raw_bytes),
+                        etag=str(upload_res.get("etag", "")),
+                        storage_status="available",
+                        uploaded_at=now,
+                    )
+                    self.db.add(config_obj)
+                    self.db.commit()
+                    self.db.refresh(config_obj)
                 except Exception as exc:
                     from app.core.security_errors import (
                         CredentialDecryptionError,
@@ -880,7 +776,7 @@ class BackupExecutionService:
                     category="BACKUP_JOB",
                     severity="INFO",
                     event_type="BACKUP_SUCCESS",
-                    message=f"Backup execution succeeded for device '{device.hostname}' ({device_ip}): Configuration changed and archived (Snapshot #{snapshot.id}).",
+                    message=f"Backup execution succeeded for device '{device.hostname}' ({device_ip}): Archived as new object (change_status={change_status}, Snapshot #{snapshot.id}).",
                     job=job,
                     details={
                         "job_id": str(job.id),
