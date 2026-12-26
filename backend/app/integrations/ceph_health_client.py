@@ -6,6 +6,7 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
@@ -47,20 +48,44 @@ class CephHealthClient:
         else:
             self.pinned_fingerprint = settings.ceph_health_pinned_fingerprint or None
         self.timeout = timeout
+        self._active_base_url = self.base_url
+
+    def _resolve_redirect_base(self, resp: httpx.Response, current_base_url: str) -> str | None:
+        if resp.status_code not in {301, 302, 303, 307, 308}:
+            return None
+        location = resp.headers.get("location") if hasattr(resp, "headers") else None
+        if not location or not isinstance(location, str):
+            return None
+        origin = urlparse(current_base_url)
+        target = urlparse(location)
+        if not target.scheme or not target.netloc:
+            return None
+        if target.scheme.lower() != origin.scheme.lower():
+            logger.warning("Refusing Ceph redirect with scheme change: %s -> %s", origin.scheme, target.scheme)
+            return None
+        target_base = f"{target.scheme}://{target.netloc}".rstrip("/")
+        if target_base == current_base_url.rstrip("/"):
+            return None
+        return target_base
 
     def _authenticate(self, client: httpx.Client) -> str | None:
         if not self.username or not self.password:
             return None
-        auth_url = f"{self.base_url}/api/auth"
+        active_base = self._active_base_url or self.base_url
+        auth_url = f"{active_base}/api/auth"
+        headers = {
+            "Accept": "application/vnd.ceph.api.v1.0+json",
+            "Content-Type": "application/json",
+        }
+        payload = {"username": self.username, "password": self.password}
         try:
-            resp = client.post(
-                auth_url,
-                json={"username": self.username, "password": self.password},
-                headers={
-                    "Accept": "application/vnd.ceph.api.v1.0+json",
-                    "Content-Type": "application/json",
-                },
-            )
+            resp = client.post(auth_url, json=payload, headers=headers)
+            redirect_base = self._resolve_redirect_base(resp, active_base)
+            if redirect_base:
+                logger.info("Ceph Dashboard standby redirected auth %s -> %s", active_base, redirect_base)
+                self._active_base_url = redirect_base
+                auth_url = f"{redirect_base}/api/auth"
+                resp = client.post(auth_url, json=payload, headers=headers)
             if resp.is_success:
                 data = resp.json()
                 token = data.get("token")
@@ -102,7 +127,8 @@ class CephHealthClient:
                 last_success_at=None,
             )
 
-        endpoint = f"{self.base_url}/api/health/minimal"
+        self._active_base_url = self.base_url
+        endpoint = f"{self._active_base_url}/api/health/minimal"
 
         verify_opt: Any = True
         if self.base_url.lower().startswith("https://"):
@@ -173,7 +199,15 @@ class CephHealthClient:
                     "Authorization": f"Bearer {token}",
                 }
 
+                active_base = self._active_base_url or self.base_url
+                endpoint = f"{active_base}/api/health/minimal"
                 resp = client.get(endpoint, headers=headers)
+                redirect_base = self._resolve_redirect_base(resp, active_base)
+                if redirect_base:
+                    logger.info("Ceph Dashboard standby redirected health %s -> %s", active_base, redirect_base)
+                    self._active_base_url = redirect_base
+                    endpoint = f"{redirect_base}/api/health/minimal"
+                    resp = client.get(endpoint, headers=headers)
 
                 # If token expired (401) and we have username/password, re-authenticate and retry
                 if resp.status_code == 401 and self.username and self.password:
@@ -181,7 +215,14 @@ class CephHealthClient:
                     new_token = self._authenticate(client)
                     if new_token:
                         headers["Authorization"] = f"Bearer {new_token}"
+                        active_base = self._active_base_url or self.base_url
+                        endpoint = f"{active_base}/api/health/minimal"
                         resp = client.get(endpoint, headers=headers)
+                        redirect_base = self._resolve_redirect_base(resp, active_base)
+                        if redirect_base:
+                            self._active_base_url = redirect_base
+                            endpoint = f"{redirect_base}/api/health/minimal"
+                            resp = client.get(endpoint, headers=headers)
 
                 resp.raise_for_status()
                 payload = resp.json()
