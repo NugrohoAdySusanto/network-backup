@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Network Backup Dashboard</title>
+  <title>NetBackup Dashboard</title>
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/favicon.png">
   <!-- Google Fonts -->
@@ -42,7 +42,7 @@
     <div class="surface border rounded-xl w-full max-w-md p-6 sm:p-7 relative">
 
       <div class="mb-5">
-        <h2 id="login-modal-title" class="text-xl font-bold leading-tight">Sign in to Network Backup</h2>
+        <h2 id="login-modal-title" class="text-xl font-bold leading-tight">Sign in to NetBackup</h2>
         <p class="text-sm muted mt-1 leading-relaxed">
           Enter your credentials to view device status and backup schedules.
         </p>
@@ -233,7 +233,7 @@
     <!-- Top Header -->
     <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b line">
       <div>
-        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Network Backup</h1>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">NetBackup</h1>
       </div>
 
       <div class="flex items-center justify-between sm:justify-end gap-2 sm:gap-2.5 w-full sm:w-auto">
@@ -275,14 +275,6 @@
               </svg>
               <span>Backup Worker Management</span>
             </button>
-            <a id="crypto-visualizer-menu-btn" href="/crypto-animation.html" target="_blank"
-              class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2">
-              <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-              <span>Encryption &amp; Compression Visualizer</span>
-            </a>
             <button id="logs-monitoring-btn" type="button" onclick="openAuditLogsModal()"
               class="w-full text-left rounded-lg px-3 py-2 text-sm font-medium flex items-center gap-2">
               <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -449,7 +441,7 @@
 
     <!-- Footer -->
     <footer class="border-t line mt-10 pt-5 flex flex-wrap justify-between items-center gap-2 text-xs muted">
-      <span>Network Backup</span>
+      <span>NetBackup</span>
       <span>Zabbix Monitoring &amp; S3 Configuration Backups</span>
     </footer>
   </div>
@@ -672,14 +664,7 @@
 
       <!-- Modal Footer -->
       <div class="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t line text-xs">
-        <span class="muted flex items-center gap-1.5">
-          <svg class="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-              d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <span>Saved configs for Sangfor, Mikrotik RouterOS, and Cisco IOS.</span>
-        </span>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 ml-auto">
           <button id="download-all-btn" type="button"
             class="soft border line rounded-xl px-3.5 py-2 font-semibold hover:border-sky-500 transition-colors flex items-center gap-1.5"
             onclick="downloadManifest()">
@@ -1760,7 +1745,8 @@
               <option value="fortinet_fortios">Fortinet FortiGate Firewall (CLI) - show full-configuration</option>
               <option value="sangfor_ngaf_cli">Sangfor NGAF Firewall (CLI) - show running-configuration</option>
             </select>
-            <span class="text-[10px] muted block">Picking a template fills in the commands, paging, cleanup, and checks below.</span>
+            <span class="text-[10px] muted block">Picking a template fills in the commands, paging, cleanup, and checks
+              below.</span>
           </div>
 
           <form id="worker-editor-form" class="space-y-3.5" onsubmit="return false;">
