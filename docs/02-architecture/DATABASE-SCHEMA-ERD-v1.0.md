@@ -173,9 +173,10 @@ Indeks unik parsial `uq_storage_repositories_single_active` membatasi satu baris
 | `deleted_at` | TIMESTAMPTZ | Ya | Waktu staging/penghapusan |
 | `created_at` | TIMESTAMPTZ | Tidak | Waktu metadata dibuat |
 
-Keunikan:
+Index & keunikan:
 
-- `(repository_id, device_id, content_sha256)` untuk deduplikasi konten.
+- `ix_config_object_content (repository_id, device_id, content_sha256)` (**non-unik**; deduplikasi dinonaktifkan untuk kebutuhan TA sehingga setiap backup menyimpan baris `config_objects` dan objek S3 baru).
+- `uq_config_object_s3_key (repository_id, s3_bucket, s3_key)` (**unik**; setiap backup memakai `s3_key` unik `{content_sha256}_{timestamp}_{job_short}.{ext}`).
 - `(repository_id, s3_bucket, s3_key)` untuk identitas objek.
 
 ## Tabel `snapshots`

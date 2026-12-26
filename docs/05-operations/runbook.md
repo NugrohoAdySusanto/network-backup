@@ -234,3 +234,31 @@ Jangan mengumpulkan password, token, secret key, cookie session, DEK, file konfi
 3. Buat test regression jika defect ada pada kode.
 4. Perbarui runbook bila tindakan baru terbukti diperlukan.
 5. Catat pemilik tindak lanjut: [ISI: nama/peran atau sistem ticketing].
+
+## Pembaruan operasional terbaru
+
+### 1. Reload perubahan `.env`
+Docker Compose memuat `env_file: .env` saat container **dibuat**, bukan saat `restart`. Setelah mengubah `/opt/network-backup/.env`, jalankan:
+```bash
+cd /opt/network-backup && docker compose up -d api worker beat
+```
+
+### 2. Ceph Health Monitoring (Non-Admin & VIP Failover)
+- Gunakan `CEPH_HEALTH_URL=https://10.11.50.50:8443` (VIP) agar host cocok dengan endpoint repositori Ceph sehingga deteksi `is_ceph` bernilai `True` (kartu monitoring otomatis tersembunyi bila repositori aktif adalah MinIO).
+- Karena sertifikat Ceph Dashboard self-signed tanpa ekstensi SAN, aktifkan `CEPH_HEALTH_PINNED_FINGERPRINT` dengan fingerprint SHA-256 sertifikat tersebut.
+- `CephHealthClient` sudah menangani redirect `301/302/303/307/308` satu *hop* dari *standby mgr* ke *active mgr* sambil mempertahankan path API dan menolak *downgrade* `https` → `http`.
+- Gunakan akun Ceph Dashboard non-admin **`health-monitor`** (role `read-only`) melalui `CEPH_HEALTH_USERNAME` / `CEPH_HEALTH_PASSWORD` (kosongkan `CEPH_HEALTH_TOKEN`) agar token JWT (TTL 8 jam) diperbarui otomatis.
+
+### 3. Server pembanding tanpa enkripsi (`/opt/network-backup-old`)
+- Berjalan sebagai project Compose terpisah (`name: network-backup-old`) pada port **`8082`** (`NGINX_PORT=8082`, `APP_BASE_URL=http://localhost:8082`, `COOKIE_SECURE=false` bila diakses lewat HTTP).
+- Seluruh enkripsi (*vault*, *manifest*, dan *payload*) dinonaktifkan (*pass-through plaintext*).
+- Pembuatan akun awal pada DB baru: set `BOOTSTRAP_USERS_ENABLED=true` dan `BOOTSTRAP_ADMIN_PASSWORD` di `.env`, lalu jalankan:
+  ```bash
+  cd /opt/network-backup-old && docker compose exec api python -m app.cli.bootstrap_users
+  ```
+
+### 4. Akses PostgreSQL dari HeidiSQL (tanpa membuka port 5432)
+Gunakan **PostgreSQL (SSH tunnel)** di HeidiSQL:
+- **SSH host:** `10.11.50.53` port `22`.
+- **Hostname / IP:** IP internal container Postgres (`docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' network-backup-postgres-1`), port `5432`.
+

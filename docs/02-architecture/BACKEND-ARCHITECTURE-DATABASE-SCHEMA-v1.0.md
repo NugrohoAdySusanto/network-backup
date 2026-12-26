@@ -153,7 +153,7 @@ QUEUED
 
 Cabang lain:
 
-- `HASHING -> SUCCESS_NO_CHANGE` jika objek lama sudah dipulihkan dan diverifikasi.
+- `HASHING -> UPLOADING` untuk setiap backup (mode TA tanpa deduplikasi: objek baru selalu diunggah ke S3 dengan `s3_key` unik, sementara `change_status` tetap mencatat `baseline`/`changed`/`no_change`). `SUCCESS_NO_CHANGE` hanya relevan untuk mode deduplikasi lama.
 - Tahap aktif dapat menuju `RETRYING` lalu kembali ke `PRECHECKING_ZABBIX`.
 - Pre-check dapat berakhir pada `SKIPPED_DEVICE_DOWN` atau `SKIPPED_STATUS_UNKNOWN`.
 - Tahap aktif dapat berakhir pada `FAILED`.

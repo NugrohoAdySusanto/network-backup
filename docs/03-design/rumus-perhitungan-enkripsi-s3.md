@@ -31,7 +31,7 @@ $$\text{content\_sha256} = \text{Hex}\Big(\text{SHA-256}\big(\text{UTF8}(\text{n
 * **`raw_bytes`**: Data biner teks konfigurasi persis seperti yang keluar dari perangkat jaringan.
 * **`normalize_config(...)`**: Membersihkan baris yang berubah otomatis setiap detik (misalnya jam atau lama menyala/*uptime*) agar sistem tidak mengira ada perubahan konfigurasi padahal isinya sama.
 * **`object_sha256`**: Dipakai saat pemulihan (*restore*) untuk membuktikan bahwa teks yang dikembalikan sama persis bit-per-bit dengan file awal.
-* **`content_sha256`**: Dipakai untuk deduplikasi. Jika nilainya sama dengan backup sebelumnya, sistem mencatat `SUCCESS_NO_CHANGE` dan tidak mengunggah file ganda ke Ceph S3.
+* **`content_sha256`**: Dipakai untuk mendeteksi perubahan konfigurasi (`baseline` / `changed` / `no_change`) sebagai metadata. Pada mode penelitian (TA) saat ini, deduplikasi dinonaktifkan sehingga setiap backup tetap mengunggah objek baru ke Ceph S3 dengan `s3_key` unik (`{content_sha256}_{timestamp}_{job_short}.{ext}`).
 * **Panjang hasil SHA-256**: Selalu tepat **256 bit = 32 byte = 64 karakter heksadesimal**, tidak peduli seberapa besar atau kecil file konfigurasinya.
 
 ---
@@ -88,9 +88,9 @@ $$\text{Adler-32} = (s_2 \times 65536) + s_1 \quad (4\text{ byte})$$
 Sumber: `backend/app/crypto/payload_crypto.py` (`_resolve_master_key` & `derive_file_key`).
 
 ### 4.1 Penyelesaian Kunci Induk 128-bit ($K_{\text{master}}$)
-Dari DEK repositori (32 karakter hex) atau konfigurasi `.env` (`BACKUP_MASTER_KEY`), kunci selalu dipastikan tepat **16 byte (128 bit)**:
+Dari *Master Password* repositori atau konfigurasi `.env` (`BACKUP_MASTER_KEY`), kunci induk **selalu** diturunkan dengan SHA-256 lalu diambil 16 byte pertama:
 
-$$K_{\text{master}} = \begin{cases} k, & \text{jika } k \in \text{bytes} \land |k| = 16\text{ byte} \\ \text{bytes.fromhex}(k), & \text{jika } k \in \text{str} \land |k| = 32\text{ karakter hex} \\ \text{bytes.fromhex}(k)[0..15], & \text{jika } k \in \text{str} \land |k| = 64\text{ karakter hex (DEK lama)} \\ \text{SHA-256}(\text{UTF8}(k))[0..15], & \text{jika format teks/byte bebas lainnya} \end{cases}$$
+$$K_{\text{master}} = \text{SHA-256}(\text{UTF8}(k))[0..15], \qquad |K_{\text{master}}| = 16\text{ byte } (128\text{ bit})$$
 
 ### 4.2 Pembuatan Kunci Unik Tiap Berkas ($K_{\text{file}}$)
 Untuk setiap file backup yang akan diunggah, sistem membangkitkan **Salt 16 byte** acak baru (`os.urandom(16)`), lalu memprosesnya bersama $K_{\text{master}}$ memakai PBKDF2-HMAC-SHA256 (rumus yang sama dengan Bagian 2, dengan $dklen = 16$):

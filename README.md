@@ -16,11 +16,11 @@ NetBackup adalah sistem enterprise untuk manajemen pencadangan (backup) konfigur
 - **Multi-Vendor Driver Engine & Dynamic Template Builder**:
   - Driver CLI bawaan untuk MikroTik RouterOS (`mikrotik-routeros`), Ruijie AP (`ruijie-ap`, dengan toleransi timeout adaptif dan negosiasi key exchange legacy `diffie-hellman-group14-sha1`, `ssh-rsa`), Ruijie Switch (`ruijie-switch`), dan Sangfor NSF/NGAF (`sangfor-nsf`).
   - Dynamic Worker Template Editor pada dashboard untuk membuat, mengedit, dan menguji driver parametrik vendor baru (misal Huawei VRP, Cisco IOS/NX-OS, HP/Aruba) secara mandiri tanpa deploy ulang kode.
-- **Manajemen Backup, Deduplikasi, Discrete Scheduling & Retensi**:
+- **Manajemen Backup, Discrete Scheduling & Retensi**:
   - Eksekusi backup manual (on-demand) per perangkat maupun terjadwal harian otomatis (Celery Beat).
   - **Penjadwalan Diskrit 5-Menit**: Form jadwal menggunakan dropdown waktu diskrit (Jam `00`-`23`, Menit `:00`, `:05`, s/d `:55`) dengan validasi backend modulo 5 untuk sinkronisasi presisi Celery Beat.
-  - Deteksi perubahan konfigurasi (*change detection* & *diff viewer* terintegrasi).
-  - Deduplikasi payload menggunakan hashing kriptografi SHA-256 untuk efisiensi penyimpanan S3.
+  - Deteksi perubahan konfigurasi (*change detection* `baseline`/`changed`/`no_change` sebagai metadata).
+  - **Mode Penelitian (Tanpa Deduplikasi)**: Setiap eksekusi backup (baik konfigurasi berubah maupun tidak) selalu mengunggah objek baru ke S3 (`network-config/{device_id}/objects/{content_sha256}_{timestamp}_{job_short}.{ext}`) dan membuat baris `config_objects` & `snapshots` baru (index `ix_config_object_content` non-unik).
   - Kebijakan retensi otomatis (*retention cleanup*) untuk merapikan arsip lama sesuai kuota hari/versi.
 - **Audit & Keamanan Siber Real-Time (WAF Middleware & Log Monitoring)**:
   - Middleware inspeksi keamanan aktif untuk mendeteksi dan memblokir ancaman *SQL Injection* (`' UNION SELECT`), *Cross-Site Scripting* (XSS `<script>`), dan *Path Traversal* (`../`).
@@ -36,7 +36,7 @@ NetBackup adalah sistem enterprise untuk manajemen pencadangan (backup) konfigur
 - **Arsitektur Kriptografi Terpadu AES-128-GCM (AEAD)**:
   - **Point 1 — Database Credential Vault (`vault_crypto.py`, Magic `NBV1`)**: Mengamankan S3 Secret Key dan Master Password pada PostgreSQL menggunakan PBKDF2-HMAC-SHA256 (100.000 iterasi dari `APP_SECRET`), Salt 16-byte, IV/Nonce 12-byte, AAD 32-byte, **AES-128-GCM**, dan tag GMAC 16-byte (Base64URL).
   - **Point 2 — S3 Repository Manifest Envelope (`manifest_crypto.py`, Magic `NBM1`)**: Membungkus DEK 128-bit (16 byte / 32 karakter hex) di dalam `repo_manifest.enc` dengan KEK PBKDF2-HMAC-SHA256 (100.000 iterasi dari Master Password), **AES-128-GCM**, dan AAD 32-byte. Rotasi Master Password cukup membungkus ulang manifest tanpa mengenkripsi ulang seluruh objek backup lama.
-  - **Point 3 — At-Rest Configuration Payload (`payload_crypto.py`, Format 44-Byte Overhead)**: Kompresi `zlib Deflate` level 6 (menyusutkan ukuran file 70%–85%), pembangkitan Salt 16-byte acak, penurunan kunci khusus berkas (`K_file = SHA-256(K_master || Salt)[:16]`), IV 12-byte acak, lalu enkripsi **AES-128-GCM** (10 putaran, tanpa padding) menghasilkan `[Salt 16B] || [IV 12B] || [Ciphertext] || [Tag GMAC 16B]`. Seluruh kode usang `aes256` / CBC telah dibersihkan dari modul payload (*Fail-Closed*).
+  - **Point 3 — At-Rest Configuration Payload (`payload_crypto.py`, Format 44-Byte Overhead)**: Kompresi `zlib Deflate` level 6, pembangkitan Salt 16-byte acak, penurunan kunci khusus berkas (`K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100_000, dklen=16)` dengan `K_master = SHA-256(input)[0..15]`), IV 12-byte acak, lalu enkripsi **AES-128-GCM** (10 putaran, tanpa padding) menghasilkan `[Salt 16B] || [IV 12B] || [Ciphertext] || [Tag GMAC 16B]`. Seluruh kode usang `aes256` / CBC telah dibersihkan dari modul payload (*Fail-Closed*).
   - Visualisasi teknis dan simulator Web Crypto API interaktif tersedia pada rute [`/crypto-animation.html`](frontend/crypto-animation.html).
 - **Role-Based Access Control (RBAC) & Manajemen Pengguna**:
   - Pemisahan hak akses antara `admin` (kontrol penuh sistem, manajemen user, konfigurasi driver, aktivasi storage) dan `viewer` (hak lihat, eksekusi backup, inspeksi snapshot).
@@ -120,7 +120,7 @@ Aplikasi menggunakan skema relasional terstruktur (12 tabel ORM / migrasi Alembi
 | 3 | `device_backup_settings` | Pengaturan backup perangkat: driver key, jadwal harian diskrit 5-menit (`HH:MM`), status aktif, dan kebijakan retensi. |
 | 4 | `backup_jobs` | Catatan eksekusi tugas backup (state machine `QUEUED` s/d terminal, durasi, trigger manual/scheduled, diagnostics). |
 | 5 | `storage_repositories` | Konfigurasi endpoint Ceph S3 / MinIO, bucket, kredensial & master key terenkripsi (**Vault `NBV1`** AES-128-GCM), `repo_manifest`, dan penanda repositori aktif tunggal. |
-| 6 | `config_objects` | Objek konfigurasi terkompresi (`zlib`) & terenkripsi (**AES-128-GCM AEAD** format `[Salt(16B) \|\| IV(12B) \|\| Ciphertext \|\| Tag(16B)]`) pada S3 dengan deduplikasi hash SHA-256. |
+| 6 | `config_objects` | Objek konfigurasi terkompresi (`zlib`) & terenkripsi (**AES-128-GCM AEAD** format `[Salt(16B) \|\| IV(12B) \|\| Ciphertext \|\| Tag(16B)]`) pada S3 dengan index non-unik `ix_config_object_content` (setiap backup menyimpan objek baru). |
 | 7 | `snapshots` | Metadata versi backup logis tersimpan per perangkat (display filename, timestamp, retention status, `config_object_id`). |
 | 8 | `snapshot_retention_marks` | Penanda status retensi snapshot (`STANDARD_WINDOW`, `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY`, `LATEST_GOOD`) untuk rotasi GFS. |
 | 9 | `custom_drivers` | Driver kustom vendor perangkat jaringan berbasis engine parametrik CLI (command sequence, paging bypass, validation regex). |

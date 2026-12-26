@@ -87,8 +87,8 @@ Hasil umum:
 
 | Hasil | Arti |
 |---|---|
-| `SUCCESS_CHANGED` | Konfigurasi valid dan berbeda dari sebelumnya |
-| `SUCCESS_NO_CHANGE` | Konfigurasi sama dan object lama sudah diverifikasi |
+| `SUCCESS_CHANGED` | Konfigurasi valid dan tersimpan sebagai objek S3 & snapshot baru (metadata `change_status` mencatat `baseline`, `changed`, atau `no_change`) |
+| `SUCCESS_NO_CHANGE` | (Status lama saat deduplikasi aktif; pada mode TA saat ini setiap backup tetap tersimpan sebagai objek baru) |
 | `SKIPPED_DEVICE_DOWN` | Zabbix menyatakan perangkat down |
 | `SKIPPED_STATUS_UNKNOWN` | Availability belum cukup meyakinkan |
 | `FAILED` | Salah satu tahap gagal; lihat failure stage dan code |
@@ -97,7 +97,12 @@ Hasil umum:
 
 Pilih perangkat, lalu buka histori backup untuk melihat job. Buka Backup Archives untuk melihat snapshot yang masih retained.
 
-Job adalah catatan eksekusi. Snapshot adalah titik pemulihan logis. Beberapa snapshot `no_change` dapat menunjuk file fisik S3 yang sama.
+Job adalah catatan eksekusi. Snapshot adalah titik pemulihan logis. Pada mode TA saat ini, setiap eksekusi backup menyimpan objek fisik S3 dan baris `config_objects` baru secara terpisah.
+
+> **Catatan UI terkini:**
+> - Menu **Backup Status** tidak lagi menampilkan kolom `ACTION` / tombol `Download`. Pengunduhan dilakukan khusus melalui menu **Download (Backup Archives)**.
+> - Menu **Download** tidak lagi menampilkan tab filter `31 Days Retention` / `Smart Retention` maupun kolom *search*.
+> - Badge dan banner *backup category* (`31 Days Retention` / `Smart Retention`) hanya muncul jika jadwal backup perangkat sudah diaktifkan melalui menu **Backup** (tidak muncul untuk *Backup Now* saja).
 
 ## Mengunduh hasil restore
 
