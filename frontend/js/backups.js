@@ -447,7 +447,7 @@ function renderHistoryTable() {
       `;
     } else if (isSuccess) {
       const changeMsg = change === "no_change"
-        ? "CAS Deduplicated (Config unchanged)"
+        ? "Config Unchanged"
         : change === "baseline"
           ? "Initial baseline snapshot created"
           : "Configuration changed & backed up";
