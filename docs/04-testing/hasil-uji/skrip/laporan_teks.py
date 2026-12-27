@@ -61,6 +61,8 @@ with open(f"{H}/waktu_mentah.csv", encoding="utf-8") as fh:
     for r in csv.DictReader(fh):
         r["putaran"] = int(r["putaran"])
         r["ms"] = float(r["ms"]) if r["ms"] else None
+        r["sd"] = float(r["selesai_dibuat_ms"]) if r.get("selesai_dibuat_ms") else None
+        r["aq"] = float(r["antrean_ms"]) if r.get("antrean_ms") else None
         rows.append(r)
 
 
@@ -71,6 +73,12 @@ def counted(r):
 def stat(h, v, op):
     x = [r["ms"] for r in rows if r["hostname"] == h and r["versi"] == v and r["operasi"] == op and counted(r)]
     return len(x), (math.fsum(x) / len(x) if x else None)
+
+
+def alt(h, v, key):
+    """Backup saja: 'sd' = finished_at - created_at, 'aq' = antrean (created_at sampai started_at)."""
+    x = [r[key] for r in rows if r["hostname"] == h and r["versi"] == v and r["operasi"] == "Backup" and counted(r) and r[key] is not None]
+    return math.fsum(x) / len(x)
 
 
 def pct(new, old):
@@ -146,7 +154,7 @@ add("image", path="data/grafik/ukuran.png", alt="Grafik ukuran file asli, hasil 
 
 # ---------------------------------------------------------------- 8. waktu
 add("h1", text="8. Waktu Backup dan Unduh")
-add("p", text="Waktu Backup = finished_at − created_at pekerjaan (ms). Waktu Unduh = curl time_total pada sesi administrator yang sudah masuk (ms). Setiap nilai adalah rata-rata 20 putaran berhasil per perangkat dan versi; satu putaran pemanasan tidak dihitung. Perubahan waktu = (rata-rata penguatan − rata-rata awal) ÷ rata-rata awal × 100.")
+add("p", text="Waktu Backup = duration_ms pekerjaan (finished_at − started_at, ms), yaitu nilai yang ditampilkan aplikasi pada riwayat Backup; jeda antrean sebelum worker mulai bekerja tidak termasuk. Waktu Unduh = curl time_total pada sesi administrator yang sudah masuk (ms). Setiap nilai adalah rata-rata 20 putaran berhasil per perangkat dan versi; satu putaran pemanasan tidak dihitung. Perubahan waktu = (rata-rata penguatan − rata-rata awal) ÷ rata-rata awal × 100.")
 trs = []
 for j, h in DEVICES:
     ba, bp, ua, up = stat(h, "awal", "Backup")[1], stat(h, "penguatan", "Backup")[1], stat(h, "awal", "Unduh")[1], stat(h, "penguatan", "Unduh")[1]
@@ -157,6 +165,14 @@ ns = sorted(set(stat(h, v, o)[0] for h in HOSTS for v in ("awal", "penguatan") f
 add("p", text=f"Jumlah data per sel: {', '.join(str(x) for x in ns)} putaran berhasil.")
 add("image", path="data/grafik/backup.png", alt="Grafik waktu Backup rata-rata versi awal dan penguatan", ratio=2.9 / 7.2)
 add("image", path="data/grafik/unduh.png", alt="Grafik waktu Unduh rata-rata versi awal dan penguatan", ratio=2.9 / 7.2)
+add("h2", text="Pembanding: finished_at − created_at dan jeda antrean")
+add("p", text="Ukuran finished_at − created_at (dipakai pada hasil awal pengujian ini) sama dengan jeda antrean ditambah duration_ms. Ukuran ini tidak ditampilkan aplikasi, sehingga angkanya berbeda dari riwayat Backup. Jeda antrean (created_at sampai started_at) terjadi sebelum proses Backup dimulai.")
+trs = []
+for j, h in DEVICES:
+    sa, sp = alt(h, "awal", "sd"), alt(h, "penguatan", "sd")
+    trs.append([j, idn(sa), idn(sp), idn(pct(sp, sa)), idn(alt(h, "awal", "aq")), idn(alt(h, "penguatan", "aq"))])
+add("table", head=["Perangkat", "finished_at − created_at awal (ms)", "finished_at − created_at penguatan (ms)", "Perubahan (%)", "Antrean awal (ms)", "Antrean penguatan (ms)"],
+    widths=[17, 19, 20, 14, 15, 15], rows=trs, num=True)
 
 # ---------------------------------------------------------------- 9. contoh
 add("h1", text="9. Contoh masukan dan keluaran tiap tahap (Tabel 4.5)")

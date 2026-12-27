@@ -470,8 +470,16 @@ function renderHistoryTable() {
       diagHtml = `<span class="muted text-xs">-</span>`;
     }
 
+    const fullJobId = job.id ? String(job.id) : "";
+    const shortJobId = fullJobId ? fullJobId.substring(0, 8) : "-";
+    const safeFullJobId = escapeHtml(fullJobId);
+    const safeShortJobId = escapeHtml(shortJobId);
+
     return `
       <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+        <td class="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] muted" title="Job ID: ${safeFullJobId}">
+          <span class="px-1.5 py-0.5 rounded soft border line">${safeShortJobId}</span>
+        </td>
         <td class="py-2.5 px-3 whitespace-nowrap">
           <div class="font-semibold text-xs text-slate-800 dark:text-slate-200">${timeInfo.dateStr}</div>
           <div class="muted text-[10px] font-mono">${timeInfo.timeStr}</div>

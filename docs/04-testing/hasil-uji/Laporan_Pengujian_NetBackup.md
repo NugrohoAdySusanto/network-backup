@@ -31,7 +31,7 @@ Matriks status lima uji terkontrol pada enam perangkat (Lulus atau Gagal).
 - UJI-01: ukuran objek terenkripsi sama dengan len(zlib) + 44 pada 6 dari 6 perangkat; tidak ada baris konfigurasi yang terbaca pada objek terenkripsi, sedangkan objek versi awal terbaca sebagai teks.
 - UJI-03 dan UJI-06 menguji dua gerbang yang berbeda: perubahan ciphertext ditolak oleh pemeriksaan tag GCM (INTEGRITY_VERIFICATION_FAILED), dan nilai SHA-256 yang tidak cocok ditolak walaupun tag GCM lolos (OBJECT_CHECKSUM_MISMATCH). Objek dan nilai yang diubah dikembalikan pada setiap perangkat dan unduhan ulang berhasil.
 - Ukuran objek terenkripsi lebih kecil daripada file asli pada 6 dari 6 perangkat; perubahan berkisar dari −81,35% (MKK-HQ_Router) sampai −64,02% (MKK-HQ_Core).
-- Waktu Backup versi penguatan terhadap versi awal berubah antara 0,52% dan 11,91%; waktu Unduh berubah antara 194,63% dan 260,90%. Waktu mencakup seluruh alur (antrean, SSH ke perangkat, kompresi, pembentukan kunci, enkripsi atau dekripsi, pemeriksaan SHA-256, dan transfer ke Ceph RGW), bukan biaya enkripsi saja.
+- Waktu Backup versi penguatan terhadap versi awal berubah antara 0,20% dan 11,18%; waktu Unduh berubah antara 194,63% dan 260,90%. Waktu Backup (duration_ms) mencakup seluruh alur sejak worker mulai memproses (SSH ke perangkat, kompresi, pembentukan kunci, enkripsi atau dekripsi, pemeriksaan SHA-256, dan transfer ke Ceph RGW) tanpa jeda antrean, dan bukan biaya enkripsi saja.
 - Setiap Backup yang berhasil pada versi penguatan menghasilkan satu snapshot dan satu objek baru, walaupun isi konfigurasi tidak berubah (deduplikasi dimatikan): jumlah snapshot sama dengan jumlah objek dan sama dengan jumlah Backup berhasil pada semua perangkat.
 
 Total: 30 dari 30 hasil uji lulus.
@@ -203,22 +203,36 @@ Perubahan ukuran = (ukuran objek S3 − ukuran file asli) ÷ ukuran file asli ×
 
 ## 8. Waktu Backup dan Unduh
 
-Waktu Backup = finished_at − created_at pekerjaan (ms). Waktu Unduh = curl time_total pada sesi administrator yang sudah masuk (ms). Setiap nilai adalah rata-rata 20 putaran berhasil per perangkat dan versi; satu putaran pemanasan tidak dihitung. Perubahan waktu = (rata-rata penguatan − rata-rata awal) ÷ rata-rata awal × 100.
+Waktu Backup = duration_ms pekerjaan (finished_at − started_at, ms), yaitu nilai yang ditampilkan aplikasi pada riwayat Backup; jeda antrean sebelum worker mulai bekerja tidak termasuk. Waktu Unduh = curl time_total pada sesi administrator yang sudah masuk (ms). Setiap nilai adalah rata-rata 20 putaran berhasil per perangkat dan versi; satu putaran pemanasan tidak dihitung. Perubahan waktu = (rata-rata penguatan − rata-rata awal) ÷ rata-rata awal × 100.
 
 | Perangkat | Backup awal (ms) | Backup penguatan (ms) | Perubahan (%) | Unduh awal (ms) | Unduh penguatan (ms) | Perubahan (%) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Access Point | 3.283,57 | 3.636,80 | 10,76 | 59,93 | 193,76 | 223,34 |
-| Core Switch | 3.482,98 | 3.799,87 | 9,10 | 58,04 | 193,79 | 233,88 |
-| DMZ Switch | 4.540,87 | 4.866,43 | 7,17 | 69,62 | 205,12 | 194,63 |
-| Distribution Switch | 3.672,09 | 4.109,44 | 11,91 | 55,01 | 192,41 | 249,76 |
-| Firewall | 11.163,03 | 11.220,64 | 0,52 | 60,17 | 217,17 | 260,90 |
-| Router | 3.230,87 | 3.595,17 | 11,28 | 57,66 | 191,99 | 232,97 |
+| Access Point | 3.104,35 | 3.372,00 | 8,62 | 59,93 | 193,76 | 223,34 |
+| Core Switch | 3.322,50 | 3.566,95 | 7,36 | 58,04 | 193,79 | 233,88 |
+| DMZ Switch | 4.358,30 | 4.604,50 | 5,65 | 69,62 | 205,12 | 194,63 |
+| Distribution Switch | 3.493,40 | 3.883,90 | 11,18 | 55,01 | 192,41 | 249,76 |
+| Firewall | 10.980,45 | 11.002,35 | 0,20 | 60,17 | 217,17 | 260,90 |
+| Router | 3.049,30 | 3.300,65 | 8,24 | 57,66 | 191,99 | 232,97 |
 
 Jumlah data per sel: 20 putaran berhasil.
 
 ![Grafik waktu Backup rata-rata versi awal dan penguatan](data/grafik/backup.png)
 
 ![Grafik waktu Unduh rata-rata versi awal dan penguatan](data/grafik/unduh.png)
+
+
+### Pembanding: finished_at − created_at dan jeda antrean
+
+Ukuran finished_at − created_at (dipakai pada hasil awal pengujian ini) sama dengan jeda antrean ditambah duration_ms. Ukuran ini tidak ditampilkan aplikasi, sehingga angkanya berbeda dari riwayat Backup. Jeda antrean (created_at sampai started_at) terjadi sebelum proses Backup dimulai.
+
+| Perangkat | finished_at − created_at awal (ms) | finished_at − created_at penguatan (ms) | Perubahan (%) | Antrean awal (ms) | Antrean penguatan (ms) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Access Point | 3.283,57 | 3.636,80 | 10,76 | 178,75 | 264,15 |
+| Core Switch | 3.482,98 | 3.799,87 | 9,10 | 159,95 | 232,30 |
+| DMZ Switch | 4.540,87 | 4.866,43 | 7,17 | 182,10 | 261,50 |
+| Distribution Switch | 3.672,09 | 4.109,44 | 11,91 | 178,30 | 225,05 |
+| Firewall | 11.163,03 | 11.220,64 | 0,52 | 182,15 | 217,75 |
+| Router | 3.230,87 | 3.595,17 | 11,28 | 181,05 | 293,95 |
 
 
 ## 9. Contoh masukan dan keluaran tiap tahap (Tabel 4.5)
@@ -248,13 +262,13 @@ Masukan: file hasil unduhan MKK-HQ_AP-01 (6.151 byte) dan kunci uji kunci-uji-ta
 
 - Tidak ada pekerjaan Backup atau Unduh yang gagal pada pengukuran waktu final.
 - Percobaan pengukuran waktu pertama (pukul 09:37 WIB) dibuang. Urutan versi yang berganti tiap putaran membuat Backup versi yang sama berjalan berturut-turut dan ditolak dengan CONCURRENT_BACKUP (kunci perangkat belum dilepas). Skrip diubah menjadi urutan tetap awal lalu penguatan dan jeda minimal 3 detik antarpekerjaan versi yang sama; data percobaan itu disimpan pada data/waktu_percobaan_dibuang_0937.csv dan tidak dihitung.
-- Satu Backup versi penguatan pada MKK-HQ_AP-01 (pekerjaan 0d7afcc6-ae1b-4b1d-91df-57144b683f10, snapshot 111, pukul 09:38:05 WIB) sedang berjalan ketika skrip percobaan pertama dihentikan. Pekerjaan itu selesai berhasil di server (3,6 detik) tetapi tidak tercatat pada CSV, sehingga tidak dihitung pada rata-rata; snapshot dan objeknya tetap ada pada repository uji.
+- Satu Backup versi penguatan pada MKK-HQ_AP-01 (pekerjaan 0d7afcc6-ae1b-4b1d-91df-57144b683f10, snapshot 111, pukul 09:38:05 WIB) sedang berjalan ketika skrip percobaan pertama dihentikan. Pekerjaan itu selesai berhasil di server (duration_ms 3,4 detik) tetapi tidak tercatat pada CSV, sehingga tidak dihitung pada rata-rata; snapshot dan objeknya tetap ada pada repository uji.
 - Seluruh uji terkontrol (UJI-01, 02, 03, 04, dan 06) lulus pada percobaan pertama untuk keenam perangkat; tidak ada uji yang diulang.
 
 
 ### Batasan pengukuran
 
-- Waktu Backup mencakup antrean Celery, koneksi SSH ke perangkat, pengambilan konfigurasi, dan pengunggahan; selisih antarversi dibaca sebagai dampak keseluruhan alur, bukan biaya enkripsi saja.
+- Waktu Backup (duration_ms) mencakup koneksi SSH ke perangkat, pengambilan konfigurasi, dan pengunggahan sejak worker mulai memproses; jeda antrean Celery tidak termasuk. Selisih antarversi dibaca sebagai dampak keseluruhan alur, bukan biaya enkripsi saja.
 - Kedua versi berjalan pada server yang sama tetapi dengan kode yang berbeda (versi awal tanpa kompresi dan tanpa enkripsi), sehingga perbedaan kode selain enkripsi ikut memengaruhi selisih waktu.
 - Waktu Unduh diukur dengan curl dari server itu sendiri ke Nginx lokal (127.0.0.1) pada sesi administrator yang sudah masuk; waktu jaringan klien tidak termasuk.
 - Waktu Backup bergantung pada waktu respons perangkat jaringan dan beban perangkat saat pengukuran; nilai pada laporan hanya berlaku untuk kondisi ukur yang tercatat.
@@ -286,7 +300,7 @@ Masukan: file hasil unduhan MKK-HQ_AP-01 (6.151 byte) dan kunci uji kunci-uji-ta
 | Perangkat uji | Enam perangkat: MKK-HQ_AP-01, MKK-HQ_Core, MKK-HQ_DMZ, MKK-HQ_DS-01, MKK-HQ_Firewall, MKK-HQ_Router |
 | Putaran waktu | 1 pemanasan (tidak dihitung) dan 20 putaran per perangkat, versi, dan operasi; jumlah data berhasil per sel: 20 |
 | Urutan | Berurutan, tidak paralel; versi awal lalu penguatan pada setiap putaran; setiap Backup disusul Unduh snapshot yang baru dibuat |
-| Alat ukur | Backup: finished_at − created_at dari API backup-jobs (ms). Unduh: curl -w %{time_total} (ms) |
+| Alat ukur | Backup: duration_ms (finished_at − started_at) dari API backup-jobs, sama dengan yang ditampilkan aplikasi (ms). Unduh: curl -w %{time_total} (ms) |
 | Beban server | Load average (1, 5, 15 menit) awal pengukuran: 2,07 1,46 1,13; akhir pengukuran: 0,70 1,11 1,16. Pada server yang sama berjalan layanan Ceph dan tumpukan NetBackup lain tanpa beban terjadwal dari NetBackup; tidak ada pengukuran lain yang dijalankan bersamaan. |
 | Status Ceph | HEALTH_WARN 32 auth client entities with insecure key types; Monitors are configured to allow auth using insecure key types; Monitors are configured to allow creation of insecure key types |
 | Kode yang berjalan | Kesesuaian kode yang berjalan dengan kode pada disk dibuktikan lewat perilaku: objek 8081 terenkripsi dan tidak ada deduplikasi, objek 8082 berupa teks tanpa enkripsi |

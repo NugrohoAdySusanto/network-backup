@@ -303,19 +303,3 @@ def download_snapshot(
         },
     )
 
-
-@router.post("/snapshots/retention/run")
-def trigger_retention_policy(
-    dry_run: bool = Query(default=False),
-    context: AuthContext = Depends(require_admin_csrf),
-    db: Session = Depends(get_db),
-) -> dict[str, Any]:
-    """
-    Executes or simulates the backup retention policy across repositories.
-    Supports dry-run preview to inspect retention and expiration decisions.
-    """
-    from app.services.retention_service import RetentionService
-    svc = RetentionService(db)
-    summary = svc.run_retention_policy(dry_run=dry_run)
-    return {"data": summary}
-

@@ -134,39 +134,6 @@ class S3Service:
         except Exception:
             return False
 
-    def get_encryption_dek(self, master_password: str) -> str:
-        """
-        Resolves a repository encryption key from an existing repo_manifest.enc on S3.
-        Used for legacy repositories that still hold a wrapped envelope DEK inside S3,
-        or returns master_password when the verified manifest contains no embedded DEK.
-        """
-        if getattr(self, "_cached_dek", None):
-            return self._cached_dek
-
-        from app.core.security import verify_and_read_repo_manifest
-
-        try:
-            manifest_bytes = self.get_repo_manifest()
-        except Exception as exc:
-            logger.error("Failed to fetch repository manifest from S3 for DEK resolution: %s", exc)
-            raise S3ServiceError(f"Repository manifest cannot be retrieved from S3 for DEK resolution: {exc}") from exc
-
-        try:
-            manifest = verify_and_read_repo_manifest(manifest_bytes, master_password)
-        except Exception as exc:
-            logger.error("Repository manifest integrity or HMAC verification failed: %s", exc)
-            raise S3ServiceError(f"Repository manifest verification or HMAC integrity failed: {exc}") from exc
-
-        dek = manifest.get("dek") or manifest.get("dek_hex")
-        if dek:
-            self._cached_dek = dek
-            return dek
-
-        # Legitimate verified legacy repository manifest without envelope DEK
-        logger.info("Manifest verified: legacy repository without envelope DEK. Using legacy master key.")
-        self._cached_dek = master_password
-        return master_password
-
     def put_config_object(
         self,
         *,
@@ -338,17 +305,10 @@ class S3Service:
                     raise S3ServiceError(f"Master credential decryption failed for repository: {exc}") from exc
 
                 try:
-                    # 1. Primary path: key derived outside S3 from master_password (+ per-file Salt -> K_file)
+                    # Key derived outside S3 from master_password (+ per-file Salt -> K_file)
                     return decrypt_payload_aes128(raw, master_password)
                 except (IntegrityVerificationError, DecryptionError) as exc:
-                    # 2. Historical fallback: legacy objects encrypted with an embedded envelope DEK in repo_manifest.enc
-                    try:
-                        legacy_dek = self.get_encryption_dek(master_password)
-                        if legacy_dek and legacy_dek != master_password:
-                            return decrypt_payload_aes128(raw, legacy_dek)
-                    except Exception:
-                        pass
-                    # 3. Pre-encryption legacy plaintext object
+                    # Pre-encryption legacy plaintext object
                     if self._is_positively_identified_legacy(s3_key, raw):
                         return raw
                     logger.error("Cryptographic verification/decryption failed for S3 object %s: %s", s3_key, exc.__class__.__name__)

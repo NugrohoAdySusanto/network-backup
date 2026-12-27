@@ -364,7 +364,17 @@
           <h2 id="device-list-heading" class="text-lg sm:text-xl font-bold tracking-tight">Device list</h2>
           <p class="muted text-xs sm:text-sm mt-0.5">Monitored network devices and configuration backup schedules.</p>
         </div>
-        <div class="flex items-center gap-2 self-start sm:self-auto max-sm:w-full max-sm:justify-between">
+        <div class="flex items-center gap-2 self-start sm:self-auto max-sm:w-full max-sm:justify-end">
+          <!-- Backup History Export (slides left automatically when search bar expands) -->
+          <button id="backup-export-btn" type="button" onclick="openExportModal('xlsx', 'backup')"
+            class="no-print surface border line rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 hover:border-sky-500 transition-all flex-shrink-0"
+            title="Export backup history report">
+            <svg class="w-4 h-4 muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Export</span>
+          </button>
           <!-- Expandable Search for Tablet & Mobile / Full Search for Desktop -->
           <div class="relative flex items-center">
             <button id="device-search-toggle-btn" type="button"
@@ -561,9 +571,10 @@
 
       <!-- Execution Log Table -->
       <div class="overflow-x-auto overflow-y-auto flex-1 border line rounded-xl surface max-h-[460px]">
-        <table class="w-full text-left text-xs" style="min-width: 820px; border-spacing: 0;">
+        <table class="w-full text-left text-xs" style="min-width: 900px; border-spacing: 0;">
           <thead class="soft border-b line sticky top-0 z-10">
             <tr>
+              <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">JOB ID</th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">EXECUTION TIME (WIB)</th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">TRIGGER</th>
               <th class="py-2.5 px-3 font-semibold text-[11px] uppercase tracking-wider muted">STATUS</th>
@@ -645,7 +656,7 @@
 
       <!-- Scrollable Archives Table -->
       <div class="overflow-y-auto flex-1 my-3 pr-1 border line rounded-xl table-scroll" style="max-height: 380px;">
-        <table class="w-full text-xs" style="min-width: 760px; border-spacing: 0;">
+        <table class="w-full text-xs" style="min-width: 910px; border-spacing: 0;">
           <thead class="sticky top-0 bg-surface z-10 border-b line shadow-sm">
             <tr class="surface text-left">
               <th class="py-2.5 px-3.5">DATE & TIME</th>
@@ -654,6 +665,8 @@
               <th class="py-2.5 px-3.5">FILE SIZE</th>
               <th class="py-2.5 px-3.5">INTEGRITY</th>
               <th class="py-2.5 px-3.5 text-right">ACTION</th>
+              <th class="py-2.5 px-3.5">SNAPSHOT ID</th>
+              <th class="py-2.5 px-3.5">TIME</th>
             </tr>
           </thead>
           <tbody id="download-list-rows" class="divide-y line">
@@ -1041,9 +1054,9 @@
             </svg>
           </div>
           <div>
-            <h2 id="export-dialog-title" class="text-xl font-bold leading-tight">Export Backup Report</h2>
-            <p class="muted text-xs mt-0.5">
-              Export backup history for a custom date range.
+            <h2 id="export-dialog-title" class="text-xl font-bold leading-tight">Export Audit &amp; Security Log</h2>
+            <p id="export-dialog-subtitle" class="muted text-xs mt-0.5">
+              Export application, backup, and Nginx logs by date range.
             </p>
           </div>
         </div>
@@ -1102,11 +1115,14 @@
             <button type="button" class="preset-btn" data-preset="this_month" onclick="setExportPreset('this_month')">
               This Month
             </button>
+            <button type="button" class="preset-btn" data-preset="custom" onclick="setExportPreset('custom')">
+              Custom Date
+            </button>
           </div>
         </div>
 
         <!-- Custom Date Range -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div id="export-custom-date-range" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label for="export-start-date" class="block text-xs font-semibold muted mb-1">
               From (Start Date &amp; Time)
@@ -1125,17 +1141,26 @@
 
         <!-- Filter Options -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-          <div>
-            <label for="export-status" class="block text-xs font-semibold muted mb-1">
-              Backup Result Filter
+          <div id="export-log-source-wrap">
+            <label for="export-log-source" class="block text-xs font-semibold muted mb-1">
+              Log Source
             </label>
-            <select id="export-status" class="worker-select w-full py-2 px-3 rounded-xl text-xs">
-              <option value="">All Results (Success &amp; Failures)</option>
-              <option value="success">Success Only (Changed &amp; No-Change)</option>
-              <option value="failed">Failed / Skipped Only</option>
+            <select id="export-log-source" class="worker-select w-full py-2 px-3 rounded-xl text-xs"
+              onchange="updateExportFilterOptions()">
+              <option value="all">All Logs (App &amp; Nginx)</option>
+              <option value="nginx">Nginx Access Logs</option>
+              <option value="app">NetBackup App Logs</option>
             </select>
           </div>
           <div>
+            <label id="export-status-label" for="export-status" class="block text-xs font-semibold muted mb-1">
+              Log Filter
+            </label>
+            <select id="export-status" class="worker-select w-full py-2 px-3 rounded-xl text-xs">
+              <option value="">All Events</option>
+            </select>
+          </div>
+          <div id="export-device-wrap" class="sm:col-span-2">
             <label for="export-device" class="block text-xs font-semibold muted mb-1">
               Specific Device Filter
             </label>

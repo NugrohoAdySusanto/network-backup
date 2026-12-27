@@ -167,9 +167,6 @@ window.api = {
     deleteCustom: (id) => fetchAPI(`/drivers/custom/${id}`, { method: 'DELETE' }),
     test: (data) => fetchAPI('/drivers/test', { method: 'POST', body: data })
   },
-  health: {
-    ceph: () => fetchAPI('/health/ceph')
-  },
   users: {
     list: () => fetchAPI('/users'),
     create: (username, password, role, email = null) => fetchAPI('/users', {
@@ -183,8 +180,7 @@ window.api = {
       const qs = new URLSearchParams(params).toString();
       return fetchAPI(`/devices/${deviceId}/snapshots${qs ? '?' + qs : ''}`);
     },
-    get: (snapshotId) => fetchAPI(`/snapshots/${snapshotId}`),
-    downloadUrl: (snapshotId) => `${API_BASE}/snapshots/${snapshotId}/download`
+    get: (snapshotId) => fetchAPI(`/snapshots/${snapshotId}`)
   },
   reports: {
     download: async (params = {}) => {
@@ -229,39 +225,7 @@ window.api = {
       const qs = new URLSearchParams(params).toString();
       return fetchAPI(`/logs/stats${qs ? '?' + qs : ''}`);
     },
-    get: (logId) => fetchAPI(`/logs/${logId}`),
-    download: async (params = {}) => {
-      const qs = new URLSearchParams(params).toString();
-      const url = `${API_BASE}/logs/export?${qs}`;
-      const res = await fetch(url, { credentials: 'include' });
-      if (!res.ok) {
-        let errMessage = 'Failed to export audit logs';
-        try {
-          const errData = await res.json();
-          errMessage = errData.error?.message || errData.message || errMessage;
-        } catch (_) { }
-        throw new Error(errMessage);
-      }
-
-      const blob = await res.blob();
-      const disposition = res.headers.get('Content-Disposition') || '';
-      let ext = params.format === 'pdf' ? 'pdf' : 'xlsx';
-      let filename = `NetBackup_Audit_Log.${ext}`;
-      const match = disposition.match(/filename="?([^"]+)"?/);
-      if (match && match[1]) {
-        filename = match[1];
-      }
-
-      const downloadUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
-      return filename;
-    }
+    get: (logId) => fetchAPI(`/logs/${logId}`)
   }
 };
 

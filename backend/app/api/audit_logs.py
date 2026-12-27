@@ -13,7 +13,6 @@ from app.database import get_db
 from app.dependencies import AuthContext, get_current_context
 from app.models.audit_log import SystemAuditLog
 from app.schemas.audit_log import AuditLogListResponse, AuditLogRead, AuditLogStatsResponse
-from app.services.audit_export_service import AuditExportService
 from app.services.audit_log_service import AuditLogService
 
 logger = logging.getLogger(__name__)
@@ -119,78 +118,6 @@ def get_log_stats(
     dt_end = _parse_datetime(end_date, is_end=True)
     stats = AuditLogService.get_stats(db=db, start_date=dt_start, end_date=dt_end)
     return {"data": stats}
-
-
-@router.get("/export")
-def export_logs(
-    format: str = Query(default="xlsx", pattern="^(xlsx|pdf)$"),
-    category: str | None = Query(default=None),
-    severity: str | None = Query(default=None),
-    event_type: str | None = Query(default=None),
-    search: str | None = Query(default=None),
-    start_date: str | None = Query(default=None),
-    end_date: str | None = Query(default=None),
-    context: AuthContext = Depends(get_current_context),
-    db: Session = Depends(get_db),
-):
-    """
-    Generates and downloads formal audit log reports in Excel (.xlsx) or PDF (.pdf) format.
-    Supports time period filtering and multi-criteria query.
-    """
-    dt_start = _parse_datetime(start_date, is_end=False)
-    dt_end = _parse_datetime(end_date, is_end=True)
-
-    # Fetch all matching logs up to 1000 items for export
-    items, total = AuditLogService.query_logs(
-        db=db,
-        page=1,
-        page_size=1000,
-        category=category,
-        severity=severity,
-        event_type=event_type,
-        search=search,
-        start_date=dt_start,
-        end_date=dt_end,
-    )
-
-    stats = AuditLogService.get_stats(db=db, start_date=dt_start, end_date=dt_end)
-
-    # Period label formatting
-    if start_date and end_date:
-        period_label = f"{start_date} to {end_date}"
-    elif start_date:
-        period_label = f"Since {start_date}"
-    elif end_date:
-        period_label = f"Until {end_date}"
-    else:
-        period_label = "All Log History"
-
-    timestamp_str = datetime.now(WIB).strftime("%Y%m%d_%H%M%S")
-
-    if format.lower() == "pdf":
-        pdf_bytes = AuditExportService.export_pdf(
-            logs=items,
-            stats=stats,
-            period_label=period_label,
-        )
-        filename = f"NetBackup_Audit_Log_{timestamp_str}.pdf"
-        return Response(
-            content=pdf_bytes,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-        )
-    else:
-        xlsx_bytes = AuditExportService.export_excel(
-            logs=items,
-            stats=stats,
-            period_label=period_label,
-        )
-        filename = f"NetBackup_Audit_Log_{timestamp_str}.xlsx"
-        return Response(
-            content=xlsx_bytes,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-        )
 
 
 @router.get("/{log_id}", response_model=dict[str, Any])

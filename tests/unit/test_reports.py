@@ -133,14 +133,6 @@ def test_generate_excel_and_pdf_mocked() -> None:
     assert pdf_bytes.startswith(b"%PDF-")
     assert len(pdf_bytes) > 1000
 
-    # 3. Test CSV Generation
-    csv_str, csv_filename = service.generate_csv(
-        start_dt=start_dt,
-        end_dt=end_dt,
-    )
-    assert csv_filename.endswith(".csv")
-    assert "MKK-HQ_Router" in csv_str
-
 
 def test_generate_pdf_escapes_xml_special_characters() -> None:
     from unittest.mock import MagicMock

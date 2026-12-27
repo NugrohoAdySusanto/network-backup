@@ -10,7 +10,6 @@ from app.drivers.base import (
     DriverNotFoundError,
 )
 from app.drivers.mikrotik_routeros import MikrotikRouterOSDriver
-from app.drivers.mock import MockBackupDriver
 from app.drivers.parametric import ParametricCLIDriver
 from app.drivers.ruijie_ap import RuijieAPDriver
 from app.drivers.ruijie_switch import RuijieSwitchDriver
@@ -133,6 +132,3 @@ registry.register(SangforNSFDriver)
 registry.register(MikrotikRouterOSDriver)
 registry.register(RuijieSwitchDriver)
 registry.register(RuijieAPDriver)
-
-if settings.enable_mock_driver and settings.app_env != "production":
-    registry.register(MockBackupDriver)

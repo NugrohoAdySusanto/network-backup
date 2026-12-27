@@ -14,7 +14,6 @@ from app.models.audit_log import SystemAuditLog
 from app.models.user import User
 from app.schemas.audit_log import AuditLogRead
 from app.services.audit_log_service import AuditLogService
-from app.services.audit_export_service import AuditExportService
 from app.core.security_middleware import security_audit_middleware
 
 
@@ -160,77 +159,6 @@ def test_audit_log_stats_calculation(sqlite_db_session: Session):
     assert stats["system_errors"] == 1
     assert stats["category_breakdown"]["SECURITY"] == 2
     assert stats["severity_breakdown"]["CRITICAL"] == 1
-
-
-def test_audit_export_service_excel():
-    log_sample = SystemAuditLog(
-        id=1,
-        created_at=datetime.now(timezone.utc),
-        category="SECURITY",
-        severity="CRITICAL",
-        event_type="SQLI_ATTEMPT",
-        source_ip="192.168.1.100",
-        username="intruder",
-        endpoint="GET /api/v1/devices",
-        message="SQL injection blocked by security inspection.",
-        details={"match": "union select"},
-    )
-    stats = {
-        "total_logs": 1,
-        "security_incidents": 1,
-        "failed_logins": 0,
-        "system_errors": 0,
-        "category_breakdown": {"SECURITY": 1},
-    }
-
-    excel_bytes = AuditExportService.export_excel([log_sample], stats, "Test Period")
-    assert isinstance(excel_bytes, bytes)
-    assert len(excel_bytes) > 1000  # Valid Excel file size
-    assert excel_bytes.startswith(b"PK")  # ZIP / XLSX magic header
-
-
-def test_audit_export_service_pdf():
-    log_sample = SystemAuditLog(
-        id=1,
-        created_at=datetime.now(timezone.utc),
-        category="SECURITY",
-        severity="CRITICAL",
-        event_type="SQLI_ATTEMPT",
-        source_ip="192.168.1.100",
-        username="intruder",
-        endpoint="GET /api/v1/devices",
-        message="SQL injection blocked by security inspection.",
-        details={"match": "union select"},
-    )
-    stats = {
-        "total_logs": 1,
-        "security_incidents": 1,
-        "failed_logins": 0,
-        "system_errors": 0,
-    }
-
-    pdf_bytes = AuditExportService.export_pdf([log_sample], stats, "Test Period")
-    assert isinstance(pdf_bytes, bytes)
-    assert len(pdf_bytes) > 1000
-    assert pdf_bytes.startswith(b"%PDF-")  # PDF magic marker
-
-
-def test_audit_export_service_pdf_escapes_xml_characters():
-    log_sample = SystemAuditLog(
-        id=2,
-        created_at=datetime.now(timezone.utc),
-        category="SECURITY",
-        severity="CRITICAL",
-        event_type="XSS_&_SQLI",
-        source_ip="192.168.1.200",
-        username="<admin&co>",
-        endpoint="GET /api/v1/devices?q=<script>alert(1)</script>",
-        message="Blocked payload: <script>alert('xss')</script> & UNION SELECT",
-        details={"request_id": "req-<1&2>"},
-    )
-    stats = {"total_logs": 1, "security_incidents": 1, "failed_logins": 0, "system_errors": 0}
-    pdf_bytes = AuditExportService.export_pdf([log_sample], stats, "Period <2026 & Now>")
-    assert pdf_bytes.startswith(b"%PDF-")
 
 
 @pytest.mark.asyncio

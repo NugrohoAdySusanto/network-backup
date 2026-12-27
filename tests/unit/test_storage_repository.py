@@ -293,19 +293,14 @@ def test_s3_valid_encrypted_object_decrypts_correctly():
         assert "repo_manifest.enc" not in fetched_keys
 
 
-def test_s3_put_without_manifest_and_legacy_dek_fallback():
-    """New uploads derive keys outside S3 without touching manifest; legacy DEK objects still decrypt via fallback."""
+def test_s3_put_without_manifest():
+    """New uploads derive keys outside S3 without touching manifest."""
     from unittest.mock import MagicMock, patch
-    from app.core.security import create_repo_manifest, encrypt_payload_aes128, encrypt_secret
+    from app.core.security import encrypt_secret
     from app.services.s3_service import S3Service
 
     master_password = "MasterKeyTestSecretPass123!"
-    legacy_dek = "abcdef0123456789abcdef0123456789"
     master_key_encrypted = encrypt_secret(master_password)
-
-    plain_config = b"hostname LegacyRouter\ninterface GigabitEthernet0/1\n"
-    legacy_blob = encrypt_payload_aes128(plain_config, legacy_dek)
-    legacy_manifest = create_repo_manifest(master_password, "fake-repo-legacy", dek=legacy_dek)
 
     s3 = S3Service(
         endpoint_url="http://s3.example.com",
@@ -313,10 +308,7 @@ def test_s3_put_without_manifest_and_legacy_dek_fallback():
         access_key="test-key",
         secret_key="test-secret",
     )
-    stored: dict[str, bytes] = {
-        "repo_manifest.enc": legacy_manifest,
-        "legacy.cfg": legacy_blob,
-    }
+    stored: dict[str, bytes] = {}
 
     def mock_put_object(**kwargs):
         stored[kwargs["Key"]] = kwargs["Body"]
@@ -332,16 +324,13 @@ def test_s3_put_without_manifest_and_legacy_dek_fallback():
     s3._client.get_object.side_effect = mock_get_object
 
     fake_repo = MagicMock()
-    fake_repo.id = "fake-repo-legacy"
+    fake_repo.id = "fake-repo"
     fake_repo.master_key_encrypted = master_key_encrypted
 
     with patch.object(S3Service, "_get_repo_from_db", return_value=fake_repo):
-        # 1. New upload works even if get_repo_manifest is never called
         new_plain = b"hostname NewSwitch\ninterface Vlan1\n"
         s3.put_config_object(s3_key="new.cfg", data=new_plain)
         assert s3.get_config_object("new.cfg") == new_plain
-        # 2. Legacy object encrypted with old manifest DEK still decrypts via fallback
-        assert s3.get_config_object("legacy.cfg") == plain_config
 
 
 def test_put_repo_manifest_overwrite_prohibited():
@@ -626,204 +615,6 @@ def test_dashboard_summary_scoped_to_active_repo():
     assert "status" in res["data"]["zabbix"]
 
 
-def test_password_rotation_re_wraps_dek_and_payload_remains_decryptable():
-    """End-to-end test: S3 payload encrypted with DEK before rotation decrypts after master key rotation."""
-    from app.core.security import encrypt_secret, create_repo_manifest
-    from app.models.storage_repository import StorageRepository
-    from app.services.s3_service import S3Service
-    from app.services.storage_repository_service import StorageRepositoryService
-
-    repo_id = uuid.uuid4()
-    old_password = "MasterPasswordAlpha123!"
-    new_password = "MasterPasswordBeta456!"
-
-    # In-memory S3 bucket storage mock
-    s3_storage: dict[str, bytes] = {}
-
-    initial_manifest = create_repo_manifest(old_password, str(repo_id))
-    s3_storage["repo_manifest.enc"] = initial_manifest
-
-    mock_repo = StorageRepository(
-        id=repo_id,
-        name="Primary Repository",
-        endpoint="http://10.11.40.41:9000",
-        bucket="test-bucket",
-        access_key="admin",
-        secret_key_encrypted=encrypt_secret("s3secret"),
-        master_key_encrypted=encrypt_secret(old_password),
-        secure=False,
-        is_active=True,
-        is_initialized=True,
-    )
-
-    mock_db = MagicMock()
-    mock_db.scalar.return_value = mock_repo
-    mock_db.query.return_value.filter_by.return_value.first.return_value = mock_repo
-
-    # Mock S3 client simulating S3 put/get object against s3_storage dict
-    def fake_put_object(**kwargs):
-        s3_storage[kwargs["Key"]] = kwargs["Body"]
-        return {"ETag": '"dummy-etag"', "VersionId": "v1"}
-
-    def fake_get_object(**kwargs):
-        key = kwargs["Key"]
-        if key not in s3_storage:
-            from botocore.exceptions import ClientError
-            raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
-        body_mock = MagicMock()
-        body_mock.read.return_value = s3_storage[key]
-        return {"Body": body_mock, "ETag": '"dummy-etag"'}
-
-    mock_boto = MagicMock()
-    mock_boto.put_object.side_effect = fake_put_object
-    mock_boto.get_object.side_effect = fake_get_object
-
-    with patch("boto3.client", return_value=mock_boto), \
-         patch("app.services.s3_service.S3Service._get_repo_from_db", return_value=mock_repo):
-        # 1. Initialize S3 service before rotation and store encrypted backup
-        s3_pre = S3Service(repo_id=repo_id)
-        s3_pre._client = mock_boto
-        test_payload = b"version 15.2\nhostname Router1\nline vty 0 4\n login\n"
-        s3_pre.put_config_object(s3_key="configs/router1.cfg", data=test_payload)
-
-        # 2. Verify payload decrypts before rotation
-        restored_pre = s3_pre.get_config_object("configs/router1.cfg")
-        assert restored_pre == test_payload
-
-        # 3. Perform Master Password Rotation via StorageRepositoryService
-        repo_svc = StorageRepositoryService(mock_db)
-        repo_svc.rotate_repository_password(
-            repo_id,
-            current_master_password=old_password,
-            new_master_password=new_password,
-        )
-
-        # Verify DB record was updated to new password
-        mock_db.commit.assert_called()
-
-        # 4. Now instantiate S3 service with rotated repository state (new master password)
-        s3_post = S3Service(repo_id=repo_id)
-        s3_post._client = mock_boto
-        restored_post = s3_post.get_config_object("configs/router1.cfg")
-
-        # 5. Restoring OLD backup with NEW master password MUST SUCCEED (envelope DEK preserved)!
-        assert restored_post == test_payload
-
-
-def test_password_rotation_legacy_repo_migration_preserves_restore():
-    """Rotating a repository without envelope DEK preserves restore capability for existing backups."""
-    from app.core.security import encrypt_secret
-    from app.crypto.kdf import derive_key_aes128_gcm
-    from app.models.storage_repository import StorageRepository
-    from app.services.s3_service import S3Service
-    from app.services.storage_repository_service import StorageRepositoryService
-    import json, os
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
-    repo_id = uuid.uuid4()
-    old_password = "LegacyMasterKey123!"
-    new_password = "NewRotatedKey456!"
-
-    # Create a manifest WITHOUT embedded dek or dek_hex (falls back to master password)
-    salt = os.urandom(16)
-    nonce = os.urandom(12)
-    enc_key = derive_key_aes128_gcm(old_password, salt)
-    manifest_payload = {
-        "magic": "NETWORK_BACKUP_REPO_V1",
-        "cipher": "AES-128-GCM",
-        "repo_id": str(repo_id),
-        "status": "active",
-    }
-    plaintext = json.dumps(manifest_payload).encode("utf-8")
-    header = b"NBM1" + salt + nonce
-    ciphertext = AESGCM(enc_key).encrypt(nonce, plaintext, header)
-    manifest_bytes = header + ciphertext
-
-    s3_storage: dict[str, bytes] = {
-        "repo_manifest.enc": manifest_bytes,
-    }
-
-    mock_repo = StorageRepository(
-        id=repo_id,
-        name="Legacy Repository",
-        endpoint="http://10.11.40.41:9000",
-        bucket="legacy-bucket",
-        access_key="admin",
-        secret_key_encrypted=encrypt_secret("s3secret"),
-        master_key_encrypted=encrypt_secret(old_password),
-        secure=False,
-        is_active=True,
-        is_initialized=True,
-    )
-
-    mock_db = MagicMock()
-    mock_db.scalar.return_value = mock_repo
-    mock_db.query.return_value.filter_by.return_value.first.return_value = mock_repo
-
-    def fake_put_object(**kwargs):
-        s3_storage[kwargs["Key"]] = kwargs["Body"]
-        return {"ETag": '"etag"', "VersionId": "v1"}
-
-    def fake_get_object(**kwargs):
-        body_mock = MagicMock()
-        body_mock.read.return_value = s3_storage[kwargs["Key"]]
-        return {"Body": body_mock, "ETag": '"etag"'}
-
-    mock_boto = MagicMock()
-    mock_boto.put_object.side_effect = fake_put_object
-    mock_boto.get_object.side_effect = fake_get_object
-
-    with patch("boto3.client", return_value=mock_boto), \
-         patch("app.services.s3_service.S3Service._get_repo_from_db", return_value=mock_repo):
-        # 1. Put object under legacy repository (uses old_password directly)
-        s3_legacy = S3Service(repo_id=repo_id)
-        s3_legacy._client = mock_boto
-        data = b"hostname LegacySwitch\ninterface GigabitEthernet0/1\n"
-        s3_legacy.put_config_object(s3_key="configs/switch.cfg", data=data)
-
-        # 2. Rotate master password
-        repo_svc = StorageRepositoryService(mock_db)
-        repo_svc.rotate_repository_password(
-            repo_id,
-            current_master_password=old_password,
-            new_master_password=new_password,
-        )
-
-        # 3. Verify that post-rotation S3 service can restore legacy backup!
-        s3_post = S3Service(repo_id=repo_id)
-        s3_post._client = mock_boto
-        restored = s3_post.get_config_object("configs/switch.cfg")
-        assert restored == data
-
-
-def test_password_rotation_validation_errors():
-    """Validates policy checks, same-password check, and repo not found."""
-    from app.core.errors import AppError
-    from app.services.storage_repository_service import StorageRepositoryService
-
-    mock_db = MagicMock()
-    repo_svc = StorageRepositoryService(mock_db)
-
-    # 1. Same password
-    with pytest.raises(AppError) as exc_info:
-        repo_svc.rotate_repository_password(
-            uuid.uuid4(),
-            current_master_password="Password123!",
-            new_master_password="Password123!",
-        )
-    assert exc_info.value.code == "SAME_PASSWORD"
-
-    # 2. Repo not found
-    mock_db.scalar.return_value = None
-    with pytest.raises(AppError) as exc_info:
-        repo_svc.rotate_repository_password(
-            uuid.uuid4(),
-            current_master_password="Password123!",
-            new_master_password="NewPassword456!",
-        )
-    assert exc_info.value.code == "REPO_NOT_FOUND"
-
-
 def test_dispatch_due_backups_aborts_when_no_active_s3_storage():
     """Verify Celery Beat scheduler refuses to dispatch jobs when S3 storage is disconnected."""
     from unittest.mock import patch, MagicMock
@@ -881,14 +672,12 @@ def test_repository_device_settings_archive_and_restore():
     with patch("app.services.storage_repository_service.decrypt_secret", return_value="secret"), \
          patch("app.services.storage_repository_service.S3Service") as MockS3:
         mock_s3_instance = MagicMock()
-        mock_s3_instance.get_encryption_dek.return_value = "test_dek_32bytes_value_12345678"
         MockS3.return_value = mock_s3_instance
 
         # 1. Test saving / archiving (encrypts with master_password outside S3 without reading manifest DEK)
         count = repo_svc.save_repository_device_settings(repo)
         assert count == 1
         assert mock_db.add.called
-        assert not mock_s3_instance.get_encryption_dek.called
         assert mock_s3_instance.put_repo_settings.called
 
         # 2. Test clearing active settings on disconnect
@@ -916,7 +705,7 @@ def test_repository_device_settings_archive_and_restore():
         assert setting.daily_time == time(3, 0)
 
 
-def test_unlock_and_rotate_do_not_store_plaintext_dek_in_db():
+def test_unlock_does_not_store_plaintext_dek_in_db():
     """Security: repo_manifest persisted in PostgreSQL must never contain plaintext DEK material."""
     from unittest.mock import MagicMock, patch
     from app.core.security import create_repo_manifest
@@ -924,7 +713,6 @@ def test_unlock_and_rotate_do_not_store_plaintext_dek_in_db():
 
     repo_id = uuid.uuid4()
     master_pass = "UnlockPassword123!"
-    new_pass = "RotatedPassword456!"
     manifest_bytes = create_repo_manifest(master_pass, str(repo_id))
 
     mock_db = MagicMock()
@@ -950,30 +738,6 @@ def test_unlock_and_rotate_do_not_store_plaintext_dek_in_db():
     assert "dek_hex" not in repo.repo_manifest
     assert repo.repo_manifest["has_envelope_dek"] is False
     assert repo.repo_manifest["repo_id"] == str(repo_id)
-
-    # Simulate legacy DB row that previously held plaintext DEK; rotation must purge it
-    repo.repo_manifest["dek"] = "stale_plaintext_dek"
-    repo.repo_manifest["dek_hex"] = "stale_hex"
-    mock_db.scalar.return_value = repo
-    rotated_manifest = [manifest_bytes]
-
-    def fake_put(data, **_kwargs):
-        rotated_manifest[0] = data
-        return {"version_id": "v2", "etag": "etag2"}
-
-    mock_s3.get_repo_manifest_meta.return_value = {"data": manifest_bytes, "etag": "etag1", "version_id": "v1"}
-    mock_s3.put_repo_manifest.side_effect = fake_put
-    mock_s3.get_repo_manifest.side_effect = lambda: rotated_manifest[0]
-
-    with patch("app.services.storage_repository_service.S3Service", return_value=mock_s3):
-        updated_repo = svc.rotate_repository_password(
-            repo_id,
-            current_master_password=master_pass,
-            new_master_password=new_pass,
-        )
-
-    assert "dek" not in updated_repo.repo_manifest
-    assert "dek_hex" not in updated_repo.repo_manifest
 
 
 

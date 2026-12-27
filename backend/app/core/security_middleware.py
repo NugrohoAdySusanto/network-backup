@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Callable
-from urllib.parse import unquote
+from urllib.parse import unquote_plus
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
@@ -20,6 +20,7 @@ _SQLI_PATTERNS = [
     re.compile(r"(?i)(?:information_schema)"),
     re.compile(r"(?i)(?:sleep\s*\(\s*\d+\s*\))"),
     re.compile(r"(?i)(?:benchmark\s*\(\s*\d+)"),
+    re.compile(r"'\s*(?:--|#|/\*)"),
 ]
 
 _XSS_PATTERNS = [
@@ -79,12 +80,12 @@ async def security_audit_middleware(request: Request, call_next: Callable) -> Re
             raw_path, raw_query = orig_uri.split("?", 1)
         else:
             raw_path, raw_query = orig_uri, ""
-        path = unquote(raw_path)
-        query_str = unquote(raw_query)
+        path = unquote_plus(raw_path)
+        query_str = unquote_plus(raw_query)
         method = orig_method
     else:
         path = request.url.path
-        query_str = unquote(request.url.query)
+        query_str = unquote_plus(request.url.query)
         method = request.method
 
     # 1. Scanner User-Agent Check

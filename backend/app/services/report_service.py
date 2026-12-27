@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import io
 import logging
 from datetime import datetime, timezone
@@ -386,91 +385,6 @@ class ReportService:
         # Save workbook to memory
         out = io.BytesIO()
         wb.save(out)
-        return out.getvalue(), filename
-
-    def generate_csv(
-        self,
-        start_dt: datetime,
-        end_dt: datetime,
-        device_id: int | None = None,
-        status: str | None = None,
-    ) -> tuple[str, str]:
-        jobs = self.query_jobs(start_dt, end_dt, device_id, status)
-
-        start_str = start_dt.astimezone(WIB).strftime("%Y%m%d_%H%M")
-        end_str = end_dt.astimezone(WIB).strftime("%Y%m%d_%H%M")
-        filename = f"network_backup_report_{start_str}_{end_str}.csv"
-
-        out = io.StringIO()
-        # UTF-8 BOM for immediate Microsoft Excel UTF-8 support
-        out.write("\ufeff")
-
-        writer = csv.writer(out, quoting=csv.QUOTE_MINIMAL)
-        writer.writerow(
-            [
-                "Job ID",
-                "Execution Time (WIB)",
-                "Device Hostname",
-                "Management IP",
-                "Vendor",
-                "Model",
-                "Driver Key",
-                "Trigger Type",
-                "Status",
-                "Change Status",
-                "Zabbix Status",
-                "Raw Size (Bytes)",
-                "Normalized Size (Bytes)",
-                "Content SHA-256",
-                "Object SHA-256",
-                "Duration (s)",
-                "Failure Stage",
-                "Failure Code",
-                "Failure Message",
-            ]
-        )
-
-        for j in jobs:
-            created_wib = (
-                j.created_at.astimezone(WIB).strftime("%Y-%m-%d %H:%M:%S")
-                if j.created_at
-                else ""
-            )
-            hostname = j.device.hostname if j.device else ""
-            ip = str(j.device.ip_address) if j.device else ""
-            vendor = j.device.vendor or "" if j.device else ""
-            model = j.device.model or "" if j.device else ""
-            object_sha = (
-                j.snapshot.config_object.object_sha256
-                if (j.snapshot and j.snapshot.config_object)
-                else ""
-            )
-            duration_s = f"{(j.duration_ms / 1000.0):.2f}" if j.duration_ms else "0.00"
-
-            writer.writerow(
-                [
-                    str(j.id),
-                    created_wib,
-                    hostname,
-                    ip,
-                    vendor,
-                    model,
-                    j.driver_key or "",
-                    j.trigger_type,
-                    j.state,
-                    j.change_status or "",
-                    j.zabbix_status_at_start or "",
-                    j.raw_size_bytes or 0,
-                    j.normalized_size_bytes or 0,
-                    j.content_sha256 or "",
-                    object_sha,
-                    duration_s,
-                    j.failure_stage or "",
-                    j.failure_code or "",
-                    j.failure_message or "",
-                ]
-            )
-
         return out.getvalue(), filename
 
     def generate_pdf(

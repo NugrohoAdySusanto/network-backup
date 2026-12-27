@@ -2,22 +2,90 @@
 let currentDownloadDevice = null;
 let currentDownloadPolicy = "standard_31";
 let allDeviceSnapshots = [];
+const downloadElapsedTimes = new Map();
+
+function formatElapsedMs(ms) {
+  if (ms >= 1000) return `${(ms / 1000).toFixed(2)} s`;
+  return `${Math.round(ms)} ms`;
+}
+
+window.handleTimedSnapshotDownload = async function (event, anchorEl) {
+  event.preventDefault();
+  const snapshotId = String(anchorEl.dataset.snapshotId || "");
+  const filename = anchorEl.dataset.filename || "backup_config";
+  const url = anchorEl.getAttribute("href");
+  if (!snapshotId || !url) return;
+
+  const idCell = document.getElementById(`download-snapshot-id-${snapshotId}`);
+  const timeCell = document.getElementById(`download-time-${snapshotId}`);
+
+  if (idCell) {
+    idCell.title = `Snapshot ID: ${snapshotId}`;
+    idCell.innerHTML = `<span class="px-1.5 py-0.5 rounded soft border line font-mono text-[11px]">#${escapeHtml(snapshotId)}</span>`;
+  }
+  if (timeCell) {
+    timeCell.innerHTML = `<span class="font-mono text-[11px] muted">...</span>`;
+  }
+
+  const t0 = performance.now();
+  try {
+    const resp = await fetch(url, { credentials: "same-origin" });
+    if (!resp.ok) {
+      const elapsed = formatElapsedMs(performance.now() - t0);
+      let msg = `HTTP ${resp.status}`;
+      try {
+        const errData = await resp.json();
+        msg = errData?.error?.message || errData?.detail || msg;
+      } catch (_) {}
+      downloadElapsedTimes.set(snapshotId, { text: elapsed, failed: true });
+      if (timeCell) {
+        timeCell.innerHTML = `<span class="font-mono text-[11px] text-rose-600 dark:text-rose-400 font-semibold">${escapeHtml(elapsed)}</span>`;
+        timeCell.title = `Failed: ${msg}`;
+      }
+      if (window.inform) window.inform(`Download failed: ${msg}`, true);
+      return;
+    }
+
+    const blob = await resp.blob();
+    const elapsed = formatElapsedMs(performance.now() - t0);
+    downloadElapsedTimes.set(snapshotId, { text: elapsed, failed: false });
+    if (timeCell) {
+      timeCell.innerHTML = `<span class="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">${escapeHtml(elapsed)}</span>`;
+      timeCell.title = "Download duration (fetch + decrypt + verify)";
+    }
+
+    const blobUrl = URL.createObjectURL(blob);
+    const tmpA = document.createElement("a");
+    tmpA.href = blobUrl;
+    tmpA.download = filename;
+    document.body.appendChild(tmpA);
+    tmpA.click();
+    document.body.removeChild(tmpA);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  } catch (err) {
+    const elapsed = formatElapsedMs(performance.now() - t0);
+    downloadElapsedTimes.set(snapshotId, { text: elapsed, failed: true });
+    if (timeCell) {
+      timeCell.innerHTML = `<span class="font-mono text-[11px] text-rose-600 dark:text-rose-400 font-semibold">${escapeHtml(elapsed)}</span>`;
+      timeCell.title = `Error: ${err.message}`;
+    }
+    if (window.inform) window.inform(`Download error: ${err.message}`, true);
+  }
+};
 
 window.openDownloadModal = async function (device) {
   currentDownloadDevice = device;
   currentDownloadPolicy = device.backup_settings?.retention_policy || "standard_31";
+  downloadElapsedTimes.clear();
 
   const statusText = (device.availability_status || "UNKNOWN").toUpperCase();
   const modelText = window.formatDeviceModel
     ? window.formatDeviceModel(device)
     : ((device.vendor ? `${device.vendor} ` : '') + (device.model || '-'));
 
-  document.getElementById("download-title").textContent = `Backup Archives: ${device.hostname}`;
+  if (downloadTitle) downloadTitle.textContent = `Backup Archives: ${device.hostname}`;
   document.getElementById("download-subtitle").textContent =
     `IP: ${device.ip_address} • Model: ${modelText} • Worker: ${device.backup_settings?.driver_key || 'None'} • Status: ${statusText}`;
-
-  const downloadSearchEl = document.getElementById("download-search");
-  if (downloadSearchEl) downloadSearchEl.value = "";
 
   // Set initial policy tab styling
   updatePolicyTabUI();
@@ -26,7 +94,7 @@ window.openDownloadModal = async function (device) {
   if (tbodyList) {
     tbodyList.innerHTML = `
       <tr>
-        <td colspan="6" class="text-center py-8 muted">
+        <td colspan="8" class="text-center py-8 muted">
           <div class="flex items-center justify-center gap-2">
             <span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span>
             <span>Loading backup archives from Ceph S3...</span>
@@ -45,14 +113,13 @@ window.openDownloadModal = async function (device) {
   try {
     const res = await window.api.snapshots.listForDevice(device.id);
     allDeviceSnapshots = res.items || [];
-    updatePolicyCounts();
     renderSnapshotsList();
   } catch (err) {
     console.error("Failed to load snapshots:", err);
     if (tbodyList) {
       tbodyList.innerHTML = `
         <tr>
-          <td colspan="6" class="text-center py-8 text-red-500">
+          <td colspan="8" class="text-center py-8 text-red-500">
             Failed to retrieve backup archives: ${escapeHtml(err.message)}
           </td>
         </tr>
@@ -61,19 +128,7 @@ window.openDownloadModal = async function (device) {
   }
 };
 
-function updatePolicyCounts() {
-  const count31 = allDeviceSnapshots.filter(s => s.retention_policy_at_capture === "standard_31").length;
-  const countSmart = allDeviceSnapshots.filter(s => s.retention_policy_at_capture === "smart_7_4_12_3").length;
-
-  const b31 = document.getElementById("count-badge-31");
-  const bSmart = document.getElementById("count-badge-smart");
-  if (b31) b31.textContent = `${count31} files`;
-  if (bSmart) bSmart.textContent = `${countSmart} files`;
-}
-
 function updatePolicyTabUI() {
-  const tab31 = document.getElementById("tab-policy-31");
-  const tabSmart = document.getElementById("tab-policy-smart");
   const badge = document.getElementById("download-policy-badge");
   const policyBanner = document.getElementById("policy-banner");
   const bannerText = document.getElementById("policy-banner-text");
@@ -88,8 +143,6 @@ function updatePolicyTabUI() {
   }
 
   if (currentDownloadPolicy === "standard_31") {
-    if (tab31) tab31.className = "policy-tab active px-3.5 py-1.5 rounded-lg transition-all text-sky-600 dark:text-sky-400 font-bold bg-white dark:bg-slate-800 shadow-sm";
-    if (tabSmart) tabSmart.className = "policy-tab px-3.5 py-1.5 rounded-lg transition-all muted hover:text-inherit";
     if (badge && hasSchedule) {
       badge.classList.remove("hidden");
       badge.textContent = "31 Days Retention";
@@ -99,8 +152,6 @@ function updatePolicyTabUI() {
       bannerText.textContent = "Daily backups from the last 31 days.";
     }
   } else {
-    if (tabSmart) tabSmart.className = "policy-tab active px-3.5 py-1.5 rounded-lg transition-all text-purple-600 dark:text-purple-400 font-bold bg-white dark:bg-slate-800 shadow-sm";
-    if (tab31) tab31.className = "policy-tab px-3.5 py-1.5 rounded-lg transition-all muted hover:text-inherit";
     if (badge && hasSchedule) {
       badge.classList.remove("hidden");
       badge.textContent = "Smart Retention (7D/4W/12M/3Y)";
@@ -112,41 +163,16 @@ function updatePolicyTabUI() {
   }
 }
 
-window.switchDownloadPolicy = function (policyKey) {
-  if (policyKey === "31") {
-    currentDownloadPolicy = "standard_31";
-  } else {
-    currentDownloadPolicy = "smart_7_4_12_3";
-  }
-  updatePolicyTabUI();
-  renderSnapshotsList();
-};
-
-window.filterBackupsList = function () {
-  renderSnapshotsList();
-};
-
 function renderSnapshotsList() {
   const tbody = document.getElementById("download-list-rows");
   if (!tbody) return;
 
-  const searchQuery = (document.getElementById("download-search")?.value || "").toLowerCase().trim();
-
-  // Filter by search query (show all snapshots regardless of retention policy)
-  let filtered = allDeviceSnapshots.filter(s => {
-    if (!searchQuery) return true;
-    return (
-      (s.display_filename || "").toLowerCase().includes(searchQuery) ||
-      (s.change_status || "").toLowerCase().includes(searchQuery) ||
-      (s.captured_at || "").toLowerCase().includes(searchQuery) ||
-      (s.object?.object_sha256 || "").toLowerCase().includes(searchQuery)
-    );
-  });
+  const filtered = allDeviceSnapshots;
 
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" class="text-center py-8 muted">
+        <td colspan="8" class="text-center py-8 muted">
           No backup archives match the current filter.
         </td>
       </tr>
@@ -175,6 +201,11 @@ function renderSnapshotsList() {
     const safeSha = escapeHtml(sha);
     const safeShortSha = escapeHtml(shortSha);
     const safeSnapshotId = escapeHtml(s.id);
+    const snapshotIdCellHtml = `<span class="px-1.5 py-0.5 rounded soft border line font-mono text-[11px]">#${safeSnapshotId}</span>`;
+    const timing = downloadElapsedTimes.get(String(s.id));
+    const timeCellHtml = timing
+      ? `<span class="font-mono text-[11px] ${timing.failed ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"} font-semibold">${escapeHtml(timing.text)}</span>`
+      : "";
 
     const isViewer = window.authModule?.currentUser()?.role === "viewer";
     const lockTitle = isViewer
@@ -184,6 +215,8 @@ function renderSnapshotsList() {
 
     const downloadBtn = s.download_available
       ? `<a href="/api/v1/snapshots/${safeSnapshotId}/download" download="${safeFilename}"
+           data-snapshot-id="${safeSnapshotId}" data-filename="${safeFilename}"
+           onclick="handleTimedSnapshotDownload(event, this)"
            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold btn-primary shadow-sm transition-transform active:scale-95"
            title="Download config object from Ceph S3 storage">
            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -216,6 +249,12 @@ function renderSnapshotsList() {
         </td>
         <td class="py-2.5 px-3.5 text-right whitespace-nowrap">
           ${downloadBtn}
+        </td>
+        <td id="download-snapshot-id-${safeSnapshotId}" class="py-2.5 px-3.5 whitespace-nowrap muted" title="Snapshot ID: ${safeSnapshotId}">
+          ${snapshotIdCellHtml}
+        </td>
+        <td id="download-time-${safeSnapshotId}" class="py-2.5 px-3.5 whitespace-nowrap muted">
+          ${timeCellHtml}
         </td>
       </tr>
     `;

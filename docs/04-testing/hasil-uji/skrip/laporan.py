@@ -48,6 +48,8 @@ with open(f"{H}/waktu_mentah.csv", encoding="utf-8") as fh:
     for r in csv.DictReader(fh):
         r["putaran"] = int(r["putaran"])
         r["ms"] = float(r["ms"]) if r["ms"] else None
+        r["sd"] = float(r["selesai_dibuat_ms"]) if r.get("selesai_dibuat_ms") else None
+        r["aq"] = float(r["antrean_ms"]) if r.get("antrean_ms") else None
         rows.append(r)
 
 
@@ -57,6 +59,11 @@ def counted(r):
 
 def vals(host, versi, op):
     return [r["ms"] for r in rows if r["hostname"] == host and r["versi"] == versi and r["operasi"] == op and counted(r)]
+
+
+def vals_alt(host, versi, key):
+    """Backup saja: key 'sd' (finished_at - created_at) atau 'aq' (antrean created_at - started_at)."""
+    return [r[key] for r in rows if r["hostname"] == host and r["versi"] == versi and r["operasi"] == "Backup" and counted(r) and r[key] is not None]
 
 
 def mean(v):
@@ -73,6 +80,7 @@ for h in HOSTS:
         for op in ("Backup", "Unduh"):
             x = vals(h, v, op)
             STAT[(h, v, op)] = (len(x), mean(x))
+ALT = {(h, v, k): mean(vals_alt(h, v, k)) for h in HOSTS for v in ("awal", "penguatan") for k in ("sd", "aq")}
 UK = {h: uji[h].get("ukuran") or {} for h in HOSTS}
 
 
@@ -147,14 +155,20 @@ for code in UJI:
 
 # --- Data Mentah (dipakai rumus)
 wd = _sh["Data Mentah"]
-header(wd, 0, ["waktu_wib", "versi", "hostname", "operasi", "putaran", "job_id / snapshot_id", "ms", "status", "dihitung"],
-       [20, 11, 18, 9, 9, 40, 12, 22, 10])
+header(wd, 0, ["waktu_wib", "versi", "hostname", "operasi", "putaran", "job_id / snapshot_id", "ms (dipakai laporan: Backup = duration_ms, Unduh = curl)", "status", "dihitung",
+               "Backup: finished_at − created_at (ms)", "Backup: antrean created_at → started_at (ms)"],
+       [20, 11, 18, 9, 9, 40, 22, 22, 10, 20, 22])
+wd.set_row(0, 62)
 for i, rr in enumerate(rows, start=1):
     wd.write(i, 0, rr["waktu_wib"]); wd.write(i, 1, rr["versi"]); wd.write(i, 2, rr["hostname"]); wd.write(i, 3, rr["operasi"])
     wd.write_number(i, 4, rr["putaran"]); wd.write(i, 5, rr["id"])
     if rr["ms"] is not None:
         wd.write_number(i, 6, rr["ms"], f_d)
     wd.write(i, 7, rr["status"])
+    if rr["sd"] is not None:
+        wd.write_number(i, 9, rr["sd"], f_d)
+    if rr["aq"] is not None:
+        wd.write_number(i, 10, rr["aq"], f_d)
     wd.write_formula(i, 8, f'=IF(AND(E{i+1}>=1,OR(LEFT(H{i+1},7)="SUCCESS",H{i+1}="OK"),ISNUMBER(G{i+1})),1,0)', None, 1 if counted(rr) else 0)
 NR = len(rows) + 1
 
@@ -187,7 +201,30 @@ for i, (j, h) in enumerate(DEVICES, start=1):
     ws.write_formula(i, 7, f"=(F{r1}-E{r1})/E{r1}*100", f_d, pct(STAT[(h, "penguatan", "Unduh")][1], STAT[(h, "awal", "Unduh")][1]))
     for c, (v, op) in enumerate([("awal", "Backup"), ("penguatan", "Backup"), ("awal", "Unduh"), ("penguatan", "Unduh")], start=8):
         ws.write_formula(i, c, cnt(r1, v, op), f_n, STAT[(h, v, op)][0])
-ws.write(8, 0, "Rata-rata Backup dan Unduh dihitung dari putaran 1 sampai 20 yang berhasil; putaran 0 (pemanasan) dan pekerjaan gagal tidak dihitung.", f_t)
+ws.write(8, 0, "Waktu Backup = duration_ms pekerjaan (finished_at − started_at), sama dengan yang ditampilkan aplikasi. Rata-rata Backup dan Unduh dihitung dari putaran 1 sampai 20 yang berhasil; putaran 0 (pemanasan) dan pekerjaan gagal tidak dihitung.", f_t)
+
+# pembanding: ukuran waktu Backup lain dan jeda antrean (kolom J dan K pada Data Mentah)
+header(ws, 10, ["Jenis perangkat", "Hostname", "Backup awal: finished_at − created_at (ms)", "Backup penguatan: finished_at − created_at (ms)",
+                "Antrean awal (ms)", "Antrean penguatan (ms)", "Perubahan finished_at − created_at (%)", "Selisih antrean penguatan − awal (ms)"],
+       [20, 18, 16, 18, 16, 18, 16, 16])
+ws.set_row(10, 62)
+
+
+def avgifs_alt(r, col, versi):
+    return (f'=AVERAGEIFS({D}${col}$2:${col}${NR},{D}$B$2:$B${NR},"{versi}",{D}$C$2:$C${NR},$B{r},'
+            f'{D}$D$2:$D${NR},"Backup",{D}$I$2:$I${NR},1)')
+
+
+for i, (j, h) in enumerate(DEVICES, start=11):
+    r1 = i + 1
+    ws.write(i, 0, j, f_t); ws.write(i, 1, h, f_t)
+    ws.write_formula(i, 2, avgifs_alt(r1, "J", "awal"), f_d, ALT[(h, "awal", "sd")])
+    ws.write_formula(i, 3, avgifs_alt(r1, "J", "penguatan"), f_d, ALT[(h, "penguatan", "sd")])
+    ws.write_formula(i, 4, avgifs_alt(r1, "K", "awal"), f_d, ALT[(h, "awal", "aq")])
+    ws.write_formula(i, 5, avgifs_alt(r1, "K", "penguatan"), f_d, ALT[(h, "penguatan", "aq")])
+    ws.write_formula(i, 6, f"=(D{r1}-C{r1})/C{r1}*100", f_d, pct(ALT[(h, "penguatan", "sd")], ALT[(h, "awal", "sd")]))
+    ws.write_formula(i, 7, f"=F{r1}-E{r1}", f_d, ALT[(h, "penguatan", "aq")] - ALT[(h, "awal", "aq")])
+ws.write(18, 0, "finished_at − created_at = jeda antrean + duration_ms. Ukuran ini tidak ditampilkan aplikasi dan dipertahankan hanya untuk penelusuran terhadap hasil sebelumnya.", f_t)
 
 # --- Ukuran File
 ws = _sh["Ukuran File"]
@@ -391,7 +428,7 @@ S.append(PageBreak())
 
 # Waktu
 S.append(Paragraph("8. Waktu Backup dan Unduh", H1))
-S.append(Paragraph("Waktu Backup = finished_at − created_at pekerjaan (ms). Waktu Unduh = curl time_total pada sesi administrator yang sudah masuk (ms). Setiap nilai adalah rata-rata 20 putaran berhasil per perangkat dan versi; satu putaran pemanasan tidak dihitung. Perubahan waktu = (rata-rata penguatan − rata-rata awal) ÷ rata-rata awal × 100.", B))
+S.append(Paragraph("Waktu Backup = duration_ms pekerjaan (finished_at − started_at, ms), yaitu nilai yang ditampilkan aplikasi pada riwayat Backup; jeda antrean sebelum worker mulai bekerja tidak termasuk. Waktu Unduh = curl time_total pada sesi administrator yang sudah masuk (ms). Setiap nilai adalah rata-rata 20 putaran berhasil per perangkat dan versi; satu putaran pemanasan tidak dihitung. Perubahan waktu = (rata-rata penguatan − rata-rata awal) ÷ rata-rata awal × 100.", B))
 S.append(Spacer(1, 6))
 tab = [hd(["Perangkat", "Backup awal (ms)", "Backup penguatan (ms)", "Perubahan (%)", "Unduh awal (ms)", "Unduh penguatan (ms)", "Perubahan (%)"])]
 for j, h in DEVICES:
@@ -405,6 +442,15 @@ S.append(Spacer(1, 6))
 S.append(Image(f"{H}/data/grafik/backup.png", width=W, height=W * 2.9 / 7.2))
 S.append(Spacer(1, 6))
 S.append(Image(f"{H}/data/grafik/unduh.png", width=W, height=W * 2.9 / 7.2))
+S.append(Spacer(1, 8))
+S.append(Paragraph("Pembanding: finished_at − created_at dan jeda antrean", H2))
+S.append(Paragraph("Ukuran finished_at − created_at (dipakai pada hasil awal pengujian ini) sama dengan jeda antrean ditambah duration_ms. Ukuran ini tidak ditampilkan aplikasi, sehingga angkanya berbeda dari riwayat Backup. Jeda antrean (created_at sampai started_at) terjadi sebelum proses Backup dimulai.", B))
+S.append(Spacer(1, 6))
+tab = [hd(["Perangkat", "finished_at − created_at awal (ms)", "finished_at − created_at penguatan (ms)", "Perubahan (%)", "Antrean awal (ms)", "Antrean penguatan (ms)"])]
+for j, h in DEVICES:
+    sa, sp = ALT[(h, "awal", "sd")], ALT[(h, "penguatan", "sd")]
+    tab.append([P(j), P(fnum(sa)), P(fnum(sp)), P(fnum(pct(sp, sa))), P(fnum(ALT[(h, "awal", "aq")])), P(fnum(ALT[(h, "penguatan", "aq")]))])
+S.append(mkt(tab, [2.7 * cm, 2.9 * cm, 3.3 * cm, 2.7 * cm, 2.6 * cm, W - 14.2 * cm]))
 S.append(PageBreak())
 
 # Contoh

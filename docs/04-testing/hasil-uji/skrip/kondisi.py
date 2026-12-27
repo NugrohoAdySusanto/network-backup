@@ -45,7 +45,7 @@ temuan.append(f"Ukuran objek terenkripsi lebih kecil daripada file asli pada {su
 bk = {h: pct(avg(h, "penguatan", "Backup")[1], avg(h, "awal", "Backup")[1]) for h in hosts}
 dl = {h: pct(avg(h, "penguatan", "Unduh")[1], avg(h, "awal", "Unduh")[1]) for h in hosts}
 if all(v is not None for v in bk.values()):
-    temuan.append(f"Waktu Backup versi penguatan terhadap versi awal berubah antara {min(bk.values()):.2f}% dan {max(bk.values()):.2f}%; waktu Unduh berubah antara {min(dl.values()):.2f}% dan {max(dl.values()):.2f}%. Waktu mencakup seluruh alur (antrean, SSH ke perangkat, kompresi, pembentukan kunci, enkripsi atau dekripsi, pemeriksaan SHA-256, dan transfer ke Ceph RGW), bukan biaya enkripsi saja.")
+    temuan.append(f"Waktu Backup versi penguatan terhadap versi awal berubah antara {min(bk.values()):.2f}% dan {max(bk.values()):.2f}%; waktu Unduh berubah antara {min(dl.values()):.2f}% dan {max(dl.values()):.2f}%. Waktu Backup (duration_ms) mencakup seluruh alur sejak worker mulai memproses (SSH ke perangkat, kompresi, pembentukan kunci, enkripsi atau dekripsi, pemeriksaan SHA-256, dan transfer ke Ceph RGW) tanpa jeda antrean, dan bukan biaya enkripsi saja.")
 
 # ---- jumlah snapshot/objek pada repository uji (tanpa deduplikasi)
 repo = n.assert_repo("penguatan")
@@ -80,11 +80,11 @@ catatan = [
     ("Uji yang gagal atau diulang", [
         ("Pengukuran waktu final: " + "; ".join(gagal)) if fails else gagal[0],
         "Percobaan pengukuran waktu pertama (pukul 09:37 WIB) dibuang. Urutan versi yang berganti tiap putaran membuat Backup versi yang sama berjalan berturut-turut dan ditolak dengan CONCURRENT_BACKUP (kunci perangkat belum dilepas). Skrip diubah menjadi urutan tetap awal lalu penguatan dan jeda minimal 3 detik antarpekerjaan versi yang sama; data percobaan itu disimpan pada data/waktu_percobaan_dibuang_0937.csv dan tidak dihitung.",
-        "Satu Backup versi penguatan pada MKK-HQ_AP-01 (pekerjaan 0d7afcc6-ae1b-4b1d-91df-57144b683f10, snapshot 111, pukul 09:38:05 WIB) sedang berjalan ketika skrip percobaan pertama dihentikan. Pekerjaan itu selesai berhasil di server (3,6 detik) tetapi tidak tercatat pada CSV, sehingga tidak dihitung pada rata-rata; snapshot dan objeknya tetap ada pada repository uji.",
+        "Satu Backup versi penguatan pada MKK-HQ_AP-01 (pekerjaan 0d7afcc6-ae1b-4b1d-91df-57144b683f10, snapshot 111, pukul 09:38:05 WIB) sedang berjalan ketika skrip percobaan pertama dihentikan. Pekerjaan itu selesai berhasil di server (duration_ms 3,4 detik) tetapi tidak tercatat pada CSV, sehingga tidak dihitung pada rata-rata; snapshot dan objeknya tetap ada pada repository uji.",
         "Seluruh uji terkontrol (UJI-01, 02, 03, 04, dan 06) lulus pada percobaan pertama untuk keenam perangkat; tidak ada uji yang diulang." if tot == 30 else "Terdapat uji terkontrol yang gagal; lihat sheet Uji Terkontrol.",
     ]),
     ("Batasan pengukuran", [
-        "Waktu Backup mencakup antrean Celery, koneksi SSH ke perangkat, pengambilan konfigurasi, dan pengunggahan; selisih antarversi dibaca sebagai dampak keseluruhan alur, bukan biaya enkripsi saja.",
+        "Waktu Backup (duration_ms) mencakup koneksi SSH ke perangkat, pengambilan konfigurasi, dan pengunggahan sejak worker mulai memproses; jeda antrean Celery tidak termasuk. Selisih antarversi dibaca sebagai dampak keseluruhan alur, bukan biaya enkripsi saja.",
         "Kedua versi berjalan pada server yang sama tetapi dengan kode yang berbeda (versi awal tanpa kompresi dan tanpa enkripsi), sehingga perbedaan kode selain enkripsi ikut memengaruhi selisih waktu.",
         "Waktu Unduh diukur dengan curl dari server itu sendiri ke Nginx lokal (127.0.0.1) pada sesi administrator yang sudah masuk; waktu jaringan klien tidak termasuk.",
         "Waktu Backup bergantung pada waktu respons perangkat jaringan dan beban perangkat saat pengukuran; nilai pada laporan hanya berlaku untuk kondisi ukur yang tercatat.",
@@ -136,7 +136,7 @@ butir = [
     ("Perangkat uji", "Enam perangkat: MKK-HQ_AP-01, MKK-HQ_Core, MKK-HQ_DMZ, MKK-HQ_DS-01, MKK-HQ_Firewall, MKK-HQ_Router"),
     ("Putaran waktu", f"1 pemanasan (tidak dihitung) dan 20 putaran per perangkat, versi, dan operasi; jumlah data berhasil per sel: {', '.join(map(str, stats_n))}"),
     ("Urutan", "Berurutan, tidak paralel; versi awal lalu penguatan pada setiap putaran; setiap Backup disusul Unduh snapshot yang baru dibuat"),
-    ("Alat ukur", "Backup: finished_at − created_at dari API backup-jobs (ms). Unduh: curl -w %{time_total} (ms)"),
+    ("Alat ukur", "Backup: duration_ms (finished_at − started_at) dari API backup-jobs, sama dengan yang ditampilkan aplikasi (ms). Unduh: curl -w %{time_total} (ms)"),
     ("Beban server", f"Load average (1, 5, 15 menit) awal pengukuran: {load_awal.splitlines()[1].split('=')[1].split(' 1/')[0]}; akhir pengukuran: {load_akhir.split(' ')[0]} {load_akhir.split(' ')[1]} {load_akhir.split(' ')[2]}. Pada server yang sama berjalan layanan Ceph dan tumpukan NetBackup lain tanpa beban terjadwal dari NetBackup; tidak ada pengukuran lain yang dijalankan bersamaan."),
     ("Status Ceph", cephs or "tidak terbaca"),
     ("Kode yang berjalan", "Kesesuaian kode yang berjalan dengan kode pada disk dibuktikan lewat perilaku: objek 8081 terenkripsi dan tidak ada deduplikasi, objek 8082 berupa teks tanpa enkripsi"),

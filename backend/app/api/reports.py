@@ -10,6 +10,7 @@ from app.config import settings
 from app.core.errors import AppError
 from app.database import get_db
 from app.dependencies import AuthContext, get_current_context
+from app.services.log_export_service import LogExportService
 from app.services.report_service import ReportService
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,9 @@ def parse_datetime(dt_str: str | None, is_end: bool = False) -> datetime:
         dt = datetime.fromisoformat(clean_str)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=tz)
+        # HTML datetime-local omits seconds; include the full final minute on end_date
+        if is_end and dt.second == 0 and dt.microsecond == 0:
+            dt = dt.replace(second=59, microsecond=999999)
         return dt.astimezone(timezone.utc)
     except Exception as exc:
         raise AppError(
@@ -61,16 +65,17 @@ def parse_datetime(dt_str: str | None, is_end: bool = False) -> datetime:
 @router.get("/export")
 def export_report(
     format: str = Query("xlsx", pattern="^(xlsx|pdf)$"),
+    log_source: str = Query("all", pattern="^(all|nginx|app)$"),
     start_date: str | None = Query(None, description="Start date (ISO or YYYY-MM-DD)"),
     end_date: str | None = Query(None, description="End date (ISO or YYYY-MM-DD)"),
     device_id: int | None = Query(None, description="Optional device ID filter"),
-    status: str | None = Query(None, description="Optional status filter: all, success, failed"),
+    status: str | None = Query(None, description="Optional status/category filter"),
     ctx: AuthContext = Depends(get_current_context),
     db: Session = Depends(get_db),
 ):
     """
-    Export centralized backup execution audit records in Excel (.xlsx) or PDF format
-    filtered by date range, device, and status.
+    Export Audit & Security Logs (All, Nginx access logs, or NetBackup app/backup logs)
+    in Excel (.xlsx) or PDF format filtered by date range and status/category.
     """
     start_dt = parse_datetime(start_date, is_end=False)
     end_dt = parse_datetime(end_date, is_end=True)
@@ -82,37 +87,67 @@ def export_report(
             message="Start date cannot be after end date.",
         )
 
-    service = ReportService(db)
+    s_clean = (status or "").strip().lower()
+    use_backup_report = log_source == "app" and s_clean in {
+        "backup_all",
+        "backup_success",
+        "backup_failed",
+        "success",
+        "failed",
+    }
 
-    if format == "xlsx":
-        excel_bytes, filename = service.generate_excel(
-            start_dt=start_dt,
-            end_dt=end_dt,
-            device_id=device_id,
-            status=status,
-            user_name=ctx.user.username,
+    if use_backup_report:
+        mapped_status = (
+            None
+            if s_clean == "backup_all"
+            else ("success" if s_clean in {"backup_success", "success"} else "failed")
         )
-        return Response(
-            content=excel_bytes,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={
-                "Content-Disposition": f'attachment; filename="{filename}"',
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-            },
-        )
-    else:  # pdf
-        pdf_bytes, filename = service.generate_pdf(
-            start_dt=start_dt,
-            end_dt=end_dt,
-            device_id=device_id,
-            status=status,
-            user_name=ctx.user.username,
-        )
-        return Response(
-            content=pdf_bytes,
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": f'attachment; filename="{filename}"',
-                "Cache-Control": "no-cache, no-store, must-revalidate",
-            },
-        )
+        service = ReportService(db)
+        if format == "xlsx":
+            file_bytes, filename = service.generate_excel(
+                start_dt=start_dt,
+                end_dt=end_dt,
+                device_id=device_id,
+                status=mapped_status,
+                user_name=ctx.user.username,
+            )
+        else:
+            file_bytes, filename = service.generate_pdf(
+                start_dt=start_dt,
+                end_dt=end_dt,
+                device_id=device_id,
+                status=mapped_status,
+                user_name=ctx.user.username,
+            )
+    else:
+        log_svc = LogExportService(db)
+        if format == "xlsx":
+            file_bytes, filename = log_svc.generate_excel(
+                log_source=log_source,
+                start_dt=start_dt,
+                end_dt=end_dt,
+                status=status,
+                user_name=ctx.user.username,
+            )
+        else:
+            file_bytes, filename = log_svc.generate_pdf(
+                log_source=log_source,
+                start_dt=start_dt,
+                end_dt=end_dt,
+                status=status,
+                user_name=ctx.user.username,
+            )
+
+    media_type = (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        if format == "xlsx"
+        else "application/pdf"
+    )
+    return Response(
+        content=file_bytes,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+        },
+    )

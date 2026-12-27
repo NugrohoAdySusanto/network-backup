@@ -80,14 +80,12 @@ class Settings(BaseSettings):
     backup_retry_delays_seconds: str = "30,120,300"
     backup_worker_concurrency: int = 3
     backup_lock_ttl_seconds: int = 900
-    enable_mock_driver: bool = False
 
     schedule_dispatch_interval_seconds: int = 60
     schedule_slot_minutes: int = 5
     retention_run_hour: int = 2
     retention_purge_grace_hours: int = 24
 
-    log_level: str = "INFO"
     @model_validator(mode="after")
     def adjust_security_defaults(self) -> "Settings":
         if self.app_env.lower() in ("production", "prod") and "cookie_secure" not in self.model_fields_set:
