@@ -1,0 +1,7 @@
+UJI-03 MKK-HQ_DS-01 snapshot_id=104 s3_key=network-config/13/objects/cdf5b95a2e566343be371d9da5e653bedf2b01409a7adbcd617f2240333986d8_1798338926_89a4b9d5.txt waktu=2026-12-27 09:35:43 WIB
+SHA-256 objek sebelum diubah   = 02372f3eb6819fdda8db0a7bef810614b2aa680f4b8422c4a8f256c51ef7316d
+SHA-256 objek setelah diubah   = aab6fe8adbc18bd6c29be39857dd7a70ec9fc9f136720eddd111af95d9a92e87
+SHA-256 objek setelah dikembalikan = 02372f3eb6819fdda8db0a7bef810614b2aa680f4b8422c4a8f256c51ef7316d
+respons unduh saat diubah: HTTP 500 kode=INTEGRITY_VERIFICATION_FAILED ukuran=211 B
+audit CRYPTO_HMAC_INTEGRITY_TAMPER (snapshot 104): 1
+unduh ulang setelah dikembalikan: HTTP 200, sha cocok object_sha256 = True

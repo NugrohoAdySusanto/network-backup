@@ -1,0 +1,5 @@
+UJI-02 MKK-HQ_Router snapshot_id=106 waktu=2026-12-27 09:36:39 WIB
+sha256sum file unduhan = 7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8098
+config_objects.object_sha256 = 7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8098
+cocok = True
+system_audit_logs RESTORE_DOWNLOAD_SUCCESS untuk snapshot 106: [["2706", "2026-12-27 02:36:33.024539+00", "INFO", "RESTORE_DOWNLOAD_SUCCESS"]]

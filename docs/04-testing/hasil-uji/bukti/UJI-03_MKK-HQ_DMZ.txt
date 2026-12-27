@@ -1,0 +1,7 @@
+UJI-03 MKK-HQ_DMZ snapshot_id=103 s3_key=network-config/25/objects/18ec7a7102560b83c8db773e71790078e5e629a7eb578e1793aa2eb579546870_1798338902_68251369.txt waktu=2026-12-27 09:35:20 WIB
+SHA-256 objek sebelum diubah   = d72a4eb18a7d3d2b84fe41d23aa553e43c681ce5644ee73d79bc4e39fd922993
+SHA-256 objek setelah diubah   = 65adcb3bbbfce932ed6e91cf34a318c73c3314f3c02061f7fca8d2d9b8ad2676
+SHA-256 objek setelah dikembalikan = d72a4eb18a7d3d2b84fe41d23aa553e43c681ce5644ee73d79bc4e39fd922993
+respons unduh saat diubah: HTTP 500 kode=INTEGRITY_VERIFICATION_FAILED ukuran=211 B
+audit CRYPTO_HMAC_INTEGRITY_TAMPER (snapshot 103): 1
+unduh ulang setelah dikembalikan: HTTP 200, sha cocok object_sha256 = True

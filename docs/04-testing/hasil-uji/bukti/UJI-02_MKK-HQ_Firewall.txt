@@ -1,0 +1,5 @@
+UJI-02 MKK-HQ_Firewall snapshot_id=105 waktu=2026-12-27 09:36:17 WIB
+sha256sum file unduhan = 681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8acb
+config_objects.object_sha256 = 681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8acb
+cocok = True
+system_audit_logs RESTORE_DOWNLOAD_SUCCESS untuk snapshot 105: [["2699", "2026-12-27 02:36:02.487402+00", "INFO", "RESTORE_DOWNLOAD_SUCCESS"]]

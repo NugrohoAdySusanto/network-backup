@@ -1,0 +1,7 @@
+UJI-06 MKK-HQ_Router snapshot_id=106 config_objects.id=39 waktu=2026-12-27 09:36:48 WIB
+object_sha256 asli    = 7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8098
+object_sha256 diubah  = 7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8090
+respons unduh: HTTP 500 kode=OBJECT_CHECKSUM_MISMATCH
+cuplikan log api: ['Checksum mismatch for snapshot 106: expected 7ffaa20882b5.., got 7ffaa20882b5..']
+RESTORE_DOWNLOAD_SUCCESS baru selama uji: 0
+nilai dikembalikan = True; unduh ulang HTTP 200, sha cocok = True

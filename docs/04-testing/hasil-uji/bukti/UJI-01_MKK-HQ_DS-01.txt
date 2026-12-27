@@ -1,0 +1,6 @@
+UJI-01 MKK-HQ_DS-01 snapshot_id=104 s3_key=network-config/13/objects/cdf5b95a2e566343be371d9da5e653bedf2b01409a7adbcd617f2240333986d8_1798338926_89a4b9d5.txt waktu=2026-12-27 09:35:37 WIB
+objek 8081: ContentLength=889 ETag="667f926534218fb6cc27ca7650dba3fd"
+hex 64 byte pertama objek 8081: 923db3f194529dfee0614357495d1a0aa981a3fbf663548aa6c22889a87ddd000b7593855b5886a6480dce4829fb38eb1dd5e44e4d1c9fc627973e4b082039ba
+file hasil unduh: 3369 B; zlib level 6: 845 B; zlib+44 = 889
+baris konfigurasi (>= 8 karakter, maks 60 baris) yang ditemukan pada objek terenkripsi: 0
+pembanding versi awal (8082): {"state": "SUCCESS_CHANGED", "job_id": "626a1e8d-add3-4d9b-a8c7-cbe6569c0263", "failure": null, "snapshot_id": 11, "s3_key": "network-config/13/objects/cdf5b95a2e566343be371d9da5e653bedf2b01409a7adbcd617f2240333986d8_1798338933_626a1e8d.txt", "ukuran_objek": 3369, "hex64": "0a4275696c64696e6720636f6e66696775726174696f6e2e2e2e0a43757272656e7420636f6e66696775726174696f6e3a20333438332062797465730a0a7665", "pratinjau": ["Building configuration...", "Current configuration: 3483 bytes", "version S29_RGOS 11.4(1)B12P24"], "terbaca": true}

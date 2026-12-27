@@ -1,0 +1,6 @@
+UJI-01 MKK-HQ_Core snapshot_id=102 s3_key=network-config/12/objects/fcb154703c1fe7fdbcf5204878be520ae165093e130c7a707a410d384159b451_1798338880_e54d2e1d.txt waktu=2026-12-27 09:34:49 WIB
+objek 8081: ContentLength=1309 ETag="00c9d2393cd4130baea3368743c939c6"
+hex 64 byte pertama objek 8081: c7efbc04683da90022945f67950900afd9040169481028ee2c31182dbec6da5c9ff34d12fa49373df0126fafe3c00b3871ef06b1fac5794343b09f4ef2557423
+file hasil unduh: 3638 B; zlib level 6: 1265 B; zlib+44 = 1309
+baris konfigurasi (>= 8 karakter, maks 60 baris) yang ditemukan pada objek terenkripsi: 0
+pembanding versi awal (8082): {"state": "SUCCESS_CHANGED", "job_id": "0a03804e-8892-4ee8-b6e8-7f5230185c8b", "failure": null, "snapshot_id": 9, "s3_key": "network-config/12/objects/fcb154703c1fe7fdbcf5204878be520ae165093e130c7a707a410d384159b451_1798338887_0a03804e.txt", "ukuran_objek": 3638, "hex64": "0a4275696c64696e6720636f6e66696775726174696f6e2e2e2e0a43757272656e7420636f6e66696775726174696f6e3a20333736312062797465730a0a7665", "pratinjau": ["Building configuration...", "Current configuration: 3761 bytes", "version S5350E_RGOS 12.6(3)B0706"], "terbaca": true}

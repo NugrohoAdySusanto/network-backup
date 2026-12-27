@@ -1,0 +1,118 @@
+{
+ "hostname": "MKK-HQ_Firewall",
+ "jenis": "Firewall",
+ "device_id": 23,
+ "mulai": "2026-12-27 09:35:46",
+ "uji": {
+  "UJI-01": {
+   "status": "Lulus",
+   "hasil": "objek 8134 B; len(zlib)+44 = 8134; baris config terbaca di objek = 0",
+   "data": {
+    "ukuran_asli": 43004,
+    "ukuran_zlib": 8090,
+    "ukuran_objek": 8134,
+    "expected": 8134,
+    "hex64": "df3d692cf576b8b5f84451c92d13afc783931bf22272f4984eed2b00458154d90ea25a5852850326ba8682cd8ef4bccd44225ab56a044a78d96551501301836c",
+    "etag": "\"daeb1e896ab69ec17bf764c8221ee882\"",
+    "awal": {
+     "state": "SUCCESS_CHANGED",
+     "job_id": "146dd4d3-b88d-4c93-9407-244b4da1b094",
+     "failure": null,
+     "snapshot_id": 12,
+     "s3_key": "network-config/23/objects/4ab5f96679137f389629b473ec0fccaa8abf23984e25839d991918d995145200_1798338974_146dd4d3.txt",
+     "ukuran_objek": 42780,
+     "hex64": "636f6e6669670d0a697067726f75702022506972617465732055524c2220697076340d0a7479706520646f6d61696e730d0a696d706f7274616e6365206f7264",
+     "pratinjau": [
+      "config",
+      "ipgroup \"Pirates URL\" ipv4",
+      "type domains"
+     ],
+     "terbaca": true
+    }
+   },
+   "bukti": "UJI-01_MKK-HQ_Firewall.txt"
+  },
+  "UJI-02": {
+   "status": "Lulus",
+   "hasil": "sha256(unduh)=681f8b32a09724e7.. object_sha256=681f8b32a09724e7.. cocok=True; RESTORE_DOWNLOAD_SUCCESS=1",
+   "data": {
+    "sha256_unduh": "681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8acb",
+    "object_sha256": "681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8acb",
+    "audit": 1
+   },
+   "bukti": "UJI-02_MKK-HQ_Firewall.txt"
+  },
+  "UJI-03": {
+   "status": "Lulus",
+   "hasil": "HTTP 500 INTEGRITY_VERIFICATION_FAILED; CRYPTO_HMAC_INTEGRITY_TAMPER=1; objek dikembalikan=True; unduh ulang HTTP 200",
+   "data": {
+    "sha_sebelum": "b1bd72e8026444c3fd953cdbe3fb0670e4458352cccb9988775699e8445cfbdd",
+    "sha_diubah": "94b955209dfcff76b6075ddd83bd7df7897813de9f9568a97db66b4bb2ce9b64",
+    "http": 500,
+    "kode": "INTEGRITY_VERIFICATION_FAILED",
+    "ukuran_respons": 211,
+    "isi_konfigurasi_diterima": false,
+    "audit_tamper": 1,
+    "sha_dikembalikan": "b1bd72e8026444c3fd953cdbe3fb0670e4458352cccb9988775699e8445cfbdd",
+    "unduh_ulang_http": 200
+   },
+   "bukti": "UJI-03_MKK-HQ_Firewall.txt"
+  },
+  "UJI-04": {
+   "status": "Lulus",
+   "hasil": "IntegrityVerificationError; panjang keluaran = 0 B",
+   "data": {
+    "galat": "IntegrityVerificationError",
+    "panjang_keluaran": "0"
+   },
+   "bukti": "UJI-04_MKK-HQ_Firewall.txt"
+  },
+  "UJI-06": {
+   "status": "Lulus",
+   "hasil": "HTTP 500 OBJECT_CHECKSUM_MISMATCH; log 'Checksum mismatch'=1; RESTORE_DOWNLOAD_SUCCESS baru=0; nilai dikembalikan=True; unduh ulang HTTP 200",
+   "data": {
+    "nilai_asli": "681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8acb",
+    "nilai_diubah": "681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8ac0",
+    "baris_diubah": 1,
+    "http": 500,
+    "kode": "OBJECT_CHECKSUM_MISMATCH",
+    "ukuran_respons": 179,
+    "log_api_mismatch": 1,
+    "cuplikan_log": [
+     "Checksum mismatch for snapshot 105: expected 681f8b32a097.., got 681f8b32a097.."
+    ],
+    "restore_success_baru": 0,
+    "dikembalikan": true,
+    "unduh_ulang_http": 200
+   },
+   "bukti": "UJI-06_MKK-HQ_Firewall.txt"
+  }
+ },
+ "backup": {
+  "job_id": "2eccdf4e-5da3-4dfd-8c58-8254ec10e2fd",
+  "state": "SUCCESS_CHANGED",
+  "ms": 12307.543000000001,
+  "failure": null,
+  "change_status": "baseline",
+  "raw_size_bytes": 43004
+ },
+ "snapshot": {
+  "snapshot_id": 105,
+  "device_id": 23,
+  "object_id": 38,
+  "s3_key": "network-config/23/objects/00d3cf1431f5449ef7ffd34a32b03308587367a2dbc98a0d746d01fa6186a3ea_1798338958_2eccdf4e.txt",
+  "object_sha256": "681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8acb",
+  "size_bytes": 43004,
+  "etag": "daeb1e896ab69ec17bf764c8221ee882"
+ },
+ "waktu_uji": {
+  "mulai_db": "2026-12-27 02:35:46.52075+00"
+ },
+ "ukuran": {
+  "asli": 43004,
+  "zlib": 8090,
+  "objek": 8134,
+  "objek_awal": 42780
+ },
+ "selesai": "2026-12-27 09:36:25"
+}

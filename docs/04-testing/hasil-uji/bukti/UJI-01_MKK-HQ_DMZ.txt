@@ -1,0 +1,6 @@
+UJI-01 MKK-HQ_DMZ snapshot_id=103 s3_key=network-config/25/objects/18ec7a7102560b83c8db773e71790078e5e629a7eb578e1793aa2eb579546870_1798338902_68251369.txt waktu=2026-12-27 09:35:14 WIB
+objek 8081: ContentLength=848 ETag="eae43ef9383e64d0ef4e84a201531bf0"
+hex 64 byte pertama objek 8081: 27d5aa758a6ef7eec9a37cc36265793b6c4382061830a9a5d4b33428eb82b732edce0b7b22b308e823a462a51ad3fdba010e4962e01d52e16fb14384ef6c3809
+file hasil unduh: 2718 B; zlib level 6: 804 B; zlib+44 = 848
+baris konfigurasi (>= 8 karakter, maks 60 baris) yang ditemukan pada objek terenkripsi: 0
+pembanding versi awal (8082): {"state": "SUCCESS_CHANGED", "job_id": "b62c32a9-9505-4448-b528-08babf85033a", "failure": null, "snapshot_id": 10, "s3_key": "network-config/25/objects/18ec7a7102560b83c8db773e71790078e5e629a7eb578e1793aa2eb579546870_1798338911_b62c32a9.txt", "ukuran_objek": 2718, "hex64": "0a4275696c64696e6720636f6e66696775726174696f6e2e2e2e0a43757272656e7420636f6e66696775726174696f6e3a20323739352062797465730a0a7665", "pratinjau": ["Building configuration...", "Current configuration: 2795 bytes", "version S29_RGOS 11.4(1)B74P1"], "terbaca": true}

@@ -1,0 +1,7 @@
+UJI-06 MKK-HQ_AP-01 snapshot_id=101 config_objects.id=34 waktu=2026-12-27 09:34:20 WIB
+object_sha256 asli    = 5cf8571139740acc33b8dbed76e73c94d4286a42d4a03e661181d2420a0bda65
+object_sha256 diubah  = 5cf8571139740acc33b8dbed76e73c94d4286a42d4a03e661181d2420a0bda60
+respons unduh: HTTP 500 kode=OBJECT_CHECKSUM_MISMATCH
+cuplikan log api: ['Checksum mismatch for snapshot 101: expected 5cf857113974.., got 5cf857113974..']
+RESTORE_DOWNLOAD_SUCCESS baru selama uji: 0
+nilai dikembalikan = True; unduh ulang HTTP 200, sha cocok = True

@@ -1,0 +1,7 @@
+UJI-06 MKK-HQ_Firewall snapshot_id=105 config_objects.id=38 waktu=2026-12-27 09:36:25 WIB
+object_sha256 asli    = 681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8acb
+object_sha256 diubah  = 681f8b32a09724e7b768f1de9eace736f159f89880241274b94f55612ecf8ac0
+respons unduh: HTTP 500 kode=OBJECT_CHECKSUM_MISMATCH
+cuplikan log api: ['Checksum mismatch for snapshot 105: expected 681f8b32a097.., got 681f8b32a097..']
+RESTORE_DOWNLOAD_SUCCESS baru selama uji: 0
+nilai dikembalikan = True; unduh ulang HTTP 200, sha cocok = True

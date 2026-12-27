@@ -1,0 +1,5 @@
+UJI-02 MKK-HQ_DMZ snapshot_id=103 waktu=2026-12-27 09:35:14 WIB
+sha256sum file unduhan = 457de58f0df44a524ba6288c78e2b366f090011f780a32c5cb6642604062da03
+config_objects.object_sha256 = 457de58f0df44a524ba6288c78e2b366f090011f780a32c5cb6642604062da03
+cocok = True
+system_audit_logs RESTORE_DOWNLOAD_SUCCESS untuk snapshot 103: [["2685", "2026-12-27 02:35:06.695528+00", "INFO", "RESTORE_DOWNLOAD_SUCCESS"]]

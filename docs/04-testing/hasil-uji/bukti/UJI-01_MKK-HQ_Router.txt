@@ -1,0 +1,6 @@
+UJI-01 MKK-HQ_Router snapshot_id=106 s3_key=network-config/24/objects/a5647dd2ed967198bb211aad5a83c63c6cb5c9930834902ef280b86c93f29578_1798338989_1d3ef2d3.rsc waktu=2026-12-27 09:36:39 WIB
+objek 8081: ContentLength=8423 ETag="885252560e3bbf9b4af09d1005ca521c"
+hex 64 byte pertama objek 8081: 932019d2dbac6ca89c1a66fad26a83b71766b89100595bc5d55f144493c51daec447a28e71879abbad3e1ac882f588cce8f5bb4ff8f1f4f98d04dfd9bfa5469f
+file hasil unduh: 45170 B; zlib level 6: 8379 B; zlib+44 = 8423
+baris konfigurasi (>= 8 karakter, maks 60 baris) yang ditemukan pada objek terenkripsi: 0
+pembanding versi awal (8082): {"state": "SUCCESS_CHANGED", "job_id": "2bec6d75-c215-4eed-aa1c-7fb3ef7254e8", "failure": null, "snapshot_id": 13, "s3_key": "network-config/24/objects/a5647dd2ed967198bb211aad5a83c63c6cb5c9930834902ef280b86c93f29578_1798338996_2bec6d75.rsc", "ukuran_objek": 45170, "hex64": "23206465632f32372f323032362030393a33363a323920627920526f757465724f5320362e34392e32300a2320736f667477617265206964203d20534531592d", "pratinjau": ["# dec/27/2026 09:36:29 by RouterOS 6.49.20", "# software id = SE1Y-MYCJ", "#"], "terbaca": true}

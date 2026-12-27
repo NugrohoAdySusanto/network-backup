@@ -1,0 +1,5 @@
+UJI-02 MKK-HQ_DS-01 snapshot_id=104 waktu=2026-12-27 09:35:37 WIB
+sha256sum file unduhan = 18ad6f010dd4f490c9536b955d57a980f61b8108e0dc304608b36a5d64f0c762
+config_objects.object_sha256 = 18ad6f010dd4f490c9536b955d57a980f61b8108e0dc304608b36a5d64f0c762
+cocok = True
+system_audit_logs RESTORE_DOWNLOAD_SUCCESS untuk snapshot 104: [["2692", "2026-12-27 02:35:30.452071+00", "INFO", "RESTORE_DOWNLOAD_SUCCESS"]]

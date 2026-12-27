@@ -1,0 +1,6 @@
+UJI-01 MKK-HQ_AP-01 snapshot_id=101 s3_key=network-config/1/objects/e2116a008b7123565bd4f0027cbfd4ec8cd9ed120d49848f5231458cf15167cc_1798338840_fae4b751.text waktu=2026-12-27 09:34:11 WIB
+objek 8081: ContentLength=1743 ETag="00264c73812594c9f5a6557fdfe5dfed"
+hex 64 byte pertama objek 8081: d2929db843ed573a7cd616b89db66dba85f0d1d0105ec30236831eb10ae0b759f837fe93569890d97259da73a4ccf679df36f7451ae53ad13fe56b4302532e7e
+file hasil unduh: 6151 B; zlib level 6: 1699 B; zlib+44 = 1743
+baris konfigurasi (>= 8 karakter, maks 60 baris) yang ditemukan pada objek terenkripsi: 0
+pembanding versi awal (8082): {"state": "SUCCESS_CHANGED", "job_id": "346ded1d-a296-4998-8918-82045ec7ef86", "failure": null, "snapshot_id": 8, "s3_key": "network-config/1/objects/e2116a008b7123565bd4f0027cbfd4ec8cd9ed120d49848f5231458cf15167cc_1798338848_346ded1d.text", "ukuran_objek": 6151, "hex64": "0a4275696c64696e6720636f6e66696775726174696f6e2e2e2e0a43757272656e7420636f6e66696775726174696f6e3a20363339332062797465730a0a7665", "pratinjau": ["Building configuration...", "Current configuration: 6393 bytes", "version AP_RGOS 11.9(6)W3B1, Release(11190308)"], "terbaca": true}

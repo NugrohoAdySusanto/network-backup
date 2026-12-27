@@ -1,0 +1,116 @@
+{
+ "tanggal": "27 Desember 2026",
+ "server_ringkas": "ceph03 (Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz, 16 CPU logis, 46.9 GiB RAM)",
+ "versi_penguatan": "network-backup, commit 0c2dfe1, port 8081",
+ "versi_awal": "network-backup-old, commit 2e1c138, port 8082",
+ "bucket": "netbackup-testing (8081); netbackup-old (8082)",
+ "mulai_selesai": "2026-12-27 09:33:57 sampai 2026-12-27 10:02:05 WIB",
+ "temuan": [
+  "30 dari 30 hasil uji terkontrol (5 uji pada 6 perangkat) lulus.",
+  "UJI-01: ukuran objek terenkripsi sama dengan len(zlib) + 44 pada 6 dari 6 perangkat; tidak ada baris konfigurasi yang terbaca pada objek terenkripsi, sedangkan objek versi awal terbaca sebagai teks.",
+  "UJI-03 dan UJI-06 menguji dua gerbang yang berbeda: perubahan ciphertext ditolak oleh pemeriksaan tag GCM (INTEGRITY_VERIFICATION_FAILED), dan nilai SHA-256 yang tidak cocok ditolak walaupun tag GCM lolos (OBJECT_CHECKSUM_MISMATCH). Objek dan nilai yang diubah dikembalikan pada setiap perangkat dan unduhan ulang berhasil.",
+  "Ukuran objek terenkripsi lebih kecil daripada file asli pada 6 dari 6 perangkat; perubahan berkisar dari -81.35% (MKK-HQ_Router) sampai -64.02% (MKK-HQ_Core).",
+  "Waktu Backup versi penguatan terhadap versi awal berubah antara 0.52% dan 11.91%; waktu Unduh berubah antara 194.63% dan 260.90%. Waktu mencakup seluruh alur (antrean, SSH ke perangkat, kompresi, pembentukan kunci, enkripsi atau dekripsi, pemeriksaan SHA-256, dan transfer ke Ceph RGW), bukan biaya enkripsi saja.",
+  "Setiap Backup yang berhasil pada versi penguatan menghasilkan satu snapshot dan satu objek baru, walaupun isi konfigurasi tidak berubah (deduplikasi dimatikan): jumlah snapshot sama dengan jumlah objek dan sama dengan jumlah Backup berhasil pada semua perangkat."
+ ],
+ "catatan": [
+  [
+   "Uji yang gagal atau diulang",
+   [
+    "Tidak ada pekerjaan Backup atau Unduh yang gagal pada pengukuran waktu final.",
+    "Percobaan pengukuran waktu pertama (pukul 09:37 WIB) dibuang. Urutan versi yang berganti tiap putaran membuat Backup versi yang sama berjalan berturut-turut dan ditolak dengan CONCURRENT_BACKUP (kunci perangkat belum dilepas). Skrip diubah menjadi urutan tetap awal lalu penguatan dan jeda minimal 3 detik antarpekerjaan versi yang sama; data percobaan itu disimpan pada data/waktu_percobaan_dibuang_0937.csv dan tidak dihitung.",
+    "Satu Backup versi penguatan pada MKK-HQ_AP-01 (pekerjaan 0d7afcc6-ae1b-4b1d-91df-57144b683f10, snapshot 111, pukul 09:38:05 WIB) sedang berjalan ketika skrip percobaan pertama dihentikan. Pekerjaan itu selesai berhasil di server (3,6 detik) tetapi tidak tercatat pada CSV, sehingga tidak dihitung pada rata-rata; snapshot dan objeknya tetap ada pada repository uji.",
+    "Seluruh uji terkontrol (UJI-01, 02, 03, 04, dan 06) lulus pada percobaan pertama untuk keenam perangkat; tidak ada uji yang diulang."
+   ]
+  ],
+  [
+   "Batasan pengukuran",
+   [
+    "Waktu Backup mencakup antrean Celery, koneksi SSH ke perangkat, pengambilan konfigurasi, dan pengunggahan; selisih antarversi dibaca sebagai dampak keseluruhan alur, bukan biaya enkripsi saja.",
+    "Kedua versi berjalan pada server yang sama tetapi dengan kode yang berbeda (versi awal tanpa kompresi dan tanpa enkripsi), sehingga perbedaan kode selain enkripsi ikut memengaruhi selisih waktu.",
+    "Waktu Unduh diukur dengan curl dari server itu sendiri ke Nginx lokal (127.0.0.1) pada sesi administrator yang sudah masuk; waktu jaringan klien tidak termasuk.",
+    "Waktu Backup bergantung pada waktu respons perangkat jaringan dan beban perangkat saat pengukuran; nilai pada laporan hanya berlaku untuk kondisi ukur yang tercatat.",
+    "Ukuran file dicatat dari satu Backup per perangkat (Backup pada UJI-01). Isi konfigurasi dapat berubah antar Backup, sehingga ukuran pada Backup lain dapat berbeda sedikit."
+   ]
+  ],
+  [
+   "Yang belum dilakukan dalam pengujian ini",
+   [
+    "Uji Unlock dengan kata sandi repository yang salah (INVALID_REPO_PASSWORD) dilakukan peneliti melalui UI.",
+    "Tangkapan layar tidak diambil; daftar layar yang dibutuhkan ada pada daftar-screenshot.md.",
+    "UJI-05 (pengamatan 14 hari) tidak termasuk dalam pengujian ini.",
+    "Cadangan basis data (pg_dump) tidak dibuat karena izin dari peneliti belum diberikan; perubahan nilai pada UJI-06 hanya satu kolom pada baris objek uji dan dikembalikan segera."
+   ]
+  ]
+ ],
+ "butir": [
+  [
+   "Tanggal",
+   "27 Desember 2026"
+  ],
+  [
+   "Waktu pengujian (WIB)",
+   "UJI terkontrol mulai 2026-12-27 09:33:57; pengukuran waktu selesai 2026-12-27 10:02:05"
+  ],
+  [
+   "Versi penguatan (8081)",
+   "stack network-backup, commit 0c2dfe1 2026-12-26 21:18 WIB; berkas terlacak yang belum di-commit: 0; AES-128-GCM dengan kompresi zlib level 6, K_file dari PBKDF2-HMAC-SHA256 100.000 iterasi; tanpa deduplikasi"
+  ],
+  [
+   "Versi awal (8082)",
+   "stack network-backup-old, commit 2e1c138 2026-12-26 21:17 WIB; berkas terlacak yang belum di-commit: 0; unggah tanpa kompresi dan tanpa enkripsi; tanpa deduplikasi"
+  ],
+  [
+   "Server",
+   "ceph03; Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz, 16 CPU logis, RAM 46.9 GiB; Ubuntu 24.04.4 LTS, kernel 6.8.0-155-generic; Docker version 29.3.0"
+  ],
+  [
+   "Python dan cryptography (container api 8081)",
+   "3.12.15 50.0.2"
+  ],
+  [
+   "Endpoint S3 8081",
+   "https://10.11.50.50:7443 (TLS aktif); bucket netbackup-testing"
+  ],
+  [
+   "Endpoint S3 8082",
+   "https://10.11.50.50:7443 (TLS aktif); bucket netbackup-old"
+  ],
+  [
+   "Repository aktif saat uji",
+   "8081: netbackup-testing; 8082: netbackup-old (diperiksa sebelum setiap Backup)"
+  ],
+  [
+   "Jadwal Backup otomatis",
+   "Tidak ada yang aktif (8081: 0 perangkat terjadwal; 8082: 0 perangkat terjadwal)"
+  ],
+  [
+   "Perangkat uji",
+   "Enam perangkat: MKK-HQ_AP-01, MKK-HQ_Core, MKK-HQ_DMZ, MKK-HQ_DS-01, MKK-HQ_Firewall, MKK-HQ_Router"
+  ],
+  [
+   "Putaran waktu",
+   "1 pemanasan (tidak dihitung) dan 20 putaran per perangkat, versi, dan operasi; jumlah data berhasil per sel: 20"
+  ],
+  [
+   "Urutan",
+   "Berurutan, tidak paralel; versi awal lalu penguatan pada setiap putaran; setiap Backup disusul Unduh snapshot yang baru dibuat"
+  ],
+  [
+   "Alat ukur",
+   "Backup: finished_at − created_at dari API backup-jobs (ms). Unduh: curl -w %{time_total} (ms)"
+  ],
+  [
+   "Beban server",
+   "Load average (1, 5, 15 menit) awal pengukuran: 2.07 1.46 1.13; akhir pengukuran: 0.70 1.11 1.16. Pada server yang sama berjalan layanan Ceph dan tumpukan NetBackup lain tanpa beban terjadwal dari NetBackup; tidak ada pengukuran lain yang dijalankan bersamaan."
+  ],
+  [
+   "Status Ceph",
+   "HEALTH_WARN 32 auth client entities with insecure key types; Monitors are configured to allow auth using insecure key types; Monitors are configured to allow creation of insecure key types"
+  ],
+  [
+   "Kode yang berjalan",
+   "Kesesuaian kode yang berjalan dengan kode pada disk dibuktikan lewat perilaku: objek 8081 terenkripsi dan tidak ada deduplikasi, objek 8082 berupa teks tanpa enkripsi"
+  ]
+ ]
+}

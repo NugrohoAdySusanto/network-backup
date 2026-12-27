@@ -1,0 +1,7 @@
+UJI-03 MKK-HQ_Router snapshot_id=106 s3_key=network-config/24/objects/a5647dd2ed967198bb211aad5a83c63c6cb5c9930834902ef280b86c93f29578_1798338989_1d3ef2d3.rsc waktu=2026-12-27 09:36:45 WIB
+SHA-256 objek sebelum diubah   = 3deae9d05cd6e38179d137560e2b05f66922e1559ab4becdc37ddbd7c8e29004
+SHA-256 objek setelah diubah   = c90114584078ca6ffc477d1f49a5d205a021980b4112d64c82d11f5b25b14658
+SHA-256 objek setelah dikembalikan = 3deae9d05cd6e38179d137560e2b05f66922e1559ab4becdc37ddbd7c8e29004
+respons unduh saat diubah: HTTP 500 kode=INTEGRITY_VERIFICATION_FAILED ukuran=211 B
+audit CRYPTO_HMAC_INTEGRITY_TAMPER (snapshot 106): 1
+unduh ulang setelah dikembalikan: HTTP 200, sha cocok object_sha256 = True

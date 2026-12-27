@@ -1,0 +1,22 @@
+{
+ "ukuran_asli": 6151,
+ "object_sha256": "5cf8571139740acc33b8dbed76e73c94d4286a42d4a03e661181d2420a0bda65",
+ "ukuran_zlib": 1699,
+ "k_master": "d7e183a616561182a4c7cfae02bfb679",
+ "salt": "5731c64ca6b46f119a8c92b004e01244",
+ "iv": "883bf4232f851a1f6a9705d0",
+ "k_file": "118e6b9e4e041be1cdbaeb4a054fe6b5",
+ "ciphertext_16_byte_awal": "541e6d3c724d0fbd8aca0099b08163c6",
+ "ukuran_ciphertext": 1699,
+ "tag": "1bcd1cc4629d6351b6b352ef22d4a00c",
+ "ukuran_paket": 1743,
+ "dekripsi_sama_dengan_asli": true,
+ "sha256_hasil_dekripsi": "5cf8571139740acc33b8dbed76e73c94d4286a42d4a03e661181d2420a0bda65",
+ "versi": {
+  "python": "3.12.15",
+  "cryptography": "50.0.2"
+ },
+ "sumber": "hasil unduhan MKK-HQ_AP-01 (stack 8081)",
+ "kunci_uji": "kunci-uji-tabel45",
+ "waktu_wib": "2026-12-27 10:03:17"
+}

@@ -1,0 +1,3 @@
+mulai_wib=2026-12-27 09:37:12
+loadavg=2.07 1.46 1.13 1/2578 1876553
+uptime=up 1 week, 5 days, 18 hours, 36 minutes

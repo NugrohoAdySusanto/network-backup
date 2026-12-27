@@ -1,0 +1,6 @@
+UJI-01 MKK-HQ_Firewall snapshot_id=105 s3_key=network-config/23/objects/00d3cf1431f5449ef7ffd34a32b03308587367a2dbc98a0d746d01fa6186a3ea_1798338958_2eccdf4e.txt waktu=2026-12-27 09:36:17 WIB
+objek 8081: ContentLength=8134 ETag="daeb1e896ab69ec17bf764c8221ee882"
+hex 64 byte pertama objek 8081: df3d692cf576b8b5f84451c92d13afc783931bf22272f4984eed2b00458154d90ea25a5852850326ba8682cd8ef4bccd44225ab56a044a78d96551501301836c
+file hasil unduh: 43004 B; zlib level 6: 8090 B; zlib+44 = 8134
+baris konfigurasi (>= 8 karakter, maks 60 baris) yang ditemukan pada objek terenkripsi: 0
+pembanding versi awal (8082): {"state": "SUCCESS_CHANGED", "job_id": "146dd4d3-b88d-4c93-9407-244b4da1b094", "failure": null, "snapshot_id": 12, "s3_key": "network-config/23/objects/4ab5f96679137f389629b473ec0fccaa8abf23984e25839d991918d995145200_1798338974_146dd4d3.txt", "ukuran_objek": 42780, "hex64": "636f6e6669670d0a697067726f75702022506972617465732055524c2220697076340d0a7479706520646f6d61696e730d0a696d706f7274616e6365206f7264", "pratinjau": ["config", "ipgroup \"Pirates URL\" ipv4", "type domains"], "terbaca": true}

@@ -1,0 +1,3 @@
+UJI-04 MKK-HQ_Core snapshot_id=102 waktu=2026-12-27 09:34:56 WIB
+decrypt_payload_aes128(raw, '0' * 32) di container api
+hasil: IntegrityVerificationError; panjang keluaran = 0 B

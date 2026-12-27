@@ -1,0 +1,118 @@
+{
+ "hostname": "MKK-HQ_Router",
+ "jenis": "Router",
+ "device_id": 24,
+ "mulai": "2026-12-27 09:36:26",
+ "uji": {
+  "UJI-01": {
+   "status": "Lulus",
+   "hasil": "objek 8423 B; len(zlib)+44 = 8423; baris config terbaca di objek = 0",
+   "data": {
+    "ukuran_asli": 45170,
+    "ukuran_zlib": 8379,
+    "ukuran_objek": 8423,
+    "expected": 8423,
+    "hex64": "932019d2dbac6ca89c1a66fad26a83b71766b89100595bc5d55f144493c51daec447a28e71879abbad3e1ac882f588cce8f5bb4ff8f1f4f98d04dfd9bfa5469f",
+    "etag": "\"885252560e3bbf9b4af09d1005ca521c\"",
+    "awal": {
+     "state": "SUCCESS_CHANGED",
+     "job_id": "2bec6d75-c215-4eed-aa1c-7fb3ef7254e8",
+     "failure": null,
+     "snapshot_id": 13,
+     "s3_key": "network-config/24/objects/a5647dd2ed967198bb211aad5a83c63c6cb5c9930834902ef280b86c93f29578_1798338996_2bec6d75.rsc",
+     "ukuran_objek": 45170,
+     "hex64": "23206465632f32372f323032362030393a33363a323920627920526f757465724f5320362e34392e32300a2320736f667477617265206964203d20534531592d",
+     "pratinjau": [
+      "# dec/27/2026 09:36:29 by RouterOS 6.49.20",
+      "# software id = SE1Y-MYCJ",
+      "#"
+     ],
+     "terbaca": true
+    }
+   },
+   "bukti": "UJI-01_MKK-HQ_Router.txt"
+  },
+  "UJI-02": {
+   "status": "Lulus",
+   "hasil": "sha256(unduh)=7ffaa20882b5382e.. object_sha256=7ffaa20882b5382e.. cocok=True; RESTORE_DOWNLOAD_SUCCESS=1",
+   "data": {
+    "sha256_unduh": "7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8098",
+    "object_sha256": "7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8098",
+    "audit": 1
+   },
+   "bukti": "UJI-02_MKK-HQ_Router.txt"
+  },
+  "UJI-03": {
+   "status": "Lulus",
+   "hasil": "HTTP 500 INTEGRITY_VERIFICATION_FAILED; CRYPTO_HMAC_INTEGRITY_TAMPER=1; objek dikembalikan=True; unduh ulang HTTP 200",
+   "data": {
+    "sha_sebelum": "3deae9d05cd6e38179d137560e2b05f66922e1559ab4becdc37ddbd7c8e29004",
+    "sha_diubah": "c90114584078ca6ffc477d1f49a5d205a021980b4112d64c82d11f5b25b14658",
+    "http": 500,
+    "kode": "INTEGRITY_VERIFICATION_FAILED",
+    "ukuran_respons": 211,
+    "isi_konfigurasi_diterima": false,
+    "audit_tamper": 1,
+    "sha_dikembalikan": "3deae9d05cd6e38179d137560e2b05f66922e1559ab4becdc37ddbd7c8e29004",
+    "unduh_ulang_http": 200
+   },
+   "bukti": "UJI-03_MKK-HQ_Router.txt"
+  },
+  "UJI-04": {
+   "status": "Lulus",
+   "hasil": "IntegrityVerificationError; panjang keluaran = 0 B",
+   "data": {
+    "galat": "IntegrityVerificationError",
+    "panjang_keluaran": "0"
+   },
+   "bukti": "UJI-04_MKK-HQ_Router.txt"
+  },
+  "UJI-06": {
+   "status": "Lulus",
+   "hasil": "HTTP 500 OBJECT_CHECKSUM_MISMATCH; log 'Checksum mismatch'=1; RESTORE_DOWNLOAD_SUCCESS baru=0; nilai dikembalikan=True; unduh ulang HTTP 200",
+   "data": {
+    "nilai_asli": "7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8098",
+    "nilai_diubah": "7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8090",
+    "baris_diubah": 1,
+    "http": 500,
+    "kode": "OBJECT_CHECKSUM_MISMATCH",
+    "ukuran_respons": 179,
+    "log_api_mismatch": 1,
+    "cuplikan_log": [
+     "Checksum mismatch for snapshot 106: expected 7ffaa20882b5.., got 7ffaa20882b5.."
+    ],
+    "restore_success_baru": 0,
+    "dikembalikan": true,
+    "unduh_ulang_http": 200
+   },
+   "bukti": "UJI-06_MKK-HQ_Router.txt"
+  }
+ },
+ "backup": {
+  "job_id": "1d3ef2d3-5798-44c2-935e-da8165375a1a",
+  "state": "SUCCESS_CHANGED",
+  "ms": 3708.2259999999997,
+  "failure": null,
+  "change_status": "baseline",
+  "raw_size_bytes": 45170
+ },
+ "snapshot": {
+  "snapshot_id": 106,
+  "device_id": 24,
+  "object_id": 39,
+  "s3_key": "network-config/24/objects/a5647dd2ed967198bb211aad5a83c63c6cb5c9930834902ef280b86c93f29578_1798338989_1d3ef2d3.rsc",
+  "object_sha256": "7ffaa20882b5382e0d50f5dca06f792438157606caec6367636bd2985b8f8098",
+  "size_bytes": 45170,
+  "etag": "885252560e3bbf9b4af09d1005ca521c"
+ },
+ "waktu_uji": {
+  "mulai_db": "2026-12-27 02:36:26.209295+00"
+ },
+ "ukuran": {
+  "asli": 45170,
+  "zlib": 8379,
+  "objek": 8423,
+  "objek_awal": 45170
+ },
+ "selesai": "2026-12-27 09:36:48"
+}

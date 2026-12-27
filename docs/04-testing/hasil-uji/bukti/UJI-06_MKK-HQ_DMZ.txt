@@ -1,0 +1,7 @@
+UJI-06 MKK-HQ_DMZ snapshot_id=103 config_objects.id=36 waktu=2026-12-27 09:35:23 WIB
+object_sha256 asli    = 457de58f0df44a524ba6288c78e2b366f090011f780a32c5cb6642604062da03
+object_sha256 diubah  = 457de58f0df44a524ba6288c78e2b366f090011f780a32c5cb6642604062da00
+respons unduh: HTTP 500 kode=OBJECT_CHECKSUM_MISMATCH
+cuplikan log api: ['Checksum mismatch for snapshot 103: expected 457de58f0df4.., got 457de58f0df4..']
+RESTORE_DOWNLOAD_SUCCESS baru selama uji: 0
+nilai dikembalikan = True; unduh ulang HTTP 200, sha cocok = True
