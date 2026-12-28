@@ -31,47 +31,55 @@ from app.core.security_errors import (
 )
 from app.core.security_logging import log_security_event
 
-ENVELOPE_HEADER_SIZE = 28  # 16 bytes Salt + 12 bytes IV
-SALT_SIZE = 16
-IV_SIZE = 12
-TAG_SIZE = 16
-MIN_ENVELOPE_SIZE = SALT_SIZE + IV_SIZE + TAG_SIZE  # 44 bytes
-PBKDF2_ITERATIONS = 100_000
+# Ukuran header dan komponen amplop (envelope) biner S3 dalam satuan byte:
+ENVELOPE_HEADER_SIZE = 28  # 16 byte Salt + 12 byte IV (indeks byte 0..27)
+SALT_SIZE = 16             # Panjang Salt acak untuk derivasi kunci unik per berkas
+IV_SIZE = 12               # Panjang IV / Nonce standar AES-GCM (96 bit, NIST SP 800-38D)
+TAG_SIZE = 16              # Panjang Tag autentikasi GMAC (128 bit) di akhir paket
+MIN_ENVELOPE_SIZE = SALT_SIZE + IV_SIZE + TAG_SIZE  # 44 byte (ukuran minimum saat ciphertext 0 byte)
+PBKDF2_ITERATIONS = 100_000  # Jumlah iterasi PBKDF2-HMAC-SHA256 untuk memperlambat brute-force
 
 
 def _resolve_master_key(key_material: str | bytes | None = None) -> bytes:
     """
-    Resolves a 16-byte (128-bit) symmetric master key for AES-128-GCM derivation:
-    - If None: read from settings.backup_master_key.
-    - Always hashes the key material with SHA-256 and takes the first 16 bytes.
+    Menormalkan bahan kunci induk menjadi tepat 16 byte (128 bit) untuk AES-128-GCM:
+    - Jika None: membaca nilai settings.backup_master_key dari environment/.env.
+    - Input selalu di-hash memakai SHA-256 lalu diambil 16 byte pertama ([:16]).
     """
+    # Jika tidak ada argumen kunci yang dikirim, ambil dari konfigurasi aplikasi (.env)
     if key_material is None:
         from app.config import settings
         key_material = getattr(settings, "backup_master_key", "")
 
+    # Jika input sudah bertipe bytes, pastikan tidak kosong lalu hash SHA-256 dan potong 16 byte
     if isinstance(key_material, bytes):
         if not key_material:
             raise SecurityError("Master key cannot be empty.")
+        # .digest() mengembalikan 32 byte biner mentah; [:16] mengambil 16 byte pertama (128 bit)
         return hashlib.sha256(key_material).digest()[:16]
 
+    # Jika input bertipe str, buang spasi di awal/akhir (.strip()), ubah ke byte UTF-8, lalu hash SHA-256
     if isinstance(key_material, str):
         key_str = key_material.strip()
         if not key_str:
             raise SecurityError("Master key cannot be empty.")
         return hashlib.sha256(key_str.encode("utf-8")).digest()[:16]
 
+    # Tolak tipe data selain bytes, str, atau None
     raise SecurityError("Invalid key material type for master key.")
 
 
 def derive_file_key(master_key: bytes, salt: bytes) -> bytes:
     """
-    Derives a 16-byte (128-bit) file encryption key (K_file):
+    Menurunkan kunci enkripsi khusus per berkas (K_file, 16 byte / 128 bit):
     K_file = PBKDF2-HMAC-SHA256(K_master, Salt, 100_000, dklen=16)
     """
+    # Pastikan master_key tidak kosong dan panjang salt tepat 16 byte
     if not master_key:
         raise SecurityError("Master key cannot be empty for PBKDF2 key derivation.")
     if not salt or len(salt) != SALT_SIZE:
         raise SecurityError("Salt must be exactly 16 bytes for PBKDF2 key derivation.")
+    # hashlib.pbkdf2_hmac menjalankan 100.000 putaran HMAC-SHA256; dklen=16 menghasilkan kunci 16 byte
     return hashlib.pbkdf2_hmac("sha256", master_key, salt, PBKDF2_ITERATIONS, dklen=16)
 
 
@@ -93,7 +101,9 @@ def encrypt_payload_aes128(
     7. Assemble envelope: Salt (16B) || IV (12B) || Ciphertext (M Bytes) || Tag (16B).
        Total fixed overhead = 44 bytes.
     """
+    # Pilih parameter key_material jika diisi; jika None gunakan master_password (kompatibilitas pemanggil)
     key = key_material if key_material is not None else master_password
+    # Tahap 1: bentuk K_master 16 byte; bila gagal, catat ke log keamanan dan hentikan proses (fail-closed)
     try:
         master_key = _resolve_master_key(key)
     except Exception as exc:
@@ -108,15 +118,21 @@ def encrypt_payload_aes128(
         raise EncryptionError(f"Master key resolution failed: {exc}") from exc
 
     try:
+        # Tahap 2: kompresi raw_bytes memakai zlib DEFLATE level 6 (Compress-then-Encrypt)
         compressed_bytes = zlib.compress(raw_bytes, level=6)
-        salt = os.urandom(SALT_SIZE)  # 16 bytes
-        k_file = derive_file_key(master_key, salt)  # 16 bytes
-        iv = os.urandom(IV_SIZE)  # 12 bytes
+        # Tahap 3: bangkitkan Salt acak 16 byte dari CSPRNG sistem operasi
+        salt = os.urandom(SALT_SIZE)  # 16 byte
+        # Tahap 4: turunkan kunci unik per berkas (K_file, 16 byte) dari K_master dan Salt
+        k_file = derive_file_key(master_key, salt)  # 16 byte
+        # Tahap 5: bangkitkan IV / Nonce acak 12 byte dari CSPRNG sistem operasi
+        iv = os.urandom(IV_SIZE)  # 12 byte
 
+        # Tahap 6: inisialisasi objek AES-128-GCM dari pustaka cryptography dengan K_file
         aesgcm = AESGCM(k_file)
-        # AESGCM.encrypt returns ciphertext concatenated with 16-byte authentication tag
+        # aesgcm.encrypt(iv, data, aad=None) mengembalikan gabungan Ciphertext || Tag GMAC (16 byte)
         ciphertext_and_tag = aesgcm.encrypt(iv, compressed_bytes, None)
 
+        # Catat peristiwa sukses enkripsi (tanpa pernah mencatat isi konfigurasi atau kunci)
         log_security_event(
             event_code="SEC_PAYLOAD_ENCRYPT_SUCCESS",
             component="payload",
@@ -124,7 +140,7 @@ def encrypt_payload_aes128(
             result="SUCCESS",
             details="AES-128-GCM AEAD payload encryption succeeded (overhead: 44 bytes)",
         )
-        # Envelope: Salt (16B) + IV (12B) + Ciphertext + Tag (16B)
+        # Tahap 7: gabungkan byte menjadi amplop S3: Salt (16B) || IV (12B) || Ciphertext || Tag (16B)
         return salt + iv + ciphertext_and_tag
     except Exception as exc:
         log_security_event(
@@ -150,7 +166,9 @@ def decrypt_payload_aes128(
       [Salt (16B)] || [IV (12B)] || [Ciphertext (M Bytes)] || [Tag GMAC (16B)]
     Minimum size: 44 bytes (16 + 12 + 0 + 16).
     """
+    # Pilih parameter key_material jika diisi; jika None gunakan master_password
     key = key_material if key_material is not None else master_password
+    # Tahap 1: bentuk ulang K_master 16 byte; bila gagal, hentikan proses (fail-closed)
     try:
         master_key = _resolve_master_key(key)
     except Exception as exc:
@@ -164,6 +182,7 @@ def decrypt_payload_aes128(
         )
         raise DecryptionError(f"Master key resolution failed: {exc}") from exc
 
+    # Tahap 2: tolak paket kosong atau lebih pendek dari 44 byte (16B Salt + 12B IV + 16B Tag)
     if not data or len(data) < MIN_ENVELOPE_SIZE:
         log_security_event(
             event_code="SEC_PAYLOAD_DECRYPT_FAILED",
@@ -177,16 +196,19 @@ def decrypt_payload_aes128(
             f"Payload envelope is invalid or too short (minimum {MIN_ENVELOPE_SIZE} bytes: 16B Salt + 12B IV + 16B Tag)."
         )
 
-    salt = data[:SALT_SIZE]  # 0..15 (16B)
-    iv = data[SALT_SIZE:ENVELOPE_HEADER_SIZE]  # 16..27 (12B)
-    ciphertext_and_tag = data[ENVELOPE_HEADER_SIZE:]  # 28..end (Ciphertext + 16B Tag)
+    # Tahap 3: potong (slice) amplop biner S3 sesuai offset tetap:
+    salt = data[:SALT_SIZE]                         # Indeks byte 0..15  (16 byte Salt)
+    iv = data[SALT_SIZE:ENVELOPE_HEADER_SIZE]       # Indeks byte 16..27 (12 byte IV)
+    ciphertext_and_tag = data[ENVELOPE_HEADER_SIZE:]  # Indeks byte 28..akhir (Ciphertext + 16 byte Tag GMAC)
 
+    # Tahap 4: turunkan kembali K_file 16 byte memakai K_master dan Salt dari amplop
     k_file = derive_file_key(master_key, salt)
 
+    # Tahap 5: verifikasi autentikasi Tag GMAC dan dekripsi AES-128-GCM via pustaka cryptography
     try:
         aesgcm = AESGCM(k_file)
-        # AESGCM.decrypt validates the GMAC tag at the end of ciphertext_and_tag.
-        # If tampered or wrong key, raises InvalidTag (Gate 1: GMAC Verification)
+        # AESGCM.decrypt memeriksa Tag GMAC 16 byte di akhir ciphertext_and_tag;
+        # jika kunci salah atau ada byte yang berubah, InvalidTag dilempar dan data tidak diteruskan ke dekompresi
         compressed = aesgcm.decrypt(iv, ciphertext_and_tag, None)
     except InvalidTag as exc:
         log_security_event(
@@ -211,7 +233,7 @@ def decrypt_payload_aes128(
         )
         raise DecryptionError(f"Payload AES-128-GCM decryption failed: {exc}") from exc
 
-    # Decompress zlib stream
+    # Tahap 6: dekompresi stream zlib kembali menjadi byte konfigurasi asli (raw_bytes)
     try:
         decompressed = zlib.decompress(compressed)
         log_security_event(
