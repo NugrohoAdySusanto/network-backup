@@ -226,12 +226,30 @@ def download_snapshot(
         )
 
     s3_service = S3Service(repo_id=snapshot.repository_id)
+
+    def _notify_download_failure(failure_stage: str, failure_code: str, failure_reason: str) -> None:
+        try:
+            from app.services.notification_service import NotificationService
+            NotificationService(db).send_download_failure_alert(
+                device_id=snapshot.device_id,
+                snapshot_id=snapshot.id,
+                filename=snapshot.display_filename,
+                s3_key=obj.s3_key,
+                requested_by=context.user.username,
+                failure_stage=failure_stage,
+                failure_code=failure_code,
+                failure_reason=failure_reason,
+            )
+        except Exception as notify_exc:
+            logger.warning("Failed to dispatch Feishu download failure alert for snapshot #%s: %s", snapshot.id, notify_exc)
+
     try:
         data = s3_service.get_config_object(obj.s3_key)
     except S3ServiceError as exc:
         logger.error("Failed to read/decrypt S3 object %s: %s", obj.s3_key, exc)
         exc_str = str(exc)
         if "integrity verification failed" in exc_str or "INTEGRITY_VERIFICATION_FAILED" in exc_str:
+            reason = f"GCM authentication tag mismatch or wrong key for snapshot #{snapshot.id} (S3 object: {obj.s3_key})."
             AuditLogService.record_event_standalone(
                 category="SECURITY",
                 severity="CRITICAL",
@@ -240,14 +258,16 @@ def download_snapshot(
                 user_id=context.user.id,
                 username=context.user.username,
                 endpoint=f"GET /api/v1/snapshots/{snapshot_id}/download",
-                details={"snapshot_id": snapshot.id, "s3_key": obj.s3_key},
+                details={"snapshot_id": snapshot.id, "s3_key": obj.s3_key, "failure_stage": "DECRYPT_GCM_TAG"},
             )
+            _notify_download_failure("DECRYPT_GCM_TAG", "INTEGRITY_VERIFICATION_FAILED", reason)
             raise AppError(
                 status_code=500,
                 code="INTEGRITY_VERIFICATION_FAILED",
                 message="Integrity check failed: configuration HMAC mismatch or payload corruption detected.",
             ) from exc
         if "decryption failed" in exc_str or "DECRYPTION_FAILED" in exc_str:
+            reason = f"Payload decryption or decompression failed for snapshot #{snapshot.id} (S3 object: {obj.s3_key})."
             AuditLogService.record_event_standalone(
                 category="SECURITY",
                 severity="CRITICAL",
@@ -256,8 +276,9 @@ def download_snapshot(
                 user_id=context.user.id,
                 username=context.user.username,
                 endpoint=f"GET /api/v1/snapshots/{snapshot_id}/download",
-                details={"snapshot_id": snapshot.id, "s3_key": obj.s3_key},
+                details={"snapshot_id": snapshot.id, "s3_key": obj.s3_key, "failure_stage": "DECRYPT_PAYLOAD"},
             )
+            _notify_download_failure("DECRYPT_PAYLOAD", "PAYLOAD_DECRYPTION_FAILED", reason)
             raise AppError(
                 status_code=500,
                 code="PAYLOAD_DECRYPTION_FAILED",
@@ -277,6 +298,27 @@ def download_snapshot(
             obj.object_sha256,
             downloaded_sha256,
         )
+        reason = (
+            f"SHA-256 checksum mismatch after decryption for snapshot #{snapshot.id} "
+            f"(expected {obj.object_sha256}, got {downloaded_sha256})."
+        )
+        AuditLogService.record_event_standalone(
+            category="SECURITY",
+            severity="CRITICAL",
+            event_type="OBJECT_CHECKSUM_MISMATCH",
+            message=reason,
+            user_id=context.user.id,
+            username=context.user.username,
+            endpoint=f"GET /api/v1/snapshots/{snapshot_id}/download",
+            details={
+                "snapshot_id": snapshot.id,
+                "s3_key": obj.s3_key,
+                "failure_stage": "VERIFY_OBJECT_SHA256",
+                "expected_sha256": obj.object_sha256,
+                "actual_sha256": downloaded_sha256,
+            },
+        )
+        _notify_download_failure("VERIFY_OBJECT_SHA256", "OBJECT_CHECKSUM_MISMATCH", reason)
         raise AppError(
             status_code=500,
             code="OBJECT_CHECKSUM_MISMATCH",

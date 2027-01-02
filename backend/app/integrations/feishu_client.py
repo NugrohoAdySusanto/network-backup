@@ -201,6 +201,100 @@ class FeishuClient:
 
         return self._post_payload(card_payload, text_payload, identifier=f"job-{job_id}")
 
+    def send_download_failure_alert(
+        self,
+        *,
+        device_name: str,
+        ip_address: str,
+        snapshot_id: int,
+        filename: str,
+        s3_key: str,
+        requested_by: str,
+        occurred_at: datetime | None,
+        failure_stage: str,
+        failure_code: str,
+        failure_reason: str,
+    ) -> dict[str, Any]:
+        """
+        Sends a structured snapshot download decryption/integrity failure alert to Feishu.
+        Clearly distinguishes failure stage (DECRYPT_GCM_TAG, DECRYPT_PAYLOAD, VERIFY_OBJECT_SHA256).
+        """
+        if not self.webhook_url:
+            logger.warning("FEISHU_WEBHOOK_URL is not configured; skipping Feishu download failure alert.")
+            return {
+                "success": False,
+                "status_code": 0,
+                "response": {},
+                "error": "FEISHU_WEBHOOK_URL is empty",
+            }
+
+        tz_name = settings.app_timezone or "Asia/Jakarta"
+        try:
+            target_tz = ZoneInfo(tz_name)
+        except Exception:
+            target_tz = timezone.utc
+
+        event_time = occurred_at or datetime.now(timezone.utc)
+        if event_time.tzinfo is None:
+            event_time = event_time.replace(tzinfo=timezone.utc)
+        local_time_str = event_time.astimezone(target_tz).strftime("%Y-%m-%d %H:%M:%S %Z")
+
+        card_payload = {
+            "msg_type": "interactive",
+            "card": {
+                "config": {"wide_screen_mode": True},
+                "header": {
+                    "template": "red",
+                    "title": {
+                        "tag": "plain_text",
+                        "content": "🚨 [SECURITY ALERT] Snapshot Download Integrity Failed",
+                    },
+                },
+                "elements": [
+                    {
+                        "tag": "div",
+                        "fields": [
+                            {"is_short": True, "text": {"tag": "lark_md", "content": f"**Device:**\n{device_name}"}},
+                            {"is_short": True, "text": {"tag": "lark_md", "content": f"**IP Address:**\n{ip_address}"}},
+                            {"is_short": True, "text": {"tag": "lark_md", "content": f"**Snapshot ID:**\n#{snapshot_id}"}},
+                            {"is_short": True, "text": {"tag": "lark_md", "content": f"**Requested By:**\n{requested_by}"}},
+                            {"is_short": True, "text": {"tag": "lark_md", "content": f"**Failure Stage:**\n`{failure_stage}`"}},
+                            {"is_short": True, "text": {"tag": "lark_md", "content": f"**Failure Code:**\n`{failure_code}`"}},
+                        ],
+                    },
+                    {"tag": "hr"},
+                    {
+                        "tag": "div",
+                        "text": {
+                            "tag": "lark_md",
+                            "content": f"**File:** `{filename}`\n**S3 Key:** `{s3_key}`\n**Failure Reason:**\n{failure_reason}\n\n_Download aborted — no file bytes were sent to client._",
+                        },
+                    },
+                    {
+                        "tag": "note",
+                        "elements": [{"tag": "plain_text", "content": f"Snapshot #{snapshot_id} | Time: {local_time_str}"}],
+                    },
+                ],
+            },
+        }
+
+        plain_text_content = (
+            f"🚨 [SECURITY ALERT] Snapshot Download Integrity Failed\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"Device: {device_name} ({ip_address})\n"
+            f"Snapshot ID: #{snapshot_id}\n"
+            f"File: {filename}\n"
+            f"S3 Key: {s3_key}\n"
+            f"Requested By: {requested_by}\n"
+            f"Time: {local_time_str}\n"
+            f"Failure Stage: {failure_stage}\n"
+            f"Failure Code: {failure_code}\n"
+            f"Failure Reason: {failure_reason}\n"
+            f"Action: Download aborted — no file bytes were sent to client.\n"
+        )
+        text_payload = {"msg_type": "text", "content": {"text": plain_text_content}}
+        return self._post_payload(card_payload, text_payload, identifier=f"snapshot-{snapshot_id}")
+
 
     def _post_payload(
         self,

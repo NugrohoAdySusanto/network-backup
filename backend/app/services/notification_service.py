@@ -76,6 +76,39 @@ class NotificationService:
         self._record_integration_status(result=result, device_name=device_name, now=now)
         return result
 
+    def send_download_failure_alert(
+        self,
+        *,
+        device_id: int,
+        snapshot_id: int,
+        filename: str,
+        s3_key: str,
+        requested_by: str,
+        failure_stage: str,
+        failure_code: str,
+        failure_reason: str,
+    ) -> dict[str, Any]:
+        """Dispatches a Feishu security alert when snapshot download decryption/integrity check fails."""
+        device = self.db.scalar(select(Device).where(Device.id == device_id))
+        device_name = device.hostname if device else f"Device #{device_id}"
+        ip_addr = str(device.ip_address).split("/")[0] if device and device.ip_address else "Unknown"
+        now = datetime.now(timezone.utc)
+
+        result = self.client.send_download_failure_alert(
+            device_name=device_name,
+            ip_address=ip_addr,
+            snapshot_id=snapshot_id,
+            filename=filename,
+            s3_key=s3_key,
+            requested_by=requested_by,
+            occurred_at=now,
+            failure_stage=failure_stage,
+            failure_code=failure_code,
+            failure_reason=failure_reason,
+        )
+        self._record_integration_status(result=result, device_name=device_name, now=now)
+        return result
+
 
     def _record_integration_status(
         self,
